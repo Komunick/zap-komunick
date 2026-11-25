@@ -108,6 +108,10 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Ao anexar um arquivo com a tela em zoom (ou em notebook de tela baixa), a prévia empurrava a barra de **enviar** e
+  **cancelar** para fora da tela e o arquivo não podia ser enviado. Agora a prévia encolhe para caber, a conversa e a
+  faixa de painéis cedem o espaço enquanto o arquivo espera, e a barra fica inteira na tela (medido até 200% de zoom
+  num notebook de 768 px); em tela alta nada muda (RF-023).
 - Depois de ler o QR Code, o envio individual podia falhar ao buscar as chaves de outro aparelho da mesma conta.
   O SuperChat agora usa o identificador do WhatsApp (LID) da conta para esses aparelhos e o do contato para os dele.
 
