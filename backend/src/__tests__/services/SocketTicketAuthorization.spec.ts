@@ -57,7 +57,8 @@ describe("socket ticket context authorization", () => {
         connect = handler;
       }),
       to: jest.fn().mockReturnThis(),
-      emit: jest.fn()
+      emit: jest.fn(),
+      use: jest.fn()
     };
     (SocketServer as unknown as jest.Mock).mockImplementation(() => io);
     const user = {

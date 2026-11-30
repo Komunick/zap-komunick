@@ -6,6 +6,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Desativar usuário** sem apagar: em Usuários, o administrador desativa ou reativa a conta pelo botão da linha ou
+  pela chave **Conta ativa**. A pessoa sai na hora de todas as abas, não consegue entrar de novo, some das listas de
+  transferência, carteira, chat interno, alertas e usuários online e deixa de contar no limite do plano. Histórico,
+  mensagens e atendimentos ficam como estão; os filtros de trabalho passado mostram a conta com "(desativado)"
+  (RF-035). Migração nova: coluna `Users.disabledAt`.
+
 - Importação do histórico de conversas do ZapContábil como atendimentos fechados (script `importZappyHistory`, com
   simulação antes de gravar e sem repetir mensagens que o SuperChat já tem). Primeira etapa só com texto (RF-029).
   Mensagem importada é só para consulta: o menu avisa, e responder citando, encaminhar, editar, apagar ou reagir é

@@ -27,6 +27,7 @@ import {
   readChallenge
 } from "../services/SecurityServices/TwoFactorService";
 import { canAccessNow } from "../helpers/AccessHours";
+import { isUserDisabled } from "../helpers/UserDisable";
 
 // Zap Komunick: tokens, cookie and event of a successful sign-in, shared by
 // the password step and the 2FA step (RF-016)
@@ -160,6 +161,10 @@ export const verifyTwoFactor = async (
       userAgent: String(req.headers["user-agent"] || "")
     });
 
+  if (isUserDisabled(user)) {
+    audit("auth.login_failed", { reason: "ERR_USER_DISABLED" });
+    throw new AppError("ERR_USER_DISABLED", 401);
+  }
   if (!canAccessNow(user)) {
     audit("auth.login_failed", { reason: "ERR_OUT_OF_ACCESS_HOURS" });
     throw new AppError("ERR_OUT_OF_ACCESS_HOURS", 401);

@@ -978,7 +978,7 @@ export default function CompaniesManager() {
     if (data.email) {
       try {
         const { data: usersData } = await api.get("/users/list", {
-          params: { companyId: data.id }
+          params: { companyId: data.id, includeDisabled: true }
         });
         const existingUser = usersData.find(u => u.email === data.email);
         if (existingUser) {

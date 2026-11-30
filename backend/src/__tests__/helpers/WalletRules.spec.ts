@@ -56,4 +56,13 @@ describe("resolveWalletAssignment", () => {
       resolveWalletAssignment({ ...base, ownerCompanyId: null })
     ).toBeNull();
   });
+
+  it("keeps the normal flow when the owner's account is disabled", () => {
+    expect(
+      resolveWalletAssignment({ ...base, ownerDisabled: true })
+    ).toBeNull();
+    expect(
+      resolveWalletAssignment({ ...base, ownerDisabled: false })
+    ).toEqual({ userId: 7, queueId: 5 });
+  });
 });

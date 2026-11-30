@@ -3,6 +3,7 @@ import AppError from "../../errors/AppError";
 import Contact from "../../models/Contact";
 import User from "../../models/User";
 import { WalletBulkRequest } from "../../helpers/WalletBulk";
+import { isUserDisabled } from "../../helpers/UserDisable";
 
 // Zap Komunick: wallet in bulk (docs/PRD.md, RF-014). Groups never have an
 // owner, like in the one-by-one wallet.
@@ -26,6 +27,16 @@ const SetWalletBulkService = async (
     });
     if (owners !== new Set(ownerIds).size) {
       throw new AppError("ERR_NO_USER_FOUND", 404);
+    }
+  }
+  // Zap Komunick: a disabled account can hand its wallet over, never receive
+  // one (RF-035)
+  if (request.walletUserId) {
+    const receiver = await User.findByPk(request.walletUserId, {
+      attributes: ["id", "disabledAt"]
+    });
+    if (isUserDisabled(receiver)) {
+      throw new AppError("ERR_USER_DISABLED", 400);
     }
   }
 

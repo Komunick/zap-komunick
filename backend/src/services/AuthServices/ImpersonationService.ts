@@ -147,7 +147,8 @@ export async function beginImpersonation(
       : undefined;
   if (!companyId) throw new AppError("ERR_BAD_REQUEST", 400);
   const user = await User.findOne({
-    where: { companyId, profile: "admin" },
+    // Zap Komunick: the first admin that is not disabled (RF-035)
+    where: { companyId, profile: "admin", disabledAt: null },
     attributes: publicAttributes,
     include: associations,
     order: [["id", "ASC"]]

@@ -10,27 +10,27 @@ import ShowUserService from "../services/UserServices/ShowUserService";
 import DeleteUserService from "../services/UserServices/DeleteUserService";
 import SimpleListService from "../services/UserServices/SimpleListService";
 import OnlineUsersService from "../services/UserServices/OnlineUsersService";
+import SetUserDisabledService from "../services/UserServices/SetUserDisabledService";
+import { wantsDisabledUsers } from "../helpers/UserDisable";
 import User from "../models/User";
 import { auditRequest } from "../services/AuditServices/RecordAuditService";
 
 type IndexQuery = {
   searchParam: string;
   pageNumber: string;
-};
-
-type ListQueryParams = {
-  companyId: string;
+  includeDisabled?: string;
 };
 
 export const index = async (req: Request, res: Response): Promise<Response> => {
-  const { searchParam, pageNumber } = req.query as IndexQuery;
+  const { searchParam, pageNumber, includeDisabled } = req.query as IndexQuery;
   const { companyId, profile } = req.user;
 
   const { users, count, hasMore } = await ListUsersService({
     searchParam,
     pageNumber,
     companyId,
-    profile
+    profile,
+    includeDisabled: wantsDisabledUsers(includeDisabled)
   });
 
   return res.json({ users, count, hasMore });
@@ -175,8 +175,41 @@ export const list = async (req: Request, res: Response): Promise<Response> => {
   }
 
   const users = await SimpleListService({
-    companyId: companyId ? +companyId : userCompanyId
+    companyId: companyId ? +companyId : userCompanyId,
+    includeDisabled: wantsDisabledUsers(req.query.includeDisabled)
   });
 
   return res.status(200).json(users);
+};
+
+// Zap Komunick: disable or re-enable an account (RF-035)
+export const setDisabled = async (
+  req: Request,
+  res: Response
+): Promise<Response> => {
+  const { userId } = req.params;
+  const { companyId } = req.user;
+  const disabled = req.body?.disabled;
+
+  const { changed, ...user } = await SetUserDisabledService({
+    userId,
+    disabled,
+    requestUserId: req.user.id
+  });
+
+  if (changed) {
+    auditRequest(
+      req,
+      disabled ? "user.disabled" : "user.enabled",
+      "user",
+      user.id
+    );
+    const io = getIO();
+    io.to(`company-${companyId}-mainchannel`).emit(
+      `company-${companyId}-user`,
+      { action: "update", user }
+    );
+  }
+
+  return res.status(200).json(user);
 };

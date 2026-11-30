@@ -123,11 +123,27 @@ describe("destination user belongs to the ticket office", () => {
     });
     expect(User.findOne).toHaveBeenCalledWith({
       where: { id: 102, companyId: 10 },
-      attributes: ["id"]
+      attributes: ["id", "disabledAt"]
     });
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 102 })
     );
+  });
+
+  // Zap Komunick: RF-035
+  it("refuses a disabled destination user before updating", async () => {
+    (User.findOne as jest.Mock).mockResolvedValue({
+      id: 102,
+      disabledAt: new Date("2026-11-30T12:00:00Z")
+    });
+    await expect(
+      UpdateTicketService({
+        ticketId: 301,
+        reqUserId: 101,
+        ticketData: { userId: 102 }
+      })
+    ).rejects.toMatchObject({ message: "ERR_USER_DISABLED" });
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("rejects a destination queue without a link to the ticket's WhatsApp before updating", async () => {

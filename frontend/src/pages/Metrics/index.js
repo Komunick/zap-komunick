@@ -29,6 +29,7 @@ import {
 import api from "../../services/api";
 import toastError from "../../errors/toastError";
 import { i18n } from "../../translate/i18n";
+import { userOptionLabel } from "../../helpers/userStatus";
 
 // Zap Komunick: metrics panel (docs/PRD.md, RF-015). Period, queue and
 // attendant filters; totals, tickets per day, per queue and per attendant,
@@ -188,7 +189,10 @@ const Metrics = () => {
   const t = (key, opts) => i18n.t(`metrics.${key}`, opts);
 
   useEffect(() => {
-    Promise.all([api.get("/queue"), api.get("/users/list")])
+    Promise.all([
+      api.get("/queue"),
+      api.get("/users/list", { params: { includeDisabled: true } })
+    ])
       .then(([q, u]) => {
         setQueues(q.data);
         setUsers(u.data);
@@ -415,7 +419,7 @@ const Metrics = () => {
           <MenuItem value="">{t("allUsers")}</MenuItem>
           {users.map(u => (
             <MenuItem key={u.id} value={u.id}>
-              {u.name}
+              {userOptionLabel(u)}
             </MenuItem>
           ))}
         </TextField>

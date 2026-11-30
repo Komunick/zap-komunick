@@ -93,6 +93,10 @@ class User extends Model<User> {
   @Column(DataType.JSONB)
   twoFactorRecoveryCodes: string[] | null;
 
+  // Zap Komunick: disabled account, null when active (docs/PRD.md, RF-035)
+  @Column(DataType.DATE)
+  disabledAt: Date | null;
+
   @CreatedAt
   createdAt: Date;
 

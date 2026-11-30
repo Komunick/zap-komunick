@@ -17,7 +17,8 @@ jest.mock("../../controllers/UserController", () => {
     store: jest.fn(respond),
     update: jest.fn(respond),
     show: jest.fn(respond),
-    remove: jest.fn(respond)
+    remove: jest.fn(respond),
+    setDisabled: jest.fn(respond)
   };
 });
 
@@ -83,5 +84,20 @@ describe("administrator access is checked against the current account", () => {
       .set("Authorization", `Bearer ${bearer}`)
       .expect(403);
     expect(UserController.store).not.toHaveBeenCalled();
+  });
+
+  // Zap Komunick: RF-035
+  it("rejects an old admin token for disabling an account", async () => {
+    (User.findByPk as jest.Mock).mockResolvedValue({
+      profile: "user",
+      companyId: 21
+    });
+
+    await request(app)
+      .put("/users/12/disabled")
+      .send({ disabled: true })
+      .set("Authorization", `Bearer ${bearer}`)
+      .expect(403);
+    expect(UserController.setDisabled).not.toHaveBeenCalled();
   });
 });

@@ -37,6 +37,7 @@ import {
 } from "../../helpers/GeneralTriage";
 import { loadTicketViewer } from "./AuthorizeTicketContextService";
 import { assignGeneralTriageDestination } from "../WbotServices/GeneralTriageRouting";
+import { isUserDisabled } from "../../helpers/UserDisable";
 
 export interface UpdateTicketData {
   status?: string;
@@ -271,9 +272,16 @@ const UpdateTicketService = async ({
       }
       const destinationUser = await User.findOne({
         where: { id: userId, companyId: ticket.companyId },
-        attributes: ["id"]
+        attributes: ["id", "disabledAt"]
       });
       if (!destinationUser) throw new AppError("ERR_NO_PERMISSION", 403);
+      // Zap Komunick: nobody hands a ticket to a disabled account (RF-035)
+      if (
+        isUserDisabled(destinationUser) &&
+        Number(userId) !== Number(ticket.userId)
+      ) {
+        throw new AppError("ERR_USER_DISABLED", 400);
+      }
     }
 
     if (user && ticket.status !== "pending") {

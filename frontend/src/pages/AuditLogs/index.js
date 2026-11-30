@@ -26,6 +26,7 @@ import Title from "../../components/Title";
 import { AuthContext } from "../../context/Auth/AuthContext";
 import api from "../../services/api";
 import { i18n } from "../../translate/i18n";
+import { userOptionLabel } from "../../helpers/userStatus";
 
 // Zap Komunick: read-only company audit trail (docs/PRD.md, RF-016).
 const EMPTY_FILTERS = { from: "", to: "", userId: "", action: "" };
@@ -121,7 +122,7 @@ const AuditLogs = () => {
     let active = true;
     setUsersError(false);
     api
-      .get("/users/list")
+      .get("/users/list", { params: { includeDisabled: true } })
       .then(({ data }) => {
         if (active) setUsers(data);
       })
@@ -239,7 +240,7 @@ const AuditLogs = () => {
             <MenuItem value="">{i18n.t("audit.all")}</MenuItem>
             {users.map(person => (
               <MenuItem key={person.id} value={person.id}>
-                {person.name}
+                {userOptionLabel(person)}
               </MenuItem>
             ))}
           </TextField>

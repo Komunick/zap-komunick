@@ -621,7 +621,7 @@ const TicketsManagerTabs = () => {
           <ClientMatches searchParam={searchParam} />
           <TagsFilter onFiltered={handleSelectedTags} />
           {profile === "admin" && (
-            <UsersFilter onFiltered={handleSelectedUsers} />
+            <UsersFilter onFiltered={handleSelectedUsers} includeDisabled />
           )}
           <TicketsList
             filters={filters}

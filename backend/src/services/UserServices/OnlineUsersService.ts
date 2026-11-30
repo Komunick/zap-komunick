@@ -2,6 +2,7 @@ import { literal } from "sequelize";
 import { startOfDay } from "date-fns";
 import User from "../../models/User";
 import Queue from "../../models/Queue";
+import { activeUserWhere } from "../../helpers/UserDisable";
 import { buildOnlinePanel, OnlinePanel } from "../../helpers/OnlineUsers";
 
 // Zap Komunick: panel of the team online (docs/PRD.md, RF-013). Presence comes
@@ -13,7 +14,7 @@ const OnlineUsersService = async (
   const today = startOfDay(now).toISOString();
 
   const users = await User.findAll({
-    where: { companyId },
+    where: { companyId, ...activeUserWhere },
     attributes: [
       "id",
       "name",

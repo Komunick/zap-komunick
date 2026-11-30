@@ -31,6 +31,16 @@ const useAuth = () => {
 
   const socketManager = useContext(SocketContext);
 
+  const endLocalSession = () => {
+    clearAllCachedSettings();
+    localStorage.removeItem("token");
+    localStorage.removeItem("userId");
+    localStorage.removeItem("companyId");
+    api.defaults.headers.Authorization = undefined;
+    setUser({});
+    setIsAuth(false);
+  };
+
   useEffect(() => {
     if (apiInterceptorsRegistered) {
       return;
@@ -55,15 +65,8 @@ const useAuth = () => {
       }
     );
 
-    registerAuthResponseInterceptor(api, () => {
-      clearAllCachedSettings();
-      localStorage.removeItem("token");
-      localStorage.removeItem("userId");
-      localStorage.removeItem("companyId");
-      api.defaults.headers.Authorization = undefined;
-      setUser({});
-      setIsAuth(false);
-    });
+    registerAuthResponseInterceptor(api, endLocalSession);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -96,6 +99,14 @@ const useAuth = () => {
 
     const onCompanyUserUseAuth = data => {
       if (data.action === "update" && data.user.id === user.id) {
+        // Zap Komunick: the account was disabled while open (RF-035)
+        if (data.user.disabledAt) {
+          toast.error(i18n.t("backendErrors.ERR_USER_DISABLED"), {
+            toastId: "user-disabled"
+          });
+          endLocalSession();
+          return;
+        }
         setUser(data.user);
       }
     };

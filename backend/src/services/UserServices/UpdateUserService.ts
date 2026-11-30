@@ -103,7 +103,8 @@ const UpdateUserService = async ({
     companyId: user.companyId,
     company,
     queues: user.queues,
-    twoFactorEnabled: user.twoFactorEnabled
+    twoFactorEnabled: user.twoFactorEnabled,
+    disabledAt: user.disabledAt ?? null
   };
 
   return serializedUser;

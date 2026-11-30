@@ -40,7 +40,7 @@ const findWalletAssignment = async (
 
   const [owner, whatsapp] = await Promise.all([
     User.findByPk(contact.walletUserId, {
-      attributes: ["id", "companyId"],
+      attributes: ["id", "companyId", "disabledAt"],
       include: [
         {
           model: Queue,
@@ -72,6 +72,7 @@ const findWalletAssignment = async (
     companyId,
     walletUserId: contact.walletUserId,
     ownerCompanyId: owner?.companyId ?? null,
+    ownerDisabled: !!owner?.disabledAt,
     ownerQueueIds: (owner?.queues || []).map(queue => queue.id),
     connectionQueueIds: (whatsapp?.queues || []).map(queue => queue.id)
   });

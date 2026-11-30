@@ -1173,6 +1173,44 @@ quando uma versão nova é publicada,
 então aparece **Atualizar** na barra de cima, sem interromper o que ela digita; ao clicar em Atualizar agora, a página
 volta na mesma conversa, com o texto que ela tinha digitado, e o convite do tour aparece se ela ainda não respondeu.
 
+### RF-035 — Desativar usuário sem apagar
+
+**Pedido (30/11/2026):** "adicione a opção de desabilitar usuário". Hoje a única saída para quem deixa a equipe é
+excluir a conta, e a exclusão devolve os atendimentos abertos para a fila e apaga a pessoa dos relatórios.
+
+**Regras importantes:**
+- Em **Usuários**, o administrador da empresa desativa ou reativa uma conta pelo botão da linha (com confirmação) ou
+  pela chave **Conta ativa** da janela do usuário. A linha da conta desativada fica apagada, com o selo **Desativado**
+  e a data em que foi desativada.
+- Ninguém desativa a própria conta. O administrador da empresa não mexe em superadministrador nem em conta de outra
+  empresa, e a primeira conta da instalação nunca é desativada.
+- **A pessoa sai na hora:** as abas abertas recebem o aviso "Este usuário está desativado" e voltam para o login, a
+  conexão em tempo real é cortada e o login renovado (cookie) deixa de valer. Um acesso que ainda estava válido também é
+  recusado, inclusive depois de o servidor reiniciar.
+- **Não entra de novo:** o login com a senha certa responde "Este usuário está desativado. Fale com o administrador da
+  empresa.". Com senha errada, a resposta continua a mesma de sempre, para não revelar quais e-mails têm conta. Quem
+  já tinha passado da senha e estava no código da verificação em duas etapas também é barrado.
+- **Some das listas de quem recebe trabalho:** transferência de atendimento, ações em lote, carteira (uma a uma e em
+  lote), responsáveis por alertas de SLA, participantes do chat interno e Usuários online. O servidor também recusa
+  transferir para a conta desativada ou pô-la como dona de carteira. A carteira dela pode ser passada para outra
+  pessoa. Cliente da carteira de quem foi desativado segue o fluxo normal da fila. O superadministrador não entra numa
+  empresa por um administrador desativado.
+- **Não conta como usuário ativo** no limite de usuários do plano. Ao ser reativada, a conta volta a contar, e a
+  reativação é recusada se o plano já estiver cheio.
+- **Nada do passado muda:** histórico, mensagens, atendimentos (abertos ou não), setores e horário de acesso ficam
+  como estão. Atendimentos que estavam com ela continuam no nome dela até alguém transferir. Os filtros de trabalho
+  passado (atendimentos por atendente, Métricas e Auditoria) mostram a conta com "(desativado)" ao lado do nome.
+- Reativar devolve o acesso com a mesma senha e os mesmos setores.
+- Desativar e reativar ficam na Auditoria ("Usuário desativado" e "Usuário reativado").
+
+**Cenário de sucesso:**
+
+Dado uma atendente com o SuperChat aberto e dois atendimentos em andamento,
+quando o administrador a desativa em Usuários,
+então ela volta para a tela de login com o aviso de conta desativada e não consegue entrar de novo; ela some da lista
+de transferência; os dois atendimentos e todo o histórico continuam no nome dela; e, ao ser reativada, ela entra com a
+mesma senha e encontra os mesmos setores.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos

@@ -13,6 +13,7 @@ import {
   RefreshTokenPayload
 } from "../../helpers/DecodeRefreshToken";
 import { canAccessNow } from "../../helpers/AccessHours";
+import { isUserDisabled } from "../../helpers/UserDisable";
 import RecordAuditService from "../AuditServices/RecordAuditService";
 import {
   assertImpersonationDestinationIp,
@@ -85,6 +86,12 @@ export const RefreshTokenService = async (
   } catch {
     res.clearCookie("jrt");
     throw new AppError("ERR_SESSION_EXPIRED", 401);
+  }
+
+  // Zap Komunick: a disabled account loses even an impersonated session (RF-035)
+  if (isUserDisabled(result.user)) {
+    res.clearCookie("jrt");
+    throw new AppError("ERR_USER_DISABLED", 401);
   }
 
   // Zap Komunick: access hours also end sessions already open
