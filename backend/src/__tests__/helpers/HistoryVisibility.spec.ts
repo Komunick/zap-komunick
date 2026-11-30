@@ -1,16 +1,27 @@
 import { col, fn, Op } from "sequelize";
 import Message from "../../models/Message";
 import Ticket from "../../models/Ticket";
+import { GetCompanySetting } from "../../helpers/CheckSettings";
 import {
+  loadRecentWindow,
   loadSectorHistory,
   NO_SECTOR_HISTORY,
+  parseRecentHistoryDays,
+  recentWindowHasMessage,
+  recentWindowOf,
   sectorHistoryFence,
   sectorHistoryOf,
   sectorReachedMessage,
   seesHistoryMessage
 } from "../../helpers/HistoryVisibility";
 
-jest.mock("../../models/Ticket", () => ({ findAll: jest.fn() }));
+jest.mock("../../models/Ticket", () => ({
+  findAll: jest.fn(),
+  findOne: jest.fn()
+}));
+jest.mock("../../helpers/CheckSettings", () => ({
+  GetCompanySetting: jest.fn()
+}));
 jest.mock("../../models/Message", () => ({
   findAll: jest.fn(),
   findOne: jest.fn(),
@@ -18,6 +29,8 @@ jest.mock("../../models/Message", () => ({
 }));
 
 const tickets = Ticket.findAll as jest.Mock;
+const oneTicket = Ticket.findOne as jest.Mock;
+const setting = GetCompanySetting as jest.Mock;
 const messages = Message.findAll as jest.Mock;
 const lastMessage = Message.findOne as jest.Mock;
 const count = Message.count as jest.Mock;
@@ -213,6 +226,147 @@ describe("which messages of the other tickets of a client an attendant reads", (
     it("is refused, without asking, to an attendant without a sector", async () => {
       await expect(sectorReachedMessage(message, 10, [])).resolves.toBe(false);
       expect(lastMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the recent conversations of the client, from any sector", () => {
+    // reported on 30/11/2026: Pessoal answered the client in the afternoon,
+    // the client wrote again at night and Financeiro got the new ticket
+    const started = new Date("2026-11-27T22:36:00.000Z");
+    const sevenDaysBefore = new Date("2026-11-20T22:36:00.000Z");
+
+    it.each([
+      ["0", 0],
+      ["1", 1],
+      ["3", 3],
+      ["7", 7],
+      ["15", 15],
+      ["30", 30],
+      // absent or written by hand: the default
+      [undefined, 7],
+      ["", 7],
+      ["2", 7],
+      ["-1", 7],
+      ["abc", 7]
+    ])("setting %p is a window of %p days", (value, days) => {
+      expect(parseRecentHistoryDays(value)).toBe(days);
+    });
+
+    it("goes from N days before the ticket started up to now while it is not closed", async () => {
+      await expect(
+        recentWindowOf({ id: 301, status: "open", createdAt: started }, 10, 7)
+      ).resolves.toEqual({ from: sevenDaysBefore, until: null });
+      expect(lastMessage).not.toHaveBeenCalled();
+    });
+
+    it("ends at the last message of a closed ticket, so an old ticket does not open this week", async () => {
+      lastMessage.mockResolvedValue({ createdAt: until });
+      await expect(
+        recentWindowOf({ id: 301, status: "closed", createdAt: started }, 10, 7)
+      ).resolves.toEqual({ from: sevenDaysBefore, until });
+      expect(lastMessage.mock.calls[0][0]).toMatchObject({
+        where: { ticketId: 301, companyId: 10 },
+        order: [["createdAt", "DESC"]]
+      });
+    });
+
+    it("ends where it started when the closed ticket has no message", async () => {
+      lastMessage.mockResolvedValue(null);
+      await expect(
+        recentWindowOf({ id: 301, status: "closed", createdAt: started }, 10, 7)
+      ).resolves.toEqual({ from: sevenDaysBefore, until: started });
+    });
+
+    it("is off with 0 days or a ticket without a date", async () => {
+      await expect(
+        recentWindowOf({ id: 301, status: "open", createdAt: started }, 10, 0)
+      ).resolves.toBeNull();
+      await expect(
+        recentWindowOf({ id: 301, status: "open", createdAt: null }, 10, 7)
+      ).resolves.toBeNull();
+    });
+
+    it("reads the setting of the office, 7 days when there is none, and the ticket in the office", async () => {
+      setting.mockResolvedValue("7");
+      oneTicket.mockResolvedValue({
+        id: 301,
+        status: "pending",
+        createdAt: started
+      });
+      await expect(loadRecentWindow(301, 10)).resolves.toEqual({
+        from: sevenDaysBefore,
+        until: null
+      });
+      expect(setting).toHaveBeenCalledWith(10, "historyRecentDays", "7");
+      expect(oneTicket.mock.calls[0][0]).toMatchObject({
+        where: { id: 301, companyId: 10 }
+      });
+    });
+
+    it("does not read the ticket when the office turned it off", async () => {
+      setting.mockResolvedValue("0");
+      await expect(loadRecentWindow(301, 10)).resolves.toBeNull();
+      expect(oneTicket).not.toHaveBeenCalled();
+    });
+
+    it("is one more way into the filter of messages", () => {
+      const history = { sectorTicketIds: [], reach: [] };
+      expect(
+        sectorHistoryFence(301, [401], history, {
+          from: sevenDaysBefore,
+          until: null
+        })
+      ).toEqual({
+        [Op.or]: [
+          { ticketId: { [Op.in]: [301] } },
+          { queueId: { [Op.in]: [401] } },
+          { createdAt: { [Op.gte]: sevenDaysBefore } }
+        ]
+      });
+      expect(
+        sectorHistoryFence(301, [401], history, {
+          from: sevenDaysBefore,
+          until
+        })
+      ).toEqual({
+        [Op.or]: [
+          { ticketId: { [Op.in]: [301] } },
+          { queueId: { [Op.in]: [401] } },
+          { createdAt: { [Op.gte]: sevenDaysBefore, [Op.lte]: until } }
+        ]
+      });
+      // without a window, the filter of before
+      expect(sectorHistoryFence(301, [401], history, null)).toEqual(
+        sectorHistoryFence(301, [401], history)
+      );
+    });
+
+    it("opens a message by id with the same comparison of the database", async () => {
+      count.mockResolvedValue(1);
+      const message = { id: "m1", ticketId: 303 };
+      await expect(
+        recentWindowHasMessage(message, 10, {
+          from: sevenDaysBefore,
+          until: null
+        })
+      ).resolves.toBe(true);
+      expect(count.mock.calls[0][0].where).toEqual({
+        id: "m1",
+        ticketId: 303,
+        companyId: 10,
+        createdAt: { [Op.gte]: sevenDaysBefore }
+      });
+      count.mockResolvedValue(0);
+      await expect(
+        recentWindowHasMessage(message, 10, {
+          from: sevenDaysBefore,
+          until
+        })
+      ).resolves.toBe(false);
+      await expect(recentWindowHasMessage(message, 10, null)).resolves.toBe(
+        false
+      );
+      expect(count).toHaveBeenCalledTimes(2);
     });
   });
 });

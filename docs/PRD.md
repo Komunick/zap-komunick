@@ -913,6 +913,29 @@ não é dessa fila os atendimentos e as mensagens de outras filas.
     resolvido, mostra a fila, o canal e o atendente atuais dele, como em RF-026 (a regra por setor esconde mensagens,
     não esses nomes).
   - Administrador e a opção "Completo, de todos os setores" não mudam. Ninguém perde nada que lia antes.
+- **Conversas recentes de outros setores (30/11/2026, JB Fraga).** Relato em áudio: "transfiro para a Lorena, do
+  financeiro; ela pega o chat, só que para ela não aparece a resposta que eu dei ao cliente". O caso: o cliente
+  escreveu ao Financeiro, foi passado ao Pessoal, que respondeu e **encerrou** o atendimento às 16:49; às 19:36 o
+  cliente escreveu de novo, abriu um atendimento novo que foi ao Financeiro, e a Lorena não via as 31 mensagens do
+  Pessoal, porque o atendimento delas continua no Pessoal e o Financeiro não trocou mensagem nele depois da
+  transferência. Em produção, 9 dos 55 atendimentos ativos dos três dias anteriores tinham mensagens assim escondidas.
+  A regra ganha uma parte:
+  - Quem pode abrir o atendimento lê também **todas as mensagens do cliente, de qualquer setor, desde N dias antes de
+    o atendimento começar** até ele terminar (até agora, enquanto não estiver resolvido; num atendimento resolvido,
+    até a última mensagem dele).
+  - N fica em Configurações › Opções › **Conversas recentes de outros setores**: "Não mostrar" (só as regras acima),
+    1, 3, 7, 15 ou 30 dias antes do atendimento. Padrão: **7 dias**. Só o administrador muda; outro valor é recusado.
+    Com "Completo, de todos os setores" a opção fica desativada, porque já se vê tudo.
+  - A janela conta do início do atendimento, não de hoje: abrir um atendimento antigo, já resolvido, não mostra o que
+    outros setores conversaram com o cliente nesta semana.
+  - Vale para a conversa, os anexos, as citações e uma mensagem aberta pelo id, como o resto da regra. O atendimento
+    de outro setor continua fechado (só **Responder** citando, como acima).
+
+  **Cenário de sucesso (30/11):** dado o histórico "Só dos setores do atendente" com 7 dias, e um cliente que conversou
+  com o Pessoal das 16:09 às 16:49 e teve o atendimento resolvido lá, quando ele escreve de novo às 19:36 e o
+  atendimento novo chega ao Financeiro, então a atendente do Financeiro vê, antes da conversa nova, as mensagens do
+  Pessoal. Com "Não mostrar", não vê. Ao abrir um atendimento dela resolvido há um mês, não vê o que o Pessoal falou
+  com o cliente nesta semana.
 
   **Cenário de sucesso (26/11):** dado um cliente que escreveu ao Financeiro às 08:24, foi passado ao Fiscal às 08:33,
   recebeu respostas da atendente do Fiscal até 10:13 e foi passado por ela ao Pessoal, que respondeu às 14:41, quando
