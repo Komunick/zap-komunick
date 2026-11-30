@@ -131,6 +131,12 @@ const pt = {
         respectTicketQueue: "Completo, de todos os setores"
       }
     },
+    historyRecentDays: {
+      title: "Conversas recentes de outros setores",
+      off: "Não mostrar",
+      day: "1 dia antes do atendimento",
+      days: "{{days}} dias antes do atendimento"
+    },
     credentials: {
       aiKey: "Chave de IA",
       loading: "Consultando configuração…",
@@ -851,6 +857,12 @@ const en = {
         respectTicketQueue: "Full, from every sector"
       }
     },
+    historyRecentDays: {
+      title: "Recent conversations from other sectors",
+      off: "Do not show",
+      day: "1 day before the ticket",
+      days: "{{days}} days before the ticket"
+    },
     credentials: {
       aiKey: "AI key",
       loading: "Checking configuration…",
@@ -1567,6 +1579,12 @@ const es = {
         respectMessageQueue: "Solo de los sectores del agente",
         respectTicketQueue: "Completo, de todos los sectores"
       }
+    },
+    historyRecentDays: {
+      title: "Conversaciones recientes de otros sectores",
+      off: "No mostrar",
+      day: "1 día antes de la atención",
+      days: "{{days}} días antes de la atención"
     },
     credentials: {
       aiKey: "Clave de IA",

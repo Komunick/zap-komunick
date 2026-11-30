@@ -1,6 +1,8 @@
 import AppError from "../../errors/AppError";
 import { GetCompanySetting } from "../../helpers/CheckSettings";
 import {
+  loadRecentWindow,
+  recentWindowHasMessage,
   sectorReachedMessage,
   seesHistoryMessage
 } from "../../helpers/HistoryVisibility";
@@ -43,7 +45,8 @@ const AuthorizeMessageContextService = async (
     // Same rule as the history of the conversation (helpers/
     // HistoryVisibility): the ticket of the message is in a sector of the
     // attendant now, the message was exchanged in one, or it was already in
-    // the conversation when their sector last exchanged a message there.
+    // the conversation when their sector last exchanged a message there, or
+    // it is one of the recent conversations of the client.
     if (
       !viewer.isAdmin &&
       !seesHistoryMessage(
@@ -56,7 +59,16 @@ const AuthorizeMessageContextService = async (
         "messageVisibility",
         "message"
       )) === "message" &&
-      !(await sectorReachedMessage(message, actor.companyId, viewer.queueIds))
+      !(await sectorReachedMessage(
+        message,
+        actor.companyId,
+        viewer.queueIds
+      )) &&
+      !(await recentWindowHasMessage(
+        message,
+        actor.companyId,
+        await loadRecentWindow(ticket.id, actor.companyId)
+      ))
     ) {
       throw new AppError("ERR_NO_PERMISSION", 403);
     }

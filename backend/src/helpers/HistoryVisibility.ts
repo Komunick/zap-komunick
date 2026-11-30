@@ -1,6 +1,7 @@
 import { col, fn, Op, WhereOptions } from "sequelize";
 import Message from "../models/Message";
 import Ticket from "../models/Ticket";
+import { GetCompanySetting } from "./CheckSettings";
 
 // Zap Komunick: which messages of the OTHER tickets of a client an attendant
 // may read when the office keeps "Histórico do cliente para atendentes" in
@@ -11,7 +12,8 @@ import Ticket from "../models/Ticket";
 // here: they are bound to the ticket being transferred.)
 //
 // IN THE HISTORY, AN ATTENDANT READS THE MESSAGES THEIR SECTOR MAY READ OR
-// ALREADY READ, AND NO MESSAGE THAT CAME AFTER THE SECTOR LEFT.
+// ALREADY READ, AND NO MESSAGE THAT CAME AFTER THE SECTOR LEFT, SAVE THE
+// RECENT CONVERSATIONS OF THE CLIENT (4).
 //
 // 1. A ticket that is, now, in a sector of the attendant: all of it, exactly
 //    as they would by opening it (whoever may open a ticket reads it whole).
@@ -30,6 +32,17 @@ import Ticket from "../models/Ticket";
 // Reported on 26/11/2026: the history used to follow only where the ticket is
 // NOW, so transferring a client took away from the attendant the conversation
 // they had just had.
+//
+// 4. RECENT CONVERSATIONS, FROM ANY SECTOR. Whoever may open the ticket also
+//    reads every message the client exchanged with the office from N days
+//    before that ticket started until it ends (until now, while it is not
+//    closed). N is the office setting `historyRecentDays` (7 by default; 0
+//    turns this part off). Reported on 30/11/2026: the client talked to
+//    Pessoal in the afternoon, wrote again at night, the new ticket went to
+//    Financeiro, and Financeiro could not read what Pessoal had just answered;
+//    in production 5 of 53 tickets of three days were in that situation. The
+//    window starts from the ticket, not from today, so opening an old closed
+//    ticket does not open what other sectors talked to the client this week.
 //
 // The ticket that is open is not decided here: it is read whole.
 //
@@ -129,6 +142,107 @@ export const loadSectorHistory = async (
   return sectorHistoryOf(tickets, companyId, queueIds, currentTicketId);
 };
 
+// Part 4 of the rule: the recent conversations of the client, from any
+// sector.
+export const RECENT_HISTORY_DAYS = "historyRecentDays";
+export const RECENT_HISTORY_DAY_OPTIONS = [0, 1, 3, 7, 15, 30];
+export const DEFAULT_RECENT_HISTORY_DAYS = 7;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Only the values the settings screen offers; anything else (an absent
+// setting, a value written by hand) is the default.
+export const parseRecentHistoryDays = (value: unknown): number => {
+  // `Number("")` is 0, which would turn the window off
+  const text = typeof value === "string" ? value.trim() : "";
+  const days = /^\d+$/.test(text) ? Number(text) : NaN;
+  return RECENT_HISTORY_DAY_OPTIONS.includes(days)
+    ? days
+    : DEFAULT_RECENT_HISTORY_DAYS;
+};
+
+export interface RecentWindow {
+  from: Date;
+  // null while the ticket is not closed: up to now, and what comes next
+  until: Date | null;
+}
+
+interface WindowTicket {
+  id: number;
+  status: string;
+  createdAt: Date | string;
+}
+
+const validDate = (value: Date | string | null | undefined): Date | null => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+// From N days before the ticket started until it ended: its last message once
+// it is closed (or its start, when it has none).
+export const recentWindowOf = async (
+  ticket: WindowTicket,
+  companyId: number,
+  days: number
+): Promise<RecentWindow | null> => {
+  const start = validDate(ticket.createdAt);
+  if (!days || !start) return null;
+  const from = new Date(start.getTime() - days * DAY_MS);
+  if (ticket.status !== "closed") return { from, until: null };
+  const last = await Message.findOne({
+    where: { ticketId: ticket.id, companyId },
+    attributes: ["createdAt"],
+    order: [["createdAt", "DESC"]],
+    logging: false
+  });
+  return { from, until: validDate(last?.createdAt) || start };
+};
+
+// The same, reading the setting of the office and the ticket.
+export const loadRecentWindow = async (
+  ticketId: number,
+  companyId: number
+): Promise<RecentWindow | null> => {
+  const days = parseRecentHistoryDays(
+    await GetCompanySetting(
+      companyId,
+      RECENT_HISTORY_DAYS,
+      String(DEFAULT_RECENT_HISTORY_DAYS)
+    )
+  );
+  if (!days) return null;
+  const ticket = await Ticket.findOne({
+    where: { id: ticketId, companyId },
+    attributes: ["id", "status", "createdAt"],
+    logging: false
+  });
+  return ticket ? recentWindowOf(ticket, companyId, days) : null;
+};
+
+const recentRange = ({ from, until }: RecentWindow) =>
+  until ? { [Op.gte]: from, [Op.lte]: until } : { [Op.gte]: from };
+
+// One message, opened by id: was it exchanged inside the window? Asked to the
+// database with the same comparison as the filter below.
+export const recentWindowHasMessage = async (
+  message: { id: string; ticketId: number },
+  companyId: number,
+  recent: RecentWindow | null
+): Promise<boolean> => {
+  if (!recent) return false;
+  const found = await Message.count({
+    where: {
+      id: message.id,
+      ticketId: message.ticketId,
+      companyId,
+      createdAt: recentRange(recent)
+    },
+    logging: false
+  });
+  return found > 0;
+};
+
 // The rule as a filter of `Messages`. It does not bound the client or the
 // office: the caller does.
 //
@@ -139,7 +253,8 @@ export const loadSectorHistory = async (
 export const sectorHistoryFence = (
   currentTicketId: number,
   queueIds: number[],
-  history: SectorHistory
+  history: SectorHistory,
+  recent: RecentWindow | null = null
 ): WhereOptions => ({
   [Op.or]: [
     {
@@ -153,7 +268,8 @@ export const sectorHistoryFence = (
     ...history.reach.map(({ ticketId, until }) => ({
       ticketId,
       createdAt: { [Op.lte]: until }
-    }))
+    })),
+    ...(recent ? [{ createdAt: recentRange(recent) }] : [])
   ]
 });
 

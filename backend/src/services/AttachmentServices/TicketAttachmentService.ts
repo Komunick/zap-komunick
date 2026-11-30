@@ -16,6 +16,7 @@ import {
 } from "../../helpers/AttachmentRules";
 import { URLCharEncoder } from "../../helpers/URLCharEncoder";
 import {
+  loadRecentWindow,
   loadSectorHistory,
   NO_SECTOR_HISTORY,
   sectorHistoryFence
@@ -85,6 +86,10 @@ const scope = async (ticketId: string, actor: ContextActor) => {
           ticket.id
         )
       : NO_SECTOR_HISTORY,
+    // the recent conversations of the client, from any sector
+    recent: restrictHistory
+      ? await loadRecentWindow(ticket.id, actor.companyId)
+      : null,
     fingerprint: JSON.stringify([
       ticket.id,
       ticket.contactId,
@@ -114,7 +119,12 @@ const conditions = (state: Scope, companyId: number): WhereOptions[] => {
   // what was there until the sector's last message.
   if (state.restrictHistory)
     result.push(
-      sectorHistoryFence(state.ticket.id, state.viewer.queueIds, state.history)
+      sectorHistoryFence(
+        state.ticket.id,
+        state.viewer.queueIds,
+        state.history,
+        state.recent
+      )
     );
   return result;
 };

@@ -14,6 +14,10 @@ import {
   summarizeHistoryTicket
 } from "../../helpers/HistoryTickets";
 import {
+  recentWindowOf,
+  parseRecentHistoryDays,
+  RECENT_HISTORY_DAYS,
+  DEFAULT_RECENT_HISTORY_DAYS,
   sectorHistoryFence,
   sectorHistoryOf
 } from "../../helpers/HistoryVisibility";
@@ -89,12 +93,21 @@ const ListMessagesService = async ({
   if (restrictHistory) {
     // The tickets that are in a sector of the attendant now, whole; of the
     // ones that left, what was in the conversation up to the last message of
-    // their sector (helpers/HistoryVisibility).
+    // their sector; and the recent conversations of the client, from any
+    // sector (helpers/HistoryVisibility).
+    const recentDays = parseRecentHistoryDays(
+      await GetCompanySetting(
+        companyId,
+        RECENT_HISTORY_DAYS,
+        String(DEFAULT_RECENT_HISTORY_DAYS)
+      )
+    );
     fence.push(
       sectorHistoryFence(
         ticket.id,
         queues,
-        await sectorHistoryOf(contactTickets, companyId, queues, ticket.id)
+        await sectorHistoryOf(contactTickets, companyId, queues, ticket.id),
+        await recentWindowOf(ticket, companyId, recentDays)
       )
     );
   }

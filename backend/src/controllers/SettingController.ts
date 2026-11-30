@@ -11,6 +11,7 @@ import { auditRequest } from "../services/AuditServices/RecordAuditService";
 import { IP_ALLOWLIST_KEYS } from "../services/SecurityServices/IpAllowlistService";
 import { loadTicketViewer } from "../services/TicketServices/AuthorizeTicketContextService";
 import { FORCE_MESSAGE_SIGNATURE } from "../helpers/MessageSignature";
+import { RECENT_HISTORY_DAYS } from "../helpers/HistoryVisibility";
 
 type LogoRequest = {
   mode: string;
@@ -57,6 +58,7 @@ export const update = async (
       "integratedAssistantEnabled",
       "generalTriageQueueId",
       "generalTriageTimeoutMinutes",
+      RECENT_HISTORY_DAYS,
       FORCE_MESSAGE_SIGNATURE
     ].includes(key)
   ) {

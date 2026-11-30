@@ -11,6 +11,10 @@ import {
 } from "../../helpers/GeneralTriage";
 import Queue from "../../models/Queue";
 import { FORCE_MESSAGE_SIGNATURE } from "../../helpers/MessageSignature";
+import {
+  RECENT_HISTORY_DAYS,
+  RECENT_HISTORY_DAY_OPTIONS
+} from "../../helpers/HistoryVisibility";
 
 interface Request {
   key: string;
@@ -47,6 +51,13 @@ const UpdateSettingService = async ({
   if (
     key === FORCE_MESSAGE_SIGNATURE &&
     !["enabled", "disabled"].includes(value)
+  ) {
+    throw new AppError("ERR_SYNTAX", 400);
+  }
+  // Zap Komunick (RF-027): only the windows the settings screen offers
+  if (
+    key === RECENT_HISTORY_DAYS &&
+    !RECENT_HISTORY_DAY_OPTIONS.map(String).includes(String(value))
   ) {
     throw new AppError("ERR_SYNTAX", 400);
   }

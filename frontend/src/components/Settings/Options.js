@@ -127,6 +127,7 @@ export default function Options(props) {
   const [downloadLimit, setDownloadLimit] = useState("15");
 
   const [messageVisibility, setMessageVisibility] = useState("message");
+  const [historyRecentDays, setHistoryRecentDays] = useState("7");
 
   const [noQueueTimeout, setNoQueueTimeout] = useState("0");
   const [noQueueTimeoutAction, setNoQueueTimeoutAction] = useState("0");
@@ -292,6 +293,11 @@ export default function Options(props) {
         s => s.key === "messageVisibility"
       );
       setMessageVisibility(messageVisibility?.value || "message");
+      // Zap Komunick (RF-027): window of the recent conversations from other
+      // sectors; the server treats an absent value as 7 days
+      setHistoryRecentDays(
+        settings.find(s => s.key === "historyRecentDays")?.value || "7"
+      );
 
       const ratingsTimeout = settings.find(s => s.key === "ratingsTimeout");
       setRatingsTimeout(ratingsTimeout?.value || "5");
@@ -1344,6 +1350,38 @@ export default function Options(props) {
                   "settings.messageVisibility.options.respectTicketQueue"
                 )}
               </MenuItem>
+            </Select>
+          </FormControl>
+        </Grid>
+
+        <Grid xs={12} sm={6} md={4} item>
+          <FormControl className={classes.selectContainer}>
+            <InputLabel id="history-recent-days-label">
+              {i18n.t("settings.historyRecentDays.title")}
+            </InputLabel>
+            <Select
+              labelId="history-recent-days-label"
+              value={historyRecentDays}
+              disabled={messageVisibility === "ticket"}
+              onChange={async e => {
+                await handleSetting(
+                  "historyRecentDays",
+                  e.target.value,
+                  setHistoryRecentDays
+                );
+              }}
+            >
+              <MenuItem value={"0"}>
+                {i18n.t("settings.historyRecentDays.off")}
+              </MenuItem>
+              <MenuItem value={"1"}>
+                {i18n.t("settings.historyRecentDays.day")}
+              </MenuItem>
+              {["3", "7", "15", "30"].map(days => (
+                <MenuItem key={days} value={days}>
+                  {i18n.t("settings.historyRecentDays.days", { days })}
+                </MenuItem>
+              ))}
             </Select>
           </FormControl>
         </Grid>

@@ -172,6 +172,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   não foi resolvido aparece como "Atendimento em andamento", e o menu das mensagens de um atendimento fora do setor
   da pessoa oferece só **Responder** (reagir, editar, apagar e encaminhar dependem do atendimento da mensagem e eram
   recusados). Uma mensagem que já estava na conversa e for editada depois aparece com o texto atual (RF-017, RF-027).
+- O setor que recebe um cliente não via o que outro setor tinha acabado de responder a ele, quando a conversa
+  anterior já tinha sido encerrada nesse outro setor (ex.: o Pessoal respondeu e encerrou à tarde, o cliente escreveu
+  de novo à noite e caiu no Financeiro). Agora, com "Só dos setores do atendente", quem pode abrir o atendimento lê
+  também as conversas do cliente com qualquer setor desde 7 dias antes de o atendimento começar. O prazo fica em
+  Configurações › Opções › **Conversas recentes de outros setores** (não mostrar, 1, 3, 7, 15 ou 30 dias). Num
+  atendimento já encerrado, a janela termina na última mensagem dele (RF-027).
 
 ### Segurança
 
