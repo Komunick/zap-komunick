@@ -2268,8 +2268,8 @@ const securityMessages = {
     },
     usersTwoFactor: {
       column: "Verificação em duas etapas",
-      enabled: "Ativada",
-      disabled: "Desativada",
+      enabled: "Ligada",
+      disabled: "Desligada",
       unknown: "Não informado",
       reset: "Redefinir verificação em duas etapas",
       resetFor: "Redefinir verificação em duas etapas de {{name}}",
@@ -2461,8 +2461,8 @@ const securityMessages = {
     },
     usersTwoFactor: {
       column: "Two-factor verification",
-      enabled: "Enabled",
-      disabled: "Disabled",
+      enabled: "On",
+      disabled: "Off",
       unknown: "Not provided",
       reset: "Reset two-factor verification",
       resetFor: "Reset two-factor verification for {{name}}",
@@ -2653,8 +2653,8 @@ const securityMessages = {
     },
     usersTwoFactor: {
       column: "Verificación en dos pasos",
-      enabled: "Activada",
-      disabled: "Desactivada",
+      enabled: "Encendida",
+      disabled: "Apagada",
       unknown: "No informado",
       reset: "Restablecer verificación en dos pasos",
       resetFor: "Restablecer la verificación en dos pasos de {{name}}",
@@ -5241,8 +5241,8 @@ export const komunickMessages = {
 const userStatusMessages = {
   pt: {
     userStatus: {
-      chip: "Desativado",
-      chipSince: "Desativado desde {{date}}",
+      chip: "Conta desativada",
+      chipSince: "Desativada em {{date}}",
       disable: "Desativar usuário",
       enable: "Reativar usuário",
       disableFor: "Desativar {{name}}",
@@ -5280,8 +5280,8 @@ const userStatusMessages = {
   },
   en: {
     userStatus: {
-      chip: "Disabled",
-      chipSince: "Disabled since {{date}}",
+      chip: "Account disabled",
+      chipSince: "Disabled on {{date}}",
       disable: "Disable user",
       enable: "Enable user",
       disableFor: "Disable {{name}}",
@@ -5319,8 +5319,8 @@ const userStatusMessages = {
   },
   es: {
     userStatus: {
-      chip: "Desactivado",
-      chipSince: "Desactivado desde {{date}}",
+      chip: "Cuenta desactivada",
+      chipSince: "Desactivada el {{date}}",
       disable: "Desactivar usuario",
       enable: "Reactivar usuario",
       disableFor: "Desactivar a {{name}}",

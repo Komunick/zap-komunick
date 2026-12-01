@@ -1180,8 +1180,9 @@ excluir a conta, e a exclusão devolve os atendimentos abertos para a fila e apa
 
 **Regras importantes:**
 - Em **Usuários**, o administrador da empresa desativa ou reativa uma conta pelo botão da linha (com confirmação) ou
-  pela chave **Conta ativa** da janela do usuário. A linha da conta desativada fica apagada, com o selo **Desativado**
-  e a data em que foi desativada.
+  pela chave **Conta ativa** da janela do usuário. A linha da conta desativada fica apagada, com o selo **Conta desativada**
+  e a data em que foi desativada. A coluna da verificação em duas etapas diz **Ligada** ou **Desligada**, para não
+  ser lida como a situação da conta.
 - Ninguém desativa a própria conta. O administrador da empresa não mexe em superadministrador nem em conta de outra
   empresa, e a primeira conta da instalação nunca é desativada.
 - **A pessoa sai na hora:** as abas abertas recebem o aviso "Este usuário está desativado" e voltam para o login, a

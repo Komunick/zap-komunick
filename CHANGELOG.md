@@ -10,7 +10,8 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   pela chave **Conta ativa**. A pessoa sai na hora de todas as abas, não consegue entrar de novo, some das listas de
   transferência, carteira, chat interno, alertas e usuários online e deixa de contar no limite do plano. Histórico,
   mensagens e atendimentos ficam como estão; os filtros de trabalho passado mostram a conta com "(desativado)"
-  (RF-035). Migração nova: coluna `Users.disabledAt`.
+  (RF-035). Migração nova: coluna `Users.disabledAt`. Em Usuários, o selo diz **Conta desativada** e a coluna da
+  verificação em duas etapas passa a dizer **Ligada** ou **Desligada**.
 
 - Importação do histórico de conversas do ZapContábil como atendimentos fechados (script `importZappyHistory`, com
   simulação antes de gravar e sem repetir mensagens que o SuperChat já tem). Primeira etapa só com texto (RF-029).
