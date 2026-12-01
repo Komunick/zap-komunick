@@ -39,7 +39,7 @@ test("only an admin sees the button, never for themselves or the first account",
 
 test("the chip says since when the account is disabled", () => {
   const label = userStatusLabel({ disabledAt: "2026-11-30T15:00:00.000Z" });
-  expect(label).toMatch(/^Desativado desde 30\/11\/2026 \d\d:\d\d$/);
+  expect(label).toMatch(/^Desativada em 30\/11\/2026 \d\d:\d\d$/);
   expect(userStatusLabel({ disabledAt: null })).toBe("");
 });
 

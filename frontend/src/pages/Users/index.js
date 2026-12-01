@@ -136,7 +136,9 @@ const Users = () => {
   const [resetTarget, setResetTarget] = useState(null);
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState("");
+  // the target stays while the dialog fades out, so its text never blinks
   const [statusTarget, setStatusTarget] = useState(null);
+  const [statusOpen, setStatusOpen] = useState(false);
   const [changingStatus, setChangingStatus] = useState(false);
 
   const socketManager = useContext(SocketContext);
@@ -241,7 +243,7 @@ const Users = () => {
 
   // Zap Komunick: disable or enable an account (RF-035)
   const handleChangeStatus = async () => {
-    if (!statusTarget || changingStatus) return;
+    if (!statusOpen || !statusTarget || changingStatus) return;
     const disable = !isUserDisabled(statusTarget);
     setChangingStatus(true);
     try {
@@ -255,7 +257,7 @@ const Users = () => {
       toast.success(
         i18n.t(disable ? "userStatus.disabledDone" : "userStatus.enabledDone")
       );
-      setStatusTarget(null);
+      setStatusOpen(false);
     } catch (err) {
       toastError(err);
     } finally {
@@ -321,9 +323,9 @@ const Users = () => {
         </DialogActions>
       </Dialog>
       <Dialog
-        open={!!statusTarget}
+        open={statusOpen}
         onClose={() => {
-          if (!changingStatus) setStatusTarget(null);
+          if (!changingStatus) setStatusOpen(false);
         }}
         maxWidth="xs"
         fullWidth
@@ -356,7 +358,7 @@ const Users = () => {
         <DialogActions>
           <Button
             disabled={changingStatus}
-            onClick={() => setStatusTarget(null)}
+            onClick={() => setStatusOpen(false)}
           >
             {i18n.t("userStatus.cancel")}
           </Button>
@@ -527,7 +529,10 @@ const Users = () => {
                               : "userStatus.disableFor",
                             { name: user.name, ...noEscape }
                           )}
-                          onClick={() => setStatusTarget(user)}
+                          onClick={() => {
+                            setStatusTarget(user);
+                            setStatusOpen(true);
+                          }}
                         >
                           {isUserDisabled(user) ? (
                             <CheckCircleOutlineIcon />

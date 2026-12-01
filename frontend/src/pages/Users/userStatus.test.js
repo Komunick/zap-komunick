@@ -54,7 +54,7 @@ test("asks for disabled accounts too and marks them", async () => {
     params: expect.objectContaining({ includeDisabled: true })
   });
   const row = screen.getByText("Bruno").closest("tr");
-  expect(within(row).getByText("Desativado")).toBeInTheDocument();
+  expect(within(row).getByText("Conta desativada")).toBeInTheDocument();
   expect(
     within(row).getByRole("button", { name: "Reativar Bruno" })
   ).toBeInTheDocument();
@@ -89,8 +89,11 @@ test("disables an account after the confirmation", async () => {
   expect(api.put).toHaveBeenCalledWith("/users/33/disabled", {
     disabled: true
   });
+  // the dialog keeps the name while it fades out
+  expect(screen.queryByText("Desativar ?")).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Reativar Ana/)).not.toBeInTheDocument();
   const updated = screen.getByText("Ana & Cia").closest("tr");
-  expect(within(updated).getByText("Desativado")).toBeInTheDocument();
+  expect(within(updated).getByText("Conta desativada")).toBeInTheDocument();
 });
 
 test("enables an account again", async () => {
