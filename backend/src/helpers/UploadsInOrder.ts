@@ -38,6 +38,20 @@ export const sendUploadsInOrder = async <T extends Upload>(
   if (failed) throw failure;
 };
 
+// The copies of a request that failed before its files were sent (ticket
+// refused, contact not on WhatsApp, connection down...). Copies the send
+// already removed are not on disk anymore and are left alone.
+export const discardLeftoverUploads = (
+  uploads: unknown,
+  remove: (path: string) => void = removeUpload
+): void => {
+  if (!Array.isArray(uploads)) return;
+  uploads.forEach(upload => {
+    const path = (upload as Partial<Upload>)?.path;
+    if (typeof path === "string" && fs.existsSync(path)) remove(path);
+  });
+};
+
 // A multipart request that brings no file and no text has nothing to send.
 // Answering it with success would hide the loss from who sent it.
 export const isEmptyUpload = (uploads: unknown, body: unknown): boolean =>

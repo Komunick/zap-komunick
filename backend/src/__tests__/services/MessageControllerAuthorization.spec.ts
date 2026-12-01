@@ -326,6 +326,25 @@ describe("files sent from the ticket screen", () => {
     expect(res.send).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["the ticket is refused", () => AuthorizeTicketContextService],
+    ["the ticket has no default connection", () => BindDefaultWhatsapp],
+    ["marking the ticket as read fails", () => SetTicketMessagesAsRead]
+  ])(
+    "leave no uploaded copy when %s before the send",
+    async (_case, failingStep) => {
+      const failure = new AppError("ERR_FIXTURE_BEFORE_SEND", 400);
+      (failingStep() as jest.Mock).mockRejectedValueOnce(failure);
+      expect(fs.readdirSync(folder)).toHaveLength(3);
+
+      await expect(MessageController.store(req, res)).rejects.toBe(failure);
+
+      expect(SendWhatsAppMedia).not.toHaveBeenCalled();
+      expect(fs.readdirSync(folder)).toEqual([]);
+      expect(res.send).not.toHaveBeenCalled();
+    }
+  );
+
   it("refuse a send of files that arrives without any file, before touching the ticket", async () => {
     req.files = [];
 

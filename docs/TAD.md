@@ -743,12 +743,19 @@ Um pedido por arquivo também mantém cada envio dentro dos limites do proxy (65
 No servidor, `MessageController.store` usa `helpers/UploadsInOrder.ts`. Os arquivos de um pedido (telas antigas ainda
 abertas e clientes da API mandam vários) saem um por vez, na ordem; antes saíam juntos por `Promise.all`, o que não
 garantia a ordem de chegada e punha na pasta temporária, ao mesmo tempo, a cópia cifrada de todos (128 MB de `/tmp` na
-publicação). A cópia gravada pelo Multer é removida depois da vez de cada arquivo, inclusive em falha. Pedido multipart
-sem arquivo e sem texto responde `ERR_NO_MEDIA_RECEIVED` (400) antes de tocar no atendimento.
+publicação). A cópia gravada pelo Multer é removida depois da vez de cada arquivo, inclusive em falha. Se o pedido
+falha antes do envio (permissão, conexão padrão, conferência do contato), `store` remove as cópias que ainda estão no
+disco (`discardLeftoverUploads`). Pedido multipart sem arquivo e sem texto responde `ERR_NO_MEDIA_RECEIVED` (400)
+antes de tocar no atendimento.
+
+No navegador, durante o envio a lista na tela é a que está subindo: arquivo solto nesse meio tempo é recusado com aviso
+(antes, em grupo, ele trocava a lista e sumia no fim). Se o atendente sai do atendimento antes de uma falha, o que
+faltava não é guardado em lugar nenhum, e o aviso diz isso, com o contato, em vez de "continua aqui".
 
 **Verificação:** `mediaUpload.test.js` e `MessageInputCustom/mediaSend.test.js` (redução mais lenta que 2 s, ordem,
-falha no meio, segundo clique, troca de atendimento durante o envio, colar vários); `UploadsInOrder.spec.ts` e
-`MessageControllerAuthorization.spec.ts` (ordem, um por vez, limpeza, pedido vazio). O envio real pelo WhatsApp não é
+falha no meio, segundo clique, troca de atendimento durante o envio, aviso depois de sair do atendimento, arquivo
+solto durante o envio em grupo, colar vários); `UploadsInOrder.spec.ts` e `MessageControllerAuthorization.spec.ts`
+(ordem, um por vez, limpeza, limpeza de falha antes do envio, pedido vazio). O envio real pelo WhatsApp não é
 exercitado pelos testes; fica para a homologação, com número de teste.
 
 ### Publicações SCI simuladas — RF-024
