@@ -19,10 +19,13 @@ jest.mock("../../services/api", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("../../errors/toastError", () => jest.fn());
 jest.mock("../../translate/i18n", () => ({
   i18n: {
-    t: (key, options) =>
-      key === "messagesInput.sendStopped"
-        ? `${key} ${options.sent}/${options.total} ${options.name}`
-        : key
+    t: (key, options) => {
+      if (key === "messagesInput.sendStopped")
+        return `${key} ${options.sent}/${options.total} ${options.name}`;
+      if (key === "messagesInput.sendStoppedElsewhere")
+        return `${key} ${options.sent}/${options.total} ${options.name} ${options.contact}`;
+      return key;
+    }
   }
 }));
 jest.mock("react-toastify", () => ({ toast: { warn: jest.fn() } }));
@@ -89,7 +92,7 @@ afterAll(() => {
   URL.revokeObjectURL = revokeObjectURL;
 });
 
-const view = ticket => (
+const view = (ticket, props = {}) => (
   <ThemeProvider theme={theme}>
     <ReplyMessageContext.Provider
       value={{ replyingMessage: null, setReplyingMessage: jest.fn() }}
@@ -97,13 +100,14 @@ const view = ticket => (
       <MessageInput
         width="md"
         ticket={{ id: 301, status: "open", contactId: 401, ...ticket }}
+        {...props}
       />
     </ReplyMessageContext.Provider>
   </ThemeProvider>
 );
 
-const attach = files => {
-  const rendered = render(view());
+const attach = (files, ticket, props) => {
+  const rendered = render(view(ticket, props));
   fireEvent.change(rendered.container.querySelector("#upload-button"), {
     target: { files }
   });
@@ -238,6 +242,96 @@ test("files left from one ticket do not show up when the composer moves to anoth
   expect(api.post.mock.calls[0][0]).toBe("/messages/301");
   expect(screen.queryByText(/contrato-do-cliente-a/)).not.toBeInTheDocument();
   expect(screen.queryByLabelText("send-upload")).not.toBeInTheDocument();
+});
+
+// The notice used to say "what is left is still here" after the attendant had
+// moved to another ticket, where nothing was kept.
+test.each([
+  [
+    "moves to another ticket",
+    rendered => rendered.rerender(view({ id: 302, contactId: 402 }))
+  ],
+  ["closes the ticket screen", rendered => rendered.unmount()]
+])(
+  "when the attendant %s during a failed send, the notice says what was not sent and where",
+  async (_case, leave) => {
+    api.post.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("x"));
+    const rendered = attach([pdf("um.pdf"), pdf("dois.pdf"), pdf("tres.pdf")], {
+      contact: { name: "Cliente Ficticio" }
+    });
+
+    fireEvent.click(screen.getByLabelText("send-upload"));
+    leave(rendered);
+    await wait(2000);
+
+    expect(toast.warn).toHaveBeenCalledTimes(1);
+    expect(toast.warn).toHaveBeenCalledWith(
+      "messagesInput.sendStoppedElsewhere 1/3 dois.pdf Cliente Ficticio",
+      { autoClose: 12000 }
+    );
+  }
+);
+
+test("a single file that fails after the attendant left is not lost without a word", async () => {
+  api.post.mockRejectedValueOnce(new Error("x"));
+  const rendered = attach([pdf("guia.pdf")]);
+
+  fireEvent.click(screen.getByLabelText("send-upload"));
+  rendered.rerender(view({ id: 302, contactId: 402 }));
+  await wait(1000);
+
+  expect(toast.warn).toHaveBeenCalledWith(
+    "messagesInput.sendStoppedElsewhere 0/1 guia.pdf #301",
+    { autoClose: 12000 }
+  );
+});
+
+// A group ticket keeps the composer enabled while files are sent; a drop used
+// to replace the list on screen and vanish when the send ended.
+test("files dropped on a group while others are being sent are refused with a notice", async () => {
+  const group = { isGroup: true };
+  const rendered = attach([photo("um.jpg"), photo("dois.jpg")], group, {
+    showTabGroups: true
+  });
+
+  fireEvent.click(screen.getByLabelText("send-upload"));
+  await wait(1000);
+  rendered.rerender(
+    view(group, {
+      showTabGroups: true,
+      dropRequest: { id: 1, files: [pdf("solto-no-meio.pdf")] }
+    })
+  );
+
+  expect(toast.warn).toHaveBeenCalledWith("messagesInput.dropWhileSending");
+  expect(
+    screen.queryByRole("button", { name: "solto-no-meio.pdf" })
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "um.jpg" })).toBeInTheDocument();
+
+  await wait(10000);
+
+  expect(requests().map(request => request.medias)).toEqual([
+    ["um.jpg"],
+    ["dois.jpg"]
+  ]);
+  expect(screen.queryByLabelText("send-upload")).not.toBeInTheDocument();
+});
+
+test("files dropped on a group when nothing is being sent are attached", async () => {
+  const group = { isGroup: true };
+  const rendered = render(view(group, { showTabGroups: true }));
+
+  rendered.rerender(
+    view(group, {
+      showTabGroups: true,
+      dropRequest: { id: 1, files: [pdf("guia.pdf")] }
+    })
+  );
+
+  expect(toast.warn).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("send-upload")).toBeInTheDocument();
+  expect(screen.getAllByText("guia.pdf").length).toBeGreaterThan(0);
 });
 
 test("pasting several files attaches all of them", async () => {

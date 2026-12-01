@@ -6,7 +6,11 @@ import BindDefaultWhatsapp from "../helpers/BindDefaultWhatsapp";
 import { assertNotImportedMessage } from "../helpers/ImportedMessage";
 import { sanitizeMessageQuotePayload } from "../helpers/MessageQuotePrivacy";
 import { isMessageSignatureRequired } from "../helpers/MessageSignature";
-import { isEmptyUpload, sendUploadsInOrder } from "../helpers/UploadsInOrder";
+import {
+  discardLeftoverUploads,
+  isEmptyUpload,
+  sendUploadsInOrder
+} from "../helpers/UploadsInOrder";
 import { getIO } from "../libs/socket";
 import Queue from "../models/Queue";
 import User from "../models/User";
@@ -158,7 +162,7 @@ export const preview = async (
   });
 };
 
-export const store = async (req: Request, res: Response): Promise<Response> => {
+const storeMessage = async (req: Request, res: Response): Promise<Response> => {
   const { ticketId } = req.params;
   const { body, quotedMsg }: MessageData = req.body;
   const medias = req.files as Express.Multer.File[];
@@ -218,6 +222,18 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
   }
 
   return res.send();
+};
+
+// Zap Komunick: a request that fails before its files are sent (ticket
+// refused, contact not on WhatsApp, connection down...) leaves no uploaded
+// copy behind in public/.
+export const store = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    return await storeMessage(req, res);
+  } catch (error) {
+    discardLeftoverUploads(req.files);
+    throw error;
+  }
 };
 
 export const react = async (req: Request, res: Response): Promise<Response> => {
