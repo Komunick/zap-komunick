@@ -2,12 +2,15 @@ import { Sequelize, Op } from "sequelize";
 import Queue from "../../models/Queue";
 import Company from "../../models/Company";
 import User from "../../models/User";
+import { activeUserWhere } from "../../helpers/UserDisable";
 
 interface Request {
   searchParam?: string;
   pageNumber?: string | number;
   profile?: string;
   companyId?: number;
+  // Zap Komunick: the Users page lists disabled accounts too (RF-035)
+  includeDisabled?: boolean;
 }
 
 interface Response {
@@ -19,7 +22,8 @@ interface Response {
 const ListUsersService = async ({
   searchParam = "",
   pageNumber = "1",
-  companyId
+  companyId,
+  includeDisabled = false
 }: Request): Promise<Response> => {
   const whereCondition = {
     [Op.or]: [
@@ -34,7 +38,8 @@ const ListUsersService = async ({
     ],
     companyId: {
       [Op.eq]: companyId
-    }
+    },
+    ...(includeDisabled ? {} : activeUserWhere)
   };
 
   const parsedPageNumber = +pageNumber;
@@ -57,7 +62,8 @@ const ListUsersService = async ({
       "profile",
       "createdAt",
       "twoFactorEnabled",
-      "super"
+      "super",
+      "disabledAt"
     ],
     order: [["createdAt", "DESC"]],
     include: [

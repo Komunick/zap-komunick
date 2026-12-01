@@ -70,6 +70,7 @@ interface Actor {
   tokenVersion: number;
   twoFactorEnabled?: boolean;
   accessHours?: { weekdays: number[]; start: string; end: string } | null;
+  disabledAt?: Date | null;
 }
 interface Pair {
   access: string;
@@ -288,8 +289,11 @@ beforeEach(() => {
   (User.findOne as jest.Mock).mockImplementation(async (options: Read) => {
     reads.push(options);
     const row = rows.find(item =>
-      Object.entries(options.where).every(
-        ([key, value]) => String(item[key as keyof Actor]) === String(value)
+      Object.entries(options.where).every(([key, value]) =>
+        // `disabledAt: null` matches a row that has no such field
+        value === null
+          ? item[key as keyof Actor] == null
+          : String(item[key as keyof Actor]) === String(value)
       )
     );
     return row ? hydrate(row, options) : null;
@@ -398,6 +402,18 @@ describe("starting an impersonated session", () => {
   );
   it("returns 404 when the selected company has no administrator", async () => {
     rows = rows.filter(row => row.id !== fixture.adminB.id);
+    const response = await call("start", pair());
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "ERR_NO_USER_FOUND" });
+    noIssuance(response);
+  });
+  // Zap Komunick: RF-035
+  it("never enters a company through a disabled administrator", async () => {
+    rows = rows.map(row =>
+      row.id === fixture.adminB.id
+        ? { ...row, disabledAt: new Date("2026-11-30T12:00:00Z") }
+        : row
+    );
     const response = await call("start", pair());
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "ERR_NO_USER_FOUND" });

@@ -95,7 +95,9 @@ test.each([
     );
 
     const row = (await screen.findByText(name)).closest("tr");
-    fireEvent.click(within(row).getAllByRole("button")[1]);
+    // delete is the last action of the row
+    const actions = within(row).getAllByRole("button");
+    fireEvent.click(actions[actions.length - 1]);
     const dialog = screen.getByRole("dialog");
     expect(
       within(dialog).getByText(`Delete: ${type} - ${name}`)

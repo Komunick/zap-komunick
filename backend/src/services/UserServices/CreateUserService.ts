@@ -6,6 +6,7 @@ import User from "../../models/User";
 import Plan from "../../models/Plan";
 import Company from "../../models/Company";
 import { AccessHours, normalizeAccessHours } from "../../helpers/AccessHours";
+import { activeUserWhere } from "../../helpers/UserDisable";
 
 interface Request {
   email: string;
@@ -49,9 +50,11 @@ const CreateUserService = async ({
     });
 
     if (company !== null) {
+      // Zap Komunick: disabled accounts do not count (RF-035)
       const usersCount = await User.count({
         where: {
-          companyId
+          companyId,
+          ...activeUserWhere
         }
       });
 

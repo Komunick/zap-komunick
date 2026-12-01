@@ -19,6 +19,14 @@ userRoutes.put("/users/:userId", isAuth, UserController.update);
 
 userRoutes.get("/users/:userId", isAuth, UserController.show);
 
+// Zap Komunick: disable or re-enable an account (RF-035)
+userRoutes.put(
+  "/users/:userId/disabled",
+  isAuth,
+  isAdmin,
+  UserController.setDisabled
+);
+
 userRoutes.delete("/users/:userId", isAuth, isAdmin, UserController.remove);
 
 export default userRoutes;

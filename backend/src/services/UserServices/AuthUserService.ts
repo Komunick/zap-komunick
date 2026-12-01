@@ -12,6 +12,7 @@ import Setting from "../../models/Setting";
 import { GetCompanySetting } from "../../helpers/CheckSettings";
 import UpdateSettingService from "../SettingServices/UpdateSettingService";
 import { canAccessNow } from "../../helpers/AccessHours";
+import { isUserDisabled } from "../../helpers/UserDisable";
 import RecordAuditService from "../AuditServices/RecordAuditService";
 import { checkSignInIp } from "../SecurityServices/IpAllowlistService";
 import { createChallenge } from "../SecurityServices/TwoFactorService";
@@ -81,6 +82,12 @@ const AuthUserService = async ({
 
   if (!(await user.checkPassword(password))) {
     throw refuse("ERR_INVALID_CREDENTIALS");
+  }
+
+  // Zap Komunick: checked only after the password, so the answer never tells
+  // a stranger which e-mails have an account (RF-035)
+  if (isUserDisabled(user)) {
+    throw refuse("ERR_USER_DISABLED");
   }
 
   if (!canAccessNow(user)) {

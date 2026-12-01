@@ -7,6 +7,8 @@ export interface WalletAssignmentInput {
   walletUserId?: number | null;
   // company of the wallet owner, null when the user no longer exists
   ownerCompanyId?: number | null;
+  // the wallet owner's account is disabled (RF-035)
+  ownerDisabled?: boolean;
   ownerQueueIds: number[];
   connectionQueueIds: number[];
 }
@@ -28,6 +30,11 @@ export function resolveWalletAssignment(
   }
 
   if (!input.ownerCompanyId || input.ownerCompanyId !== input.companyId) {
+    return null;
+  }
+
+  // a disabled owner cannot answer: the ticket follows the normal flow
+  if (input.ownerDisabled) {
     return null;
   }
 

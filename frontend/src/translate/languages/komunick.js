@@ -5236,3 +5236,136 @@ export const komunickMessages = {
   en: { translations: en },
   es: { translations: es }
 };
+
+// Disabled user accounts (RF-035).
+const userStatusMessages = {
+  pt: {
+    userStatus: {
+      chip: "Desativado",
+      chipSince: "Desativado desde {{date}}",
+      disable: "Desativar usuário",
+      enable: "Reativar usuário",
+      disableFor: "Desativar {{name}}",
+      enableFor: "Reativar {{name}}",
+      disableTitle: "Desativar {{name}}?",
+      disableMessage:
+        "A pessoa sai do SuperChat na hora e não consegue entrar de novo. Ela deixa de aparecer para receber atendimentos, transferências e carteira, e não conta mais no limite de usuários.",
+      disableKeeps:
+        "O histórico, as mensagens e os atendimentos dela continuam como estão. Atendimentos em aberto seguem no nome dela: transfira se alguém precisar continuar.",
+      enableTitle: "Reativar {{name}}?",
+      enableMessage:
+        "A pessoa volta a entrar com a mesma senha e com os mesmos setores de antes.",
+      cancel: "Cancelar",
+      confirmDisable: "Desativar",
+      confirmEnable: "Reativar",
+      disabledDone: "Usuário desativado.",
+      enabledDone: "Usuário reativado.",
+      modalActive: "Conta ativa",
+      modalActiveHelp:
+        "Desligue para desativar a conta sem apagar o histórico. A pessoa sai na hora e não entra mais.",
+      listSuffix: "(desativado)"
+    },
+    backendErrors: {
+      ERR_USER_DISABLED:
+        "Este usuário está desativado. Fale com o administrador da empresa.",
+      ERR_CANNOT_DISABLE_SELF: "Você não pode desativar a própria conta.",
+      ERR_USER_LIMIT_REACHED:
+        "O limite de usuários ativos do plano já foi alcançado.",
+      ERR_INVALID_USER_STATUS: "Situação do usuário inválida."
+    },
+    auditActions: {
+      user_disabled: "Usuário desativado",
+      user_enabled: "Usuário reativado"
+    }
+  },
+  en: {
+    userStatus: {
+      chip: "Disabled",
+      chipSince: "Disabled since {{date}}",
+      disable: "Disable user",
+      enable: "Enable user",
+      disableFor: "Disable {{name}}",
+      enableFor: "Enable {{name}}",
+      disableTitle: "Disable {{name}}?",
+      disableMessage:
+        "The person is signed out of SuperChat right away and cannot sign in again. They no longer show up to receive tickets, transfers or wallet contacts, and no longer count toward the user limit.",
+      disableKeeps:
+        "Their history, messages and tickets stay as they are. Open tickets stay in their name: transfer them if someone needs to carry on.",
+      enableTitle: "Enable {{name}}?",
+      enableMessage:
+        "The person can sign in again with the same password and the same queues as before.",
+      cancel: "Cancel",
+      confirmDisable: "Disable",
+      confirmEnable: "Enable",
+      disabledDone: "User disabled.",
+      enabledDone: "User enabled.",
+      modalActive: "Active account",
+      modalActiveHelp:
+        "Turn off to disable the account without deleting its history. The person is signed out right away and cannot sign in again.",
+      listSuffix: "(disabled)"
+    },
+    backendErrors: {
+      ERR_USER_DISABLED:
+        "This user is disabled. Please contact the company administrator.",
+      ERR_CANNOT_DISABLE_SELF: "You cannot disable your own account.",
+      ERR_USER_LIMIT_REACHED:
+        "The plan's limit of active users has been reached.",
+      ERR_INVALID_USER_STATUS: "Invalid user status."
+    },
+    auditActions: {
+      user_disabled: "User disabled",
+      user_enabled: "User enabled"
+    }
+  },
+  es: {
+    userStatus: {
+      chip: "Desactivado",
+      chipSince: "Desactivado desde {{date}}",
+      disable: "Desactivar usuario",
+      enable: "Reactivar usuario",
+      disableFor: "Desactivar a {{name}}",
+      enableFor: "Reactivar a {{name}}",
+      disableTitle: "¿Desactivar a {{name}}?",
+      disableMessage:
+        "La persona sale de SuperChat en el momento y no puede volver a entrar. Deja de aparecer para recibir atenciones, transferencias y cartera, y ya no cuenta en el límite de usuarios.",
+      disableKeeps:
+        "Su historial, mensajes y atenciones siguen como están. Las atenciones abiertas siguen a su nombre: transfiérelas si alguien necesita continuarlas.",
+      enableTitle: "¿Reactivar a {{name}}?",
+      enableMessage:
+        "La persona vuelve a entrar con la misma contraseña y los mismos sectores de antes.",
+      cancel: "Cancelar",
+      confirmDisable: "Desactivar",
+      confirmEnable: "Reactivar",
+      disabledDone: "Usuario desactivado.",
+      enabledDone: "Usuario reactivado.",
+      modalActive: "Cuenta activa",
+      modalActiveHelp:
+        "Apágalo para desactivar la cuenta sin borrar su historial. La persona sale en el momento y no vuelve a entrar.",
+      listSuffix: "(desactivado)"
+    },
+    backendErrors: {
+      ERR_USER_DISABLED:
+        "Este usuario está desactivado. Habla con el administrador de la empresa.",
+      ERR_CANNOT_DISABLE_SELF: "No puedes desactivar tu propia cuenta.",
+      ERR_USER_LIMIT_REACHED:
+        "Ya se alcanzó el límite de usuarios activos del plan.",
+      ERR_INVALID_USER_STATUS: "Estado de usuario inválido."
+    },
+    auditActions: {
+      user_disabled: "Usuario desactivado",
+      user_enabled: "Usuario reactivado"
+    }
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  const { userStatus, backendErrors, auditActions } =
+    userStatusMessages[language];
+  target.userStatus = userStatus;
+  Object.assign(target.backendErrors, backendErrors);
+  Object.assign(target.audit.actions, auditActions);
+});

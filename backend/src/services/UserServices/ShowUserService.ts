@@ -18,7 +18,8 @@ const ShowUserService = async (
       "super",
       "tokenVersion",
       "accessHours",
-      "twoFactorEnabled"
+      "twoFactorEnabled",
+      "disabledAt"
     ],
     include: [
       {

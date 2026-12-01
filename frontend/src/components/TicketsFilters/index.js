@@ -16,6 +16,7 @@ import toastError from "../../errors/toastError";
 import { i18n } from "../../translate/i18n";
 import { AuthContext } from "../../context/Auth/AuthContext";
 import useSettings from "../../hooks/useSettings";
+import { userOptionLabel } from "../../helpers/userStatus";
 
 // Zap Komunick: filter panel of the ticket list (docs/PRD.md, RF-012). The
 // filters add to the view, the queue chips and the search, in every view.
@@ -220,12 +221,17 @@ export const TicketsFilterButton = ({ filters, onChange }) => {
     Promise.all([
       api.get("/whatsapp"),
       api.get("/tags/list"),
-      isAdmin ? api.get("/users/list") : Promise.resolve({ data: [] })
+      // Zap Komunick: past work of disabled accounts stays findable (RF-035)
+      isAdmin
+        ? api.get("/users/list", { params: { includeDisabled: true } })
+        : Promise.resolve({ data: [] })
     ])
       .then(([w, t, u]) => {
         setWhatsapps(w.data || []);
         setTags(t.data || []);
-        setUsers(u.data || []);
+        setUsers(
+          (u.data || []).map(item => ({ ...item, name: userOptionLabel(item) }))
+        );
       })
       .catch(toastError);
     getSetting("slaMinutes", "0")

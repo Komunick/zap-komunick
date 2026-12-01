@@ -4,13 +4,16 @@ import { useEffect, useState } from "react";
 import { i18n } from "../../translate/i18n";
 import toastError from "../../errors/toastError";
 import api from "../../services/api";
+import { userOptionLabel } from "../../helpers/userStatus";
 
 export function UsersFilter({
   onFiltered,
   initialUsers,
   excludeId,
   label,
-  multiple = false
+  multiple = false,
+  // Zap Komunick: filters of past work also list disabled accounts (RF-035)
+  includeDisabled = false
 }) {
   const [users, setUsers] = useState([]);
   const [selected, setSelected] = useState(multiple ? [] : null);
@@ -49,8 +52,10 @@ export function UsersFilter({
 
   const loadUsers = async () => {
     try {
-      const { data } = await api.get(`/users/list`);
-      let userList = data.map(u => ({ id: u.id, name: u.name }));
+      const { data } = await api.get(`/users/list`, {
+        params: includeDisabled ? { includeDisabled: true } : {}
+      });
+      let userList = data.map(u => ({ id: u.id, name: userOptionLabel(u) }));
       if (excludeId) {
         userList = userList.filter(user => user.id !== excludeId);
       }

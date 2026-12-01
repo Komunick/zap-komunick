@@ -3,6 +3,10 @@ import { verify } from "jsonwebtoken";
 import { initIO } from "../../libs/socket";
 import User from "../../models/User";
 import UserSocketSession from "../../models/UserSocketSession";
+import {
+  resetRevokedUserSessions,
+  revokeUserSessions
+} from "../../helpers/UserDisable";
 
 jest.mock("socket.io", () => ({ Server: jest.fn() }));
 jest.mock("@socket.io/admin-ui", () => ({ instrument: jest.fn() }));
@@ -46,7 +50,8 @@ jest.mock(
 
 const connect = async (
   claimCompany: number | undefined,
-  actualCompany = 10
+  actualCompany = 10,
+  account: Record<string, unknown> = {}
 ) => {
   let connected: (socket: unknown) => Promise<unknown>;
   const handlers: Record<string, (...args: unknown[]) => unknown> = {};
@@ -55,7 +60,8 @@ const connect = async (
       connected = callback;
     }),
     to: jest.fn().mockReturnThis(),
-    emit: jest.fn()
+    emit: jest.fn(),
+    use: jest.fn()
   };
   (SocketServer as unknown as jest.Mock).mockImplementation(() => io);
   (verify as jest.Mock).mockReturnValue({ id: 101, companyId: claimCompany });
@@ -63,7 +69,8 @@ const connect = async (
     id: 101,
     companyId: actualCompany,
     profile: "user",
-    save: jest.fn()
+    save: jest.fn(),
+    ...account
   };
   (User.findByPk as jest.Mock).mockResolvedValue(user);
   const socket = {
@@ -82,7 +89,7 @@ const connect = async (
   };
   initIO({} as never);
   await connected(socket);
-  return { user, socket, handlers };
+  return { user, socket, handlers, io };
 };
 
 beforeEach(() => jest.clearAllMocks());
@@ -116,5 +123,43 @@ describe("socket identity is bound to the token company and current user", () =>
     await handlers.joinTickets("company-20-mainchannel");
     expect(socket.join).not.toHaveBeenCalledWith("user-999");
     expect(socket.join).not.toHaveBeenCalledWith("company-20-mainchannel");
+  });
+});
+
+// Zap Komunick: RF-035
+describe("a disabled account has no live connection", () => {
+  afterEach(() => resetRevokedUserSessions());
+
+  it("refuses at the handshake a token issued before the account was disabled", async () => {
+    const { io } = await connect(10);
+    const handshake = io.use.mock.calls[0][0];
+    revokeUserSessions(101, Date.now());
+    (verify as jest.Mock).mockReturnValue({
+      id: 101,
+      companyId: 10,
+      iat: Math.floor(Date.now() / 1000) - 60
+    });
+    const next = jest.fn();
+    handshake({ handshake: { query: { token: "fixture-token" } } }, next);
+    expect(next).toHaveBeenCalledWith(expect.any(Error));
+    expect(next.mock.calls[0][0].message).toMatch(/unauthorized/);
+  });
+
+  it("lets other tokens through the handshake", async () => {
+    const { io } = await connect(10);
+    const handshake = io.use.mock.calls[0][0];
+    const next = jest.fn();
+    handshake({ handshake: { query: { token: "fixture-token" } } }, next);
+    expect(next).toHaveBeenCalledWith();
+  });
+
+  it("disconnects a disabled account before saving or joining rooms", async () => {
+    const { socket, user } = await connect(10, 10, {
+      disabledAt: new Date("2026-11-30T12:00:00Z")
+    });
+    expect(socket.disconnect).toHaveBeenCalledTimes(1);
+    expect(user.save).not.toHaveBeenCalled();
+    expect(UserSocketSession.create).not.toHaveBeenCalled();
+    expect(socket.join).not.toHaveBeenCalled();
   });
 });

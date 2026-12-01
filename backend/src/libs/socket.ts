@@ -54,6 +54,7 @@ import AuthorizeTicketContextService from "../services/TicketServices/AuthorizeT
 import { refreshSocketContextRooms } from "../services/SocketServices/TicketContextSocketService";
 import { DecoupledDriverServices } from "../services/DecoupledDriverServices/DecoupledDriverServices";
 import { corsOrigin } from "../helpers/corsOrigin";
+import { isAccessTokenRevoked, isUserDisabled } from "../helpers/UserDisable";
 import {
   isLegacyClient,
   legacyClientNoticeEnabled,
@@ -109,6 +110,26 @@ export const initIO = (httpServer: Server): SocketIO => {
     }
   );
 
+  // Zap Komunick: a disabled account is refused at the handshake (RF-035).
+  // The frontend treats "unauthorized" as an expired login: it tries the
+  // refresh, gets ERR_USER_DISABLED and signs out, instead of reconnecting in
+  // a loop after the server cut its sockets.
+  io.use((socket, next) => {
+    try {
+      const data = verify(
+        socket.handshake.query?.token as string,
+        authConfig.secret
+      ) as { id?: number | string; iat?: number };
+      if (data?.id && isAccessTokenRevoked(data.id, data.iat)) {
+        next(new Error("unauthorized: user disabled"));
+        return;
+      }
+    } catch {
+      // invalid tokens keep being handled on connection
+    }
+    next();
+  });
+
   io.on("connection", async socket => {
     logger.info("Client Connected");
     const { token } = socket.handshake.query;
@@ -129,7 +150,12 @@ export const initIO = (httpServer: Server): SocketIO => {
     if (userId && userId !== "undefined" && userId !== "null") {
       user = await User.findByPk(userId, { include: [Queue] });
       // Zap Komunick: an access token cannot follow an account into another company.
-      if (user && user.companyId === tokenData.companyId) {
+      // Zap Komunick: a disabled account never joins the rooms (RF-035)
+      if (
+        user &&
+        user.companyId === tokenData.companyId &&
+        !isUserDisabled(user)
+      ) {
         await user.save();
       } else {
         logger.info(`onConnect: User ${userId} not found`);

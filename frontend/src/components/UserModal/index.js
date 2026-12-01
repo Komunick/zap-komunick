@@ -21,6 +21,9 @@ import IconButton from "@material-ui/core/IconButton";
 import InputAdornment from "@material-ui/core/InputAdornment";
 import Visibility from "@material-ui/icons/Visibility";
 import VisibilityOff from "@material-ui/icons/VisibilityOff";
+import FormControlLabel from "@material-ui/core/FormControlLabel";
+import FormHelperText from "@material-ui/core/FormHelperText";
+import Switch from "@material-ui/core/Switch";
 
 import { i18n } from "../../translate/i18n";
 
@@ -30,6 +33,7 @@ import QueueSelect from "../QueueSelect";
 import AccessHoursEditor from "../AccessHoursEditor";
 import { AuthContext } from "../../context/Auth/AuthContext";
 import { Can } from "../Can";
+import { canChangeUserStatus, isUserDisabled } from "../../helpers/userStatus";
 
 const useStyles = makeStyles(theme => ({
   root: {
@@ -86,6 +90,8 @@ const UserModal = ({ open, onClose, userId }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [selectedQueueIds, setSelectedQueueIds] = useState([]);
   const [accessHours, setAccessHours] = useState(null);
+  // Zap Komunick: active account switch (RF-035)
+  const [active, setActive] = useState(true);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -98,6 +104,7 @@ const UserModal = ({ open, onClose, userId }) => {
         const userQueueIds = data.queues?.map(queue => queue.id);
         setSelectedQueueIds(userQueueIds);
         setAccessHours(data.accessHours || null);
+        setActive(!isUserDisabled(data));
       } catch (err) {
         toastError(err);
       }
@@ -110,8 +117,11 @@ const UserModal = ({ open, onClose, userId }) => {
     onClose();
     setUser(initialState);
     setAccessHours(null);
+    setActive(true);
     setShowPassword(false);
   };
+
+  const showStatusSwitch = !!userId && canChangeUserStatus(loggedInUser, user);
 
   const handleSaveUser = async values => {
     const userData = { ...values, queueIds: selectedQueueIds };
@@ -121,6 +131,9 @@ const UserModal = ({ open, onClose, userId }) => {
     try {
       if (userId) {
         await api.put(`/users/${userId}`, userData);
+        if (showStatusSwitch && active === isUserDisabled(user)) {
+          await api.put(`/users/${userId}/disabled`, { disabled: !active });
+        }
       } else {
         await api.post("/users", userData);
       }
@@ -265,6 +278,24 @@ const UserModal = ({ open, onClose, userId }) => {
                     value={accessHours}
                     onChange={setAccessHours}
                   />
+                )}
+                {showStatusSwitch && (
+                  <FormControl margin="dense" fullWidth>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          color="primary"
+                          checked={active}
+                          onChange={event => setActive(event.target.checked)}
+                          name="active"
+                        />
+                      }
+                      label={i18n.t("userStatus.modalActive")}
+                    />
+                    <FormHelperText>
+                      {i18n.t("userStatus.modalActiveHelp")}
+                    </FormHelperText>
+                  </FormControl>
                 )}
               </DialogContent>
               <DialogActions>

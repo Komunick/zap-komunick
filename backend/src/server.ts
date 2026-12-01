@@ -15,6 +15,7 @@ import { cacheLayer } from "./libs/cache";
 import { registerShutdownTrigger } from "./utils/shutdown";
 import CleanupReplacedContainerService from "./services/DockerServices/CleanupReplacedContainerService";
 import { assertChatMediaReady } from "./services/ChatService/ChatMediaMigrationService";
+import { loadRecentlyDisabledUsers } from "./services/UserServices/SetUserDisabledService";
 
 // Hard-exit safety timer for graceful shutdown. Set in preShutdown and cleared
 // in finally so the process can never hang during a restart.
@@ -66,6 +67,10 @@ i18nReady
   .then(async () => {
     // Zap Komunick: a deployment cannot silently retain public chat attachments.
     await assertChatMediaReady();
+    // Zap Komunick: tokens of accounts disabled just before a restart (RF-035)
+    await loadRecentlyDisabledUsers().catch(err =>
+      logger.error({ err: err?.message }, "could not load disabled users")
+    );
     // Create and start the server
     const server = app.listen(process.env.PORT, async () => {
       logger.info(`Server is listening on port: ${process.env.PORT}`);

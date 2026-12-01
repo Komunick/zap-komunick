@@ -26,6 +26,8 @@ import { Alert } from "@material-ui/lab";
 import DeleteOutlineIcon from "@material-ui/icons/DeleteOutline";
 import EditIcon from "@material-ui/icons/Edit";
 import LockOpenOutlinedIcon from "@material-ui/icons/LockOpenOutlined";
+import BlockIcon from "@material-ui/icons/Block";
+import CheckCircleOutlineIcon from "@material-ui/icons/CheckCircleOutline";
 
 import MainContainer from "../../components/MainContainer";
 import MainHeader from "../../components/MainHeader";
@@ -41,6 +43,14 @@ import toastError from "../../errors/toastError";
 import { getDeleteConfirmationText } from "../../helpers/deleteConfirmation";
 import { SocketContext } from "../../context/Socket/SocketContext";
 import { AuthContext } from "../../context/Auth/AuthContext";
+import {
+  canChangeUserStatus,
+  isUserDisabled,
+  userStatusLabel
+} from "../../helpers/userStatus";
+
+// React already escapes what it renders (RF-035 texts with names)
+const noEscape = { interpolation: { escapeValue: false } };
 
 const reducer = (state, action) => {
   // Zap Komunick: reset only the security flag, preserving current list data.
@@ -99,6 +109,13 @@ const useStyles = makeStyles(theme => ({
     padding: theme.spacing(1),
     overflowY: "scroll",
     ...theme.scrollbarStyles
+  },
+  // Zap Komunick: disabled accounts stay listed, faded (RF-035)
+  disabledRow: {
+    "& td": { color: theme.palette.text.disabled }
+  },
+  statusChip: {
+    marginLeft: theme.spacing(1)
   }
 }));
 
@@ -119,6 +136,8 @@ const Users = () => {
   const [resetTarget, setResetTarget] = useState(null);
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState("");
+  const [statusTarget, setStatusTarget] = useState(null);
+  const [changingStatus, setChangingStatus] = useState(false);
 
   const socketManager = useContext(SocketContext);
 
@@ -133,7 +152,7 @@ const Users = () => {
       const fetchUsers = async () => {
         try {
           const { data } = await api.get("/users/", {
-            params: { searchParam, pageNumber }
+            params: { searchParam, pageNumber, includeDisabled: true }
           });
           dispatch({ type: "LOAD_USERS", payload: data.users });
           setHasMore(data.hasMore);
@@ -220,6 +239,30 @@ const Users = () => {
     }
   };
 
+  // Zap Komunick: disable or enable an account (RF-035)
+  const handleChangeStatus = async () => {
+    if (!statusTarget || changingStatus) return;
+    const disable = !isUserDisabled(statusTarget);
+    setChangingStatus(true);
+    try {
+      const { data } = await api.put(`/users/${statusTarget.id}/disabled`, {
+        disabled: disable
+      });
+      dispatch({
+        type: "UPDATE_USERS",
+        payload: { ...statusTarget, ...data }
+      });
+      toast.success(
+        i18n.t(disable ? "userStatus.disabledDone" : "userStatus.enabledDone")
+      );
+      setStatusTarget(null);
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setChangingStatus(false);
+    }
+  };
+
   const loadMore = () => {
     setPageNumber(prevState => prevState + 1);
   };
@@ -273,6 +316,65 @@ const Users = () => {
           >
             {i18n.t(
               resetting ? "usersTwoFactor.resetting" : "usersTwoFactor.confirm"
+            )}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog
+        open={!!statusTarget}
+        onClose={() => {
+          if (!changingStatus) setStatusTarget(null);
+        }}
+        maxWidth="xs"
+        fullWidth
+        aria-labelledby="user-status-title"
+      >
+        <DialogTitle id="user-status-title">
+          {i18n.t(
+            isUserDisabled(statusTarget)
+              ? "userStatus.enableTitle"
+              : "userStatus.disableTitle",
+            { name: statusTarget?.name || "", ...noEscape }
+          )}
+        </DialogTitle>
+        <DialogContent>
+          {isUserDisabled(statusTarget) ? (
+            <DialogContentText>
+              {i18n.t("userStatus.enableMessage")}
+            </DialogContentText>
+          ) : (
+            <>
+              <DialogContentText>
+                {i18n.t("userStatus.disableMessage")}
+              </DialogContentText>
+              <DialogContentText>
+                {i18n.t("userStatus.disableKeeps")}
+              </DialogContentText>
+            </>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button
+            disabled={changingStatus}
+            onClick={() => setStatusTarget(null)}
+          >
+            {i18n.t("userStatus.cancel")}
+          </Button>
+          <Button
+            color={isUserDisabled(statusTarget) ? "primary" : "secondary"}
+            variant="contained"
+            disabled={changingStatus}
+            onClick={handleChangeStatus}
+            startIcon={
+              changingStatus ? (
+                <CircularProgress color="inherit" size={16} />
+              ) : null
+            }
+          >
+            {i18n.t(
+              isUserDisabled(statusTarget)
+                ? "userStatus.confirmEnable"
+                : "userStatus.confirmDisable"
             )}
           </Button>
         </DialogActions>
@@ -352,9 +454,25 @@ const Users = () => {
           <TableBody>
             <>
               {users.map(user => (
-                <TableRow key={user.id}>
+                <TableRow
+                  key={user.id}
+                  className={
+                    isUserDisabled(user) ? classes.disabledRow : undefined
+                  }
+                >
                   <TableCell align="center">{user.id}</TableCell>
-                  <TableCell align="center">{user.name}</TableCell>
+                  <TableCell align="center">
+                    {user.name}
+                    {isUserDisabled(user) && (
+                      <Tooltip title={userStatusLabel(user)}>
+                        <Chip
+                          size="small"
+                          label={i18n.t("userStatus.chip")}
+                          className={classes.statusChip}
+                        />
+                      </Tooltip>
+                    )}
+                  </TableCell>
                   <TableCell align="center">{user.email}</TableCell>
                   <TableCell align="center">{user.profile}</TableCell>
                   {isAdmin && (
@@ -393,6 +511,32 @@ const Users = () => {
                           </IconButton>
                         </Tooltip>
                       )}
+                    {canChangeUserStatus(currentUser, user) && (
+                      <Tooltip
+                        title={i18n.t(
+                          isUserDisabled(user)
+                            ? "userStatus.enable"
+                            : "userStatus.disable"
+                        )}
+                      >
+                        <IconButton
+                          size="small"
+                          aria-label={i18n.t(
+                            isUserDisabled(user)
+                              ? "userStatus.enableFor"
+                              : "userStatus.disableFor",
+                            { name: user.name, ...noEscape }
+                          )}
+                          onClick={() => setStatusTarget(user)}
+                        >
+                          {isUserDisabled(user) ? (
+                            <CheckCircleOutlineIcon />
+                          ) : (
+                            <BlockIcon />
+                          )}
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     <IconButton
                       size="small"
                       onClick={() => handleEditUser(user)}

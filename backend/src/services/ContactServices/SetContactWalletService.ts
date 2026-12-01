@@ -2,6 +2,7 @@ import AppError from "../../errors/AppError";
 import Contact from "../../models/Contact";
 import User from "../../models/User";
 import ShowContactService from "./ShowContactService";
+import { isUserDisabled } from "../../helpers/UserDisable";
 
 // Zap Komunick: sets the user responsible for the contact (docs/PRD.md, RF-003)
 
@@ -24,10 +25,14 @@ const SetContactWalletService = async ({
 
   if (walletUserId) {
     const owner = await User.findByPk(walletUserId, {
-      attributes: ["id", "companyId"]
+      attributes: ["id", "companyId", "disabledAt"]
     });
     if (!owner || owner.companyId !== companyId) {
       throw new AppError("ERR_NO_USER_FOUND", 404);
+    }
+    // Zap Komunick: a disabled account receives no wallet (RF-035)
+    if (isUserDisabled(owner)) {
+      throw new AppError("ERR_USER_DISABLED", 400);
     }
   }
 
