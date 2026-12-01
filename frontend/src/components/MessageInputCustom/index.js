@@ -1071,16 +1071,29 @@ const MessageInputCustom = props => {
     );
 
     sendingMedias.current = false;
+    // Files chosen for one ticket never show up in the composer of another,
+    // so what was left only stays selected if the attendant is still here.
+    const stillHere =
+      composerMounted.current &&
+      Number(assistantComposer.current.ticketId) === Number(ticketId);
     if (error) {
       toastError(error);
-      if (total > 1) {
+      if (total > 1 || !stillHere) {
         // long enough to be read: it says what went and what did not
         toast.warn(
-          i18n.t("messagesInput.sendStopped", {
-            sent,
-            total,
-            name: pending[0]?.name
-          }),
+          i18n.t(
+            stillHere
+              ? "messagesInput.sendStopped"
+              : "messagesInput.sendStoppedElsewhere",
+            {
+              sent,
+              total,
+              name: pending[0]?.name,
+              contact: ticket.contact?.name || `#${ticketId}`,
+              // the toast shows text, not HTML: "&" in a name stays "&"
+              interpolation: { escapeValue: false }
+            }
+          ),
           { autoClose: 12000 }
         );
       }
@@ -1088,10 +1101,7 @@ const MessageInputCustom = props => {
     if (!composerMounted.current) return;
     setLoading(false);
     setPercentLoading(0);
-    // Files chosen for one ticket never show up in the composer of another.
-    if (Number(assistantComposer.current.ticketId) !== Number(ticketId)) {
-      return;
-    }
+    if (!stillHere) return;
     setSelectedMedia(0);
     setMedias(pending);
   };
@@ -1229,6 +1239,12 @@ const MessageInputCustom = props => {
   useEffect(() => {
     if (!dropRequest || dropRequest.id === handledDrop.current) return;
     handledDrop.current = dropRequest.id;
+    // While files are on their way the list on screen is the one being sent;
+    // a drop would replace it and be wiped when the send ends.
+    if (sendingMedias.current) {
+      toast.warn(i18n.t("messagesInput.dropWhileSending"));
+      return;
+    }
     if (disableOption) {
       toast.warn(i18n.t("messagesInput.dropUnavailable"));
       return;

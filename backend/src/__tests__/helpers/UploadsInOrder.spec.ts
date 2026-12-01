@@ -2,6 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import {
+  discardLeftoverUploads,
   isEmptyUpload,
   sendUploadsInOrder
 } from "../../helpers/UploadsInOrder";
@@ -78,6 +79,38 @@ describe("files of one request", () => {
     expect(fs.readdirSync(folder)).toEqual([]);
     expect(logger.warn).toHaveBeenCalledTimes(1);
     fs.rmdirSync(folder);
+  });
+});
+
+describe("copies left by a request that failed before the send", () => {
+  it("are removed, and the ones already gone are left alone", () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "zapk-leftover-"));
+    const left = ["a.pdf", "b.jpg"].map(name => {
+      const file = path.join(folder, name);
+      fs.writeFileSync(file, "ficticio");
+      return { path: file };
+    });
+    const gone = { path: path.join(folder, "ja-enviado.pdf") };
+    const remove = jest.fn((file: string) => fs.unlinkSync(file));
+
+    discardLeftoverUploads([left[0], gone, left[1]], remove);
+
+    expect(remove.mock.calls.map(([file]) => path.basename(file))).toEqual([
+      "a.pdf",
+      "b.jpg"
+    ]);
+    expect(fs.readdirSync(folder)).toEqual([]);
+    fs.rmdirSync(folder);
+  });
+
+  it.each([
+    ["a text message", undefined],
+    ["files by field name", { medias: [{ path: "/uploads/a.pdf" }] }],
+    ["an entry without path", [{}]]
+  ])("ignore %s", (_case, uploads) => {
+    const remove = jest.fn();
+    discardLeftoverUploads(uploads, remove);
+    expect(remove).not.toHaveBeenCalled();
   });
 });
 

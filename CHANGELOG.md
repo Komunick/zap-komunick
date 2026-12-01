@@ -101,6 +101,14 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Envio de vários anexos no atendimento, sobras da correção anterior:
+  - arquivo solto na conversa de um grupo enquanto outros estão subindo não some mais no fim do envio: o aviso pede
+    para esperar o envio terminar e a lista em envio não é trocada (nas conversas individuais vale o mesmo aviso);
+  - se o envio falha depois que o atendente trocou de atendimento ou fechou a conversa, o aviso não diz mais que "o
+    que falta continua aqui": diz para quem foi, quantos foram, onde parou e que é preciso voltar e anexar de novo.
+    Antes, com um arquivo só, a falha nesse caso só mostrava o erro;
+  - no servidor, um envio de arquivos recusado antes de sair (atendimento sem permissão, sem conexão padrão, contato
+    que não confere no WhatsApp...) não deixa mais a cópia recebida esquecida na pasta `public/`.
 - Tour pelo sistema: depois do tour, o botão Voltar do navegador não passa mais pelas telas do tour; fechar o convite
   com Esc ou com um clique fora não conta mais como "Agora não"; o cartão acompanha a tela quando o celular é virado; e
   responder ao convite numa aba fecha o convite nas outras (RF-031).
