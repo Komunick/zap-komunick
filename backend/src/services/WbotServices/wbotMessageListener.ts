@@ -1493,6 +1493,8 @@ const verifyQueue = async (
 // Zap Komunick: when the external robot does not acknowledge a message of the
 // client, the client gets the sector menu of today (docs/PRD.md, RF-037)
 setExternalBotFallback(async ticket => {
+  // the list drops the "with the robot" mark before the menu goes out
+  await websocketUpdateTicket(ticket);
   const whatsapp = await ShowWhatsAppService(ticket.whatsappId, {
     companyId: ticket.companyId
   });

@@ -20,6 +20,7 @@ import Contact from "../../models/Contact";
 import ExternalBot from "../../models/ExternalBot";
 import Ticket from "../../models/Ticket";
 import { logger } from "../../utils/logger";
+import ShowTicketService from "../TicketServices/ShowTicketService";
 import ShowWhatsAppService from "../WhatsappService/ShowWhatsAppService";
 
 // Zap Komunick: events that go from the SuperChat to the external robot of a
@@ -39,18 +40,27 @@ interface EventJob {
 const production = process.env.NODE_ENV === "production";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 
-export const externalBotQueue = new BullQueue<EventJob>(
-  "ExternalBotEvents",
-  process.env.REDIS_URI || "",
-  {
-    settings: {
-      backoffStrategies: {
-        externalBot: (attemptsMade: number) =>
-          externalBotRetryDelay(attemptsMade)
+// Created on first use: importing this module (the listener and the ticket
+// update do) must not open a Redis connection, or tests never exit.
+let queue: BullQueue.Queue<EventJob> | null = null;
+
+export const getExternalBotQueue = (): BullQueue.Queue<EventJob> => {
+  if (!queue) {
+    queue = new BullQueue<EventJob>(
+      "ExternalBotEvents",
+      process.env.REDIS_URI || "",
+      {
+        settings: {
+          backoffStrategies: {
+            externalBot: (attemptsMade: number) =>
+              externalBotRetryDelay(attemptsMade)
+          }
+        }
       }
-    }
+    );
   }
-);
+  return queue;
+};
 
 export const externalBotKeyName = (
   whatsappId: number
@@ -131,11 +141,8 @@ const giveUp = async ({ companyId, ticketId }: EventJob): Promise<void> => {
   );
   if (!released) return;
   await clearExternalBotOptions(ticketId);
-  const ticket = await Ticket.findOne({
-    where: { id: ticketId, companyId },
-    include: [{ model: Contact, as: "contact" }]
-  });
-  if (!ticket || !fallback) return;
+  if (!fallback) return;
+  const ticket = await ShowTicketService(ticketId, companyId);
   await fallback(ticket);
 };
 
@@ -217,7 +224,7 @@ const processEvent = async (job: Job<EventJob>): Promise<void> => {
 };
 
 export const startExternalBotQueue = (): void => {
-  externalBotQueue.process(10, processEvent);
+  getExternalBotQueue().process(10, processEvent);
 };
 
 // ---- building the events ---------------------------------------------------
@@ -252,7 +259,7 @@ export const notifyExternalBot = async (
       optionId: message.optionId
     }
   });
-  await externalBotQueue.add(
+  await getExternalBotQueue().add(
     {
       companyId: ticket.companyId,
       whatsappId: whatsapp.id,

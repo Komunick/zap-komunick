@@ -39,13 +39,7 @@ const HandleExternalBotMessage = async ({
   msgType,
   body
 }: Request): Promise<boolean> => {
-  const bot = await ExternalBot.findOne({
-    where: { companyId: ticket.companyId, whatsappId: whatsapp.id },
-    attributes: ["url", "keyHash", "keyEncrypted"]
-  });
-
-  const handle = shouldExternalBotHandle({
-    botActive: isExternalBotActive(bot),
+  const input = {
     isGroup,
     fromMe,
     disableBot: !!contact.disableBot,
@@ -55,6 +49,17 @@ const HandleExternalBotMessage = async ({
     externalBot: ticket.externalBot,
     chatbot: ticket.chatbot,
     generalTriageStartedAt: ticket.generalTriageStartedAt
+  };
+  // only a ticket the robot could take costs a query for the robot
+  const bot = shouldExternalBotHandle({ ...input, botActive: true })
+    ? await ExternalBot.findOne({
+        where: { companyId: ticket.companyId, whatsappId: whatsapp.id },
+        attributes: ["url", "keyHash", "keyEncrypted"]
+      })
+    : null;
+  const handle = shouldExternalBotHandle({
+    ...input,
+    botActive: isExternalBotActive(bot)
   });
 
   if (!handle) {

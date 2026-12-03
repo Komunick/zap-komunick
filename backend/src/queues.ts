@@ -26,7 +26,7 @@ import Setting from "./models/Setting";
 import { parseToMilliseconds } from "./helpers/parseToMilliseconds";
 import { startCampaignQueues } from "./queues/campaign";
 import {
-  externalBotQueue,
+  getExternalBotQueue,
   startExternalBotQueue
 } from "./services/ExternalBotServices/ExternalBotEvents";
 import { clearRepeatableJobsFromQueues } from "./queues/repeatableJobs";
@@ -816,7 +816,7 @@ export async function closeAllQueues(): Promise<void> {
     scheduleMonitor,
     sendScheduledMessages,
     ticketMonitor,
-    externalBotQueue
+    getExternalBotQueue()
   ];
 
   logger.info(`Closing ${queues.length} queue(s)...`);
