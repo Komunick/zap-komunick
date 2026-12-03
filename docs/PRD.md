@@ -1212,6 +1212,38 @@ então ela volta para a tela de login com o aviso de conta desativada e não con
 de transferência; os dois atendimentos e todo o histórico continuam no nome dela; e, ao ser reativada, ela entra com a
 mesma senha e encontra os mesmos setores.
 
+### RF-036 — Canal pela API oficial da Meta
+
+**Pedido (03/12/2026):** "prepare o ambiente para integração com a API oficial da Meta e integração com o SuperChat".
+Hoje o SuperChat só conecta WhatsApp pelo Baileys (QR code). Comportamento, contrato e critérios em
+[`docs/specs/api-oficial-meta-e-robo-externo.md`](specs/api-oficial-meta-e-robo-externo.md), parte A.
+
+**Regras importantes (confirmadas em 03/12/2026; vem depois do RF-037):**
+- Em Conexões, um canal "WhatsApp (API oficial)" com a identificação do número, a da conta do WhatsApp Business e o
+  token, guardado cifrado (RF-020). Sem QR code.
+- Um endereço de webhook para a instalação inteira, que só aceita mensagem com a assinatura da Meta. A mesma mensagem
+  reenviada pela Meta não aparece duas vezes.
+- Depois de entrar, a conversa segue o fluxo de sempre: setores, triagem geral, SLA, carteira e histórico.
+- Texto livre só até 24 horas depois da última mensagem do cliente; fora disso, o envio é recusado com aviso. Modelos
+  (templates) ficam para depois.
+
+### RF-037 — Robô externo antes do setor
+
+**Pedido (03/12/2026):** o mesmo do RF-036. O responsável escolheu o desenho em que o SuperChat recebe a mensagem e
+repassa ao robô enquanto a conversa está com ele; ao encaminhar, o robô põe a conversa no setor e sai. Detalhes na
+mesma especificação, parte B.
+
+**Regras importantes (confirmadas em 03/12/2026, prioridade do responsável):**
+- O robô é configurado por canal (endereço `https` e chave gerada pelo SuperChat) e entra no lugar do menu de setores
+  quando o atendimento não tem setor, não tem atendente e não é de grupo.
+- O que o robô responde fica no histórico com a marca "Robô". O robô encaminha para um setor do canal com um resumo,
+  que vira nota interna, ou encerra a conversa.
+- Um atendente pode assumir a conversa a qualquer hora, e o robô sai.
+- Se o robô não responder, o cliente recebe o menu de setores de hoje.
+- O robô não atende fora do horário da empresa: o cliente recebe a mensagem de fora do horário, como hoje. Com o
+  expediente por setor, o robô atende a qualquer hora, e ao encaminhar para um setor fechado o cliente recebe na hora a
+  mensagem de fora do horário desse setor.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos
@@ -1220,6 +1252,9 @@ de finalização e a exigência de motivo são geridos só por administradores.
 **Dados e integrações:** dados de contatos e mensagens dos clientes das empresas usuárias. Nenhum dado novo sai do
 sistema; nenhuma integração externa nova. Os chamados de suporte (RF-030) ficam dentro do SuperChat: um print anexado
 pode mostrar dados de clientes, e por isso só o dono do chamado e o superadministrador da instalação o veem.
+Os RF-036 e RF-037 mudam isso: mensagens passam pela Meta na API oficial, e o robô
+externo recebe nome, número e mensagens do cliente. O aviso ao cliente (LGPD) e a IA usada pelo robô em produção
+estão nas pendências.
 
 **Privacidade:** o sistema não pede a localização do navegador e não envia IP, coordenadas nem dados de uso a terceiros por
 conta própria. O país do campo de telefone vem do idioma do navegador. Saem de cena a geolocalização e o
@@ -1257,3 +1292,7 @@ estourados que ele passou a ver no painel e se a carteira e o Kanban substituír
 - Pausa e SLA (RF-007): hoje o tempo pausado conta na espera quando o atendimento é retomado. Confirmar se o gestor
   prefere que a pausa zere ou congele o relógio.
 - Lista de motivos de finalização: o sistema começa sem nenhum. Os motivos de cada empresa são definidos pelo gestor.
+- API oficial e robô externo (RF-036 e RF-037): propostas aceitas em 03/12/2026, com um app da Meta da Komunick
+  para todos os clientes (já pronto; verificação do negócio e análise do app não conferidas); qual número real vai para a API oficial
+  (ele sai do Baileys); onde o robô roda; saída da homologação para a Meta; aviso LGPD e IA paga em produção; envio de
+  modelos. Lista completa na especificação.

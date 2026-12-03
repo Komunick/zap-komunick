@@ -74,6 +74,8 @@ import { getJidOf } from "./getJidOf";
 import { verifyContact } from "./verifyContact";
 import { decryptMessageEdit } from "./decryptMessageEdit";
 import GetTicketWbot from "../../helpers/GetTicketWbot";
+import HandleExternalBotMessage from "../ExternalBotServices/HandleExternalBotMessage";
+import { setExternalBotFallback } from "../ExternalBotServices/ExternalBotEvents";
 import IsWhatsAppQueueLinked from "../../helpers/IsWhatsAppQueueLinked";
 import { readGeneralTriageQueueId } from "../../helpers/GeneralTriage";
 import {
@@ -117,6 +119,13 @@ const ackMutex = new Mutex();
 
 const groupContactCache = new SimpleObjectCache<Contact>(1000 * 30, logger);
 const outOfHoursCache = new SimpleObjectCache<boolean>(1000 * 60 * 5, logger);
+
+// Zap Komunick: when the external robot forwards to a closed sector, the
+// out-of-hours message goes out right then; this keeps the client's next
+// message from repeating it (docs/PRD.md, RF-037)
+export const rememberOutOfHoursMessage = (ticketId: number): void => {
+  outOfHoursCache.set(`ticket-${ticketId}`, true);
+};
 
 const getTypeMessage = (msg: proto.IWebMessageInfo): string => {
   return getContentType(msg.message);
@@ -1488,6 +1497,19 @@ const verifyQueue = async (
   }
 };
 
+// Zap Komunick: when the external robot does not acknowledge a message of the
+// client, the client gets the sector menu of today (docs/PRD.md, RF-037)
+setExternalBotFallback(async ticket => {
+  // the list drops the "with the robot" mark before the menu goes out
+  await websocketUpdateTicket(ticket);
+  const whatsapp = await ShowWhatsAppService(ticket.whatsappId, {
+    companyId: ticket.companyId
+  });
+  if (!whatsapp?.queues?.length) return;
+  const wbot = await GetTicketWbot(ticket);
+  await verifyQueue(wbot, null, ticket, ticket.contact);
+});
+
 const handleRating = async (
   rate: number,
   ticket: Ticket,
@@ -2037,7 +2059,9 @@ const handleMessage = async (
       !isGroup &&
       !msg.key.fromMe &&
       ticket.status === "pending" &&
-      !ticket.userId
+      !ticket.userId &&
+      // Zap Komunick: with the external robot, "#" is a message to it (RF-037)
+      !ticket.externalBot
     ) {
       await updateTicket(ticket, {
         queueOptionId: null,
@@ -2215,7 +2239,9 @@ const handleMessage = async (
                 !updatedTicket.queueId &&
                 !updatedTicket.userId &&
                 outOfHoursAction === "pending" &&
-                awaitingConfiguredMenu
+                awaitingConfiguredMenu &&
+                // Zap Komunick: a ticket with the external robot waits for it
+                !updatedTicket.externalBot
               ) {
                 await startGeneralTriageWait(updatedTicket, false);
               }
@@ -2270,6 +2296,31 @@ const handleMessage = async (
     } catch (e) {
       Sentry.captureException(e);
       console.log(e);
+    }
+
+    // Zap Komunick: the external robot of the connection takes the place of
+    // the sector menu and of the general triage (docs/PRD.md, RF-037)
+    if (
+      !findOnly &&
+      (await HandleExternalBotMessage({
+        ticket,
+        contact,
+        whatsapp,
+        isGroup,
+        fromMe: !!msg.key.fromMe,
+        messageId: msg.key.id,
+        msgType,
+        body: bodyMessage
+      }).catch(err => {
+        logger.error(
+          { ticketId: ticket.id, message: err?.message },
+          "External robot: could not take the message; sending the menu"
+        );
+        return false;
+      }))
+    ) {
+      await publishInboundChange();
+      return;
     }
 
     if (startInboundQueue) {

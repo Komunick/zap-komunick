@@ -1147,7 +1147,11 @@ const MessagesList = ({
           </div>
         ))}
         <div className={classes.transferNoteMeta}>
-          {info.author?.name ? `${info.author.name} · ` : ""}
+          {info.robot
+            ? `${i18n.t("externalBot.robot")} · `
+            : info.author?.name
+              ? `${info.author.name} · `
+              : ""}
           {format(parseISO(message.createdAt), "dd/MM/yyyy HH:mm")} ·{" "}
           {i18n.t("history.internalOnly")}
         </div>
@@ -1917,6 +1921,9 @@ const MessagesList = ({
                   ]}
                   style={{ bottom: messageError ? 24 : 0 }}
                 >
+                  {message.externalBot && (
+                    <span> {i18n.t("externalBot.robot")} · </span>
+                  )}
                   {message.isEdited && (
                     <span> {i18n.t("message.edited")} </span>
                   )}

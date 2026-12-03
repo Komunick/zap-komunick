@@ -640,6 +640,12 @@ const TicketListItemCustom = ({
             {ticket.status === "closed" && (
               <span className={classes.rowTag}>{i18n.t("common.closed")}</span>
             )}
+            {/* Zap Komunick: external robot of the connection (RF-037) */}
+            {ticket.externalBot && (
+              <span className={classes.rowTag}>
+                {i18n.t("externalBot.withRobot")}
+              </span>
+            )}
             {ticket.chatbot && (
               <Tooltip title="Chatbot">
                 <AndroidIcon className={classes.rowBot} fontSize="inherit" />

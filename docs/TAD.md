@@ -846,6 +846,48 @@ segredos públicos, isolamento de saída e API/Socket/anexos pelo ingresso HTTPS
 ambiente fictício separado, além da coexistência dos perfis e recusa de autenticação
 cruzada entre bases. O desenho original da ARM07 fica em `docs/specs/deploy-arm07-superchat.md`.
 
+## Canal oficial da Meta e robô externo — RF-036 e RF-037
+
+Comportamento, contrato e critérios em `docs/specs/api-oficial-meta-e-robo-externo.md`, aceitos em 03/12/2026. O
+robô externo vem primeiro; o canal oficial, depois.
+
+- **Canal:** `Whatsapps.channel` ganha o valor `whatsapp_oficial`; o número, a conta e o token ficam em credenciais
+  cifradas da empresa (`CredentialCipher`, RF-020), nunca em colunas abertas como `tokenMeta`. O canal não abre
+  sessão do Baileys: `StartAllWhatsAppsSessions`, QR code e reconexão pulam esse tipo.
+- **Webhook:** rota pública própria, fora de `isAuth`, com o corpo cru preservado para conferir o
+  `X-Hub-Signature-256` antes de qualquer leitura do JSON. Responde 200 e põe o lote na fila Bull; o processamento
+  roteia pelo `phone_number_id`, deduplica pelo `wamid` (que vira `Messages.id`) e reaproveita os serviços de contato,
+  atendimento e mensagem já usados pelo Baileys. O `wbotMessageListener.ts` não é reescrito: o que a entrada oficial
+  precisar dele sai para helpers próprios, com mudança pequena e comentada no arquivo do upstream.
+- **Envio:** um cliente da Graph API (`fetch`, sem dependência nova) para texto, mídia, interativos, marcar como lida e
+  baixar mídia. Os pontos de envio de hoje (`SendWhatsAppMessage`, `SendWhatsAppMedia`, menu de setores) escolhem pelo
+  `channel` da conexão. A janela de 24 horas é uma regra pura (`helpers/WhatsAppOfficialWindow`).
+- **Robô externo (implementado em 03/12/2026):**
+  - Tabela `ExternalBots` (uma linha por canal: endereço, hash SHA-256 da chave e chave cifrada) e coluna
+    `externalBot` em `Tickets` ("com o robô") e em `Messages` ("enviada pelo robô"), na migração
+    `20261203120000-create-external-bots`. A chave usa o `CredentialCipher` com o nome `externalBot:<id do canal>`
+    (`ScopedCredentialKey`), que entra no AAD: a chave cifrada de um canal não abre em outro.
+  - Regras puras em `helpers/ExternalBotRules.ts`: quando o robô assume, tipo e opção da mensagem recebida, validação
+    das chamadas do robô, texto numerado, chave, assinatura, montagem do evento, espera entre tentativas, quem tira o
+    robô do atendimento e endereço permitido.
+  - `services/ExternalBotServices/`: `HandleExternalBotMessage` (chamado no `wbotMessageListener` antes do menu de
+    setores), `ExternalBotEvents` (fila Bull `ExternalBotEvents`, 3 tentativas com espera de 5 s e 30 s, volta ao menu
+    quando a última falha), `ExternalBotActions` (mensagens, encaminhar, encerrar) e `ExternalBotSettingsService`.
+    O menu de setores entra na fila por `setExternalBotFallback`, registrado pelo listener, para não haver import
+    circular.
+  - `UpdateTicketService` desliga a marca e avisa o robô quando alguém aceita, transfere ou fecha um atendimento que
+    estava com ele. As ações do próprio robô desligam a marca antes, então ele não recebe aviso do que ele mesmo fez.
+  - Horário: no `wbotMessageListener`, o bloco do horário da empresa roda antes de `HandleExternalBotMessage` e não põe
+    na triagem geral o atendimento que está com o robô. No modo por setor, `forwardFromExternalBot` consulta o horário
+    do setor de destino (`externalBotForwardOutOfHours`), manda a mensagem de fora do horário dele e chama
+    `rememberOutOfHoursMessage`, para a próxima mensagem do cliente não repetir o aviso. Testes em
+    `ExternalBotHours.spec.ts` e `ExternalBotForwardHours.spec.ts`.
+  - Rotas em `routes/externalBotRoutes.ts`: `/api/robo/*` com `middleware/externalBotAuth` e erros em `{"erro"}`;
+    `/whatsapp/:id/external-bot` para o administrador (`isAuth` + `isAdmin`).
+  - Tela: `components/ExternalBotSettings` dentro da `WhatsAppModal`; marcas na lista de atendimentos e nas mensagens.
+- **Testes:** helpers com Jest e exemplos de webhook da documentação pública da Meta; serviços com `fetch` falso.
+  Nenhum teste chama a Meta nem um robô real. Ponta a ponta só na homologação, com o número de teste da Meta.
+
 ## 5. Decisões e pendências
 
 **Escolhas que precisam de explicação:**

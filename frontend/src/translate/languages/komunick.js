@@ -5369,3 +5369,111 @@ const userStatusMessages = {
   Object.assign(target.backendErrors, backendErrors);
   Object.assign(target.audit.actions, auditActions);
 });
+
+// Zap Komunick: external robot of a connection (docs/PRD.md, RF-037).
+const externalBotMessages = {
+  pt: {
+    externalBot: {
+      title: "Robô externo",
+      help: "Com o robô ligado, quem escreve e ainda não tem setor conversa com o robô em vez de receber o menu de setores. Se o robô não responder, o cliente recebe o menu.",
+      url: "Endereço do robô",
+      urlHelp:
+        "Só https. O SuperChat envia para este endereço as mensagens dos clientes.",
+      save: "Salvar endereço",
+      saved: "Endereço salvo.",
+      generateKey: "Gerar chave",
+      regenerateKey: "Gerar nova chave",
+      keyOnce:
+        "Copie a chave agora e guarde no robô: ela não aparece de novo. Gerar outra invalida esta.",
+      copy: "Copiar chave",
+      copied: "Chave copiada.",
+      copyFailed: "Não deu para copiar. Selecione a chave e copie à mão.",
+      remove: "Remover robô",
+      removed: "Robô removido. Os próximos clientes recebem o menu de setores.",
+      saveFirst: "Salve a conexão para configurar o robô externo.",
+      statusActive: "Ligado",
+      statusMissingKey: "Falta gerar a chave",
+      statusMissingUrl: "Falta o endereço",
+      statusOff: "Desligado",
+      withRobot: "Com o robô",
+      robot: "Robô"
+    },
+    backendErrors: {
+      ERR_EXTERNAL_BOT_URL:
+        "Use um endereço https completo, sem usuário e senha, fora da rede interna do servidor."
+    }
+  },
+  en: {
+    externalBot: {
+      title: "External robot",
+      help: "With the robot on, people who write and have no sector yet talk to the robot instead of getting the sector menu. If the robot does not answer, the client gets the menu.",
+      url: "Robot address",
+      urlHelp:
+        "https only. SuperChat sends the client messages to this address.",
+      save: "Save address",
+      saved: "Address saved.",
+      generateKey: "Generate key",
+      regenerateKey: "Generate a new key",
+      keyOnce:
+        "Copy the key now and keep it in the robot: it is not shown again. A new key cancels this one.",
+      copy: "Copy key",
+      copied: "Key copied.",
+      copyFailed: "Could not copy. Select the key and copy it by hand.",
+      remove: "Remove robot",
+      removed: "Robot removed. The next clients get the sector menu.",
+      saveFirst: "Save the connection to set up the external robot.",
+      statusActive: "On",
+      statusMissingKey: "Key missing",
+      statusMissingUrl: "Address missing",
+      statusOff: "Off",
+      withRobot: "With the robot",
+      robot: "Robot"
+    },
+    backendErrors: {
+      ERR_EXTERNAL_BOT_URL:
+        "Use a full https address, without user and password, outside the internal network of the server."
+    }
+  },
+  es: {
+    externalBot: {
+      title: "Robot externo",
+      help: "Con el robot encendido, quien escribe y todavía no tiene sector conversa con el robot en vez de recibir el menú de sectores. Si el robot no responde, el cliente recibe el menú.",
+      url: "Dirección del robot",
+      urlHelp:
+        "Solo https. SuperChat envía a esta dirección los mensajes de los clientes.",
+      save: "Guardar dirección",
+      saved: "Dirección guardada.",
+      generateKey: "Generar clave",
+      regenerateKey: "Generar nueva clave",
+      keyOnce:
+        "Copia la clave ahora y guárdala en el robot: no vuelve a aparecer. Generar otra anula esta.",
+      copy: "Copiar clave",
+      copied: "Clave copiada.",
+      copyFailed: "No se pudo copiar. Selecciona la clave y cópiala a mano.",
+      remove: "Quitar robot",
+      removed:
+        "Robot quitado. Los próximos clientes reciben el menú de sectores.",
+      saveFirst: "Guarda la conexión para configurar el robot externo.",
+      statusActive: "Encendido",
+      statusMissingKey: "Falta generar la clave",
+      statusMissingUrl: "Falta la dirección",
+      statusOff: "Apagado",
+      withRobot: "Con el robot",
+      robot: "Robot"
+    },
+    backendErrors: {
+      ERR_EXTERNAL_BOT_URL:
+        "Usa una dirección https completa, sin usuario ni contraseña, fuera de la red interna del servidor."
+    }
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  const { externalBot, backendErrors } = externalBotMessages[language];
+  target.externalBot = externalBot;
+  Object.assign(target.backendErrors, backendErrors);
+});

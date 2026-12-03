@@ -5,7 +5,9 @@ import {
   randomBytes
 } from "crypto";
 import AppError from "../errors/AppError";
-import { CredentialKey } from "./CredentialRules";
+import { CredentialKey, ScopedCredentialKey } from "./CredentialRules";
+
+type CipherKey = CredentialKey | ScopedCredentialKey;
 
 interface Envelope {
   version: 1;
@@ -36,14 +38,14 @@ export const requireMasterKey = (): Buffer => {
   return key;
 };
 
-const aad = (companyId: number, key: CredentialKey, id: string): Uint8Array =>
+const aad = (companyId: number, key: CipherKey, id: string): Uint8Array =>
   Uint8Array.from(
     Buffer.from(JSON.stringify(["company-credential", 1, companyId, key, id]))
   );
 
 export const encryptCredential = (
   companyId: number,
-  key: CredentialKey,
+  key: CipherKey,
   value: string
 ): { encryptedValue: string; keyId: string } => {
   const master = requireMasterKey();
@@ -71,7 +73,7 @@ export const encryptCredential = (
 
 export const decryptCredential = (
   companyId: number,
-  key: CredentialKey,
+  key: CipherKey,
   encryptedValue: string
 ): string => {
   const current = requireMasterKey();
