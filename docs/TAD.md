@@ -851,17 +851,46 @@ cruzada entre bases. O desenho original da ARM07 fica em `docs/specs/deploy-arm0
 Comportamento, contrato e critérios em `docs/specs/api-oficial-meta-e-robo-externo.md`, aceitos em 03/12/2026. O
 robô externo vem primeiro; o canal oficial, depois.
 
-- **Canal:** `Whatsapps.channel` ganha o valor `whatsapp_oficial`; o número, a conta e o token ficam em credenciais
-  cifradas da empresa (`CredentialCipher`, RF-020), nunca em colunas abertas como `tokenMeta`. O canal não abre
-  sessão do Baileys: `StartAllWhatsAppsSessions`, QR code e reconexão pulam esse tipo.
-- **Webhook:** rota pública própria, fora de `isAuth`, com o corpo cru preservado para conferir o
-  `X-Hub-Signature-256` antes de qualquer leitura do JSON. Responde 200 e põe o lote na fila Bull; o processamento
-  roteia pelo `phone_number_id`, deduplica pelo `wamid` (que vira `Messages.id`) e reaproveita os serviços de contato,
-  atendimento e mensagem já usados pelo Baileys. O `wbotMessageListener.ts` não é reescrito: o que a entrada oficial
-  precisar dele sai para helpers próprios, com mudança pequena e comentada no arquivo do upstream.
-- **Envio:** um cliente da Graph API (`fetch`, sem dependência nova) para texto, mídia, interativos, marcar como lida e
-  baixar mídia. Os pontos de envio de hoje (`SendWhatsAppMessage`, `SendWhatsAppMedia`, menu de setores) escolhem pelo
-  `channel` da conexão. A janela de 24 horas é uma regra pura (`helpers/WhatsAppOfficialWindow`).
+- **Canal oficial (implementado em 03/12/2026):** o plano anterior era um `channel` novo (`whatsapp_oficial`) e
+  pontos de envio escolhendo pelo canal. Na implementação o desenho mudou **(decidido pelo agente)**, para mexer menos
+  no código do Ticketz:
+  - `Whatsapps.channel` continua `whatsapp` e a coluna nova `Whatsapps.official` marca o tipo. Tudo o que testa
+    `channel === "whatsapp"` (menu, triagem, robô, horário, SLA) vale para o canal oficial sem mudança.
+  - A conta fica em `WhatsappOfficialAccounts` (uma por canal: Phone number ID único, WABA ID, número e nome que a
+    Meta devolve, token cifrado). O token usa o `CredentialCipher` com o nome `whatsappOfficial:<id do canal>`
+    (`ScopedCredentialKey`), nunca colunas abertas como `tokenMeta`. Migrações
+    `20261204120000-create-whatsapp-official-accounts` e `20261204120100-add-translation-for-official-list-label`.
+  - `services/WhatsappOfficialServices/OfficialSession.ts` cria uma "sessão" com os métodos do socket do Baileys que o
+    código usa (`sendMessage`, `readMessages`, `onWhatsApp`, `cacheMessage` e afins). `sendMessage` traduz o conteúdo do
+    Baileys para a Graph API, sobe a mídia antes e devolve a mensagem no formato que `verifyMessage` grava.
+    `registerSession` (em `libs/wbot.ts`) põe essa sessão na lista do `getWbot`, então `GetTicketWbot`,
+    `SendWhatsAppMessage`, `SendWhatsAppMedia`, menu e robô funcionam sem caminho próprio. O que a API não faz
+    (editar, apagar, grupos, privacidade) é recusado com código de erro.
+  - `StartWhatsAppSession` desvia para `startOfficialSession` (`OfficialChannel.ts`): sem QR code e sem socket; o canal
+    fica `CONNECTED` com conta e token que abre e `DISCONNECTED` sem eles. `WhatsAppSessionController` recusa QR code,
+    desconectar, atualizar, resetar e importar sessão com `ERR_WHATSAPP_OFFICIAL_NO_SESSION`.
+  - `downloadMedia` (no listener) baixa pela sessão oficial quando ela existe (`downloadOfficialMedia`), depois da
+    regra de tamanho de hoje.
+- **Webhook:** `routes/whatsappOfficialRoutes.ts`, fora de `isAuth`; `app.ts` monta `express.raw` só nesse caminho,
+  antes do `express.json`, para conferir o `X-Hub-Signature-256` no corpo cru. Se a ordem quebrar, o corpo chega como
+  objeto e a assinatura falha (401), nunca aceita. O controlador responde 200 e põe o lote na fila Bull
+  `WhatsappOfficialEvents` (`OfficialEvents.ts`, criada no primeiro uso). O processamento acha o canal pelo
+  `phone_number_id`, deduplica pelo `wamid` (que vira `Messages.id`, mais trava no Redis), converte a mensagem para o
+  formato do Baileys (`officialToWAMessage`) e chama o `handleMessage` de hoje. Status de entrega viram `ack` e
+  `error` da mensagem, com o mesmo aviso por socket do Baileys.
+- **Graph API:** `GraphClient.ts`, com `fetch` (sem dependência nova), tempo limite e sem seguir redirecionamento; o
+  erro leva o motivo da Meta e nunca o token. Versão em `META_GRAPH_VERSION` (só formato `vNN.N`; padrão `v26.0`).
+- **Janela de 24 horas:** regra pura em `helpers/WhatsappOfficialRules.ts`; `OfficialWindow.ts` busca a última
+  mensagem do cliente nos atendimentos dele no mesmo canal. A sessão confere antes de cada envio;
+  `SendWhatsAppMessage` e `SendWhatsAppMedia` deixam passar os erros `ERR_WHATSAPP_OFFICIAL_*` em vez de trocar por
+  `ERR_SENDING_WAPP_MSG`. A tela consulta `GET /tickets/:id/official-window` (`hooks/useOfficialWindow`) só em
+  atendimento de canal oficial, porque `ShowTicketService` e `ShowTicketFromUUIDService` passam a trazer
+  `whatsapp.official`.
+- **Regras puras do canal oficial:** `helpers/WhatsappOfficialRules.ts` (assinatura, verificação do webhook, leitura
+  do webhook, conversão para o formato do Baileys, ack, janela, conteúdo de saída, corpo da Graph API, botões e lista
+  do robô, validação da conta, erro da Meta, número mascarado no log).
+- **Tela:** tipo da conexão ao criar e `components/OfficialChannelSettings` na `WhatsAppModal`; selo "API oficial" e
+  ações próprias em Conexões; `components/OfficialWindowNotice` e campo fechado em `MessageInputCustom`.
 - **Robô externo (implementado em 03/12/2026):**
   - Tabela `ExternalBots` (uma linha por canal: endereço, hash SHA-256 da chave e chave cifrada) e coluna
     `externalBot` em `Tickets` ("com o robô") e em `Messages` ("enviada pelo robô"), na migração
@@ -885,8 +914,10 @@ robô externo vem primeiro; o canal oficial, depois.
   - Rotas em `routes/externalBotRoutes.ts`: `/api/robo/*` com `middleware/externalBotAuth` e erros em `{"erro"}`;
     `/whatsapp/:id/external-bot` para o administrador (`isAuth` + `isAdmin`).
   - Tela: `components/ExternalBotSettings` dentro da `WhatsAppModal`; marcas na lista de atendimentos e nas mensagens.
-- **Testes:** helpers com Jest e exemplos de webhook da documentação pública da Meta; serviços com `fetch` falso.
-  Nenhum teste chama a Meta nem um robô real. Ponta a ponta só na homologação, com o número de teste da Meta.
+- **Testes:** helpers com Jest e exemplos de webhook da documentação pública da Meta; serviços com `fetch` falso
+  (`WhatsappOfficialSession.spec.ts`, `WhatsappOfficialWebhook.spec.ts`, `WhatsappOfficialSettings.spec.ts`,
+  `ExternalBotOfficialChannel.spec.ts`). Nenhum teste chama a Meta nem um robô real. Ponta a ponta só na homologação,
+  com o número de teste da Meta.
 
 ## 5. Decisões e pendências
 

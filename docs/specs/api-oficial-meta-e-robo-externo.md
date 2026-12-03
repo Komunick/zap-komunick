@@ -170,7 +170,7 @@ Respostas de erro, sempre no formato `{"erro": "<código>"}`:
 | 404 | Atendimento de outro canal ou de outra empresa | `ERR_EXTERNAL_BOT_TICKET_NOT_FOUND` |
 | 409 | O atendimento não está mais com o robô (assumido, encaminhado ou encerrado) | `ERR_EXTERNAL_BOT_NOT_WITH_ROBOT` |
 | 422 | Texto vazio ou longo demais, opções acima de 10, títulos longos demais, setor fora do canal ou resumo vazio | `ERR_EXTERNAL_BOT_INVALID_TEXT`, `ERR_EXTERNAL_BOT_TOO_MANY_OPTIONS`, `ERR_EXTERNAL_BOT_INVALID_OPTION`, `ERR_EXTERNAL_BOT_INVALID_QUEUE`, `ERR_EXTERNAL_BOT_INVALID_SUMMARY` |
-| 423 | Fora da janela de 24 horas no canal oficial | (vem com a parte A) |
+| 423 | Fora da janela de 24 horas no canal oficial | `ERR_EXTERNAL_BOT_WINDOW_CLOSED` |
 | 503 | O canal está desconectado **(decidido pelo agente)** | `ERR_EXTERNAL_BOT_CHANNEL_OFFLINE` |
 
 Com sucesso, `mensagens` responde 201 com `{"id": "<id da mensagem>"}`; `encaminhar` e `encerrar` respondem 200 com
@@ -213,15 +213,62 @@ pedido; o responsável aceitou todos no mesmo dia.
   pelo número aceita "2", "[ 2 ]", "2." e "2️⃣"; pelo título, ignora maiúsculas, acentos e pontuação.
 - **Encaminhar (decidido pelo agente):** o setor não manda a saudação nem o submenu dele, porque o robô já se
   despediu. A nota interna aparece como "Nota de transferência", com "Robô" como autor.
-- **Última mensagem que falha:** no Baileys, se a última mensagem de `encaminhar` ou `encerrar` não sair, o
-  atendimento muda do mesmo jeito e a falha fica só no log, sem mensagem com erro na conversa. A falha visível na
-  mensagem vem com o canal oficial (parte A).
+- **Última mensagem que falha:** se a última mensagem de `encaminhar` ou `encerrar` não sair, o atendimento muda do
+  mesmo jeito e a falha fica só no log, sem mensagem com erro na conversa. No canal oficial, uma mensagem que a Meta
+  aceitou e depois não entregou aparece com o erro (veja "Como o canal oficial ficou na implementação").
 - **Ordem dos eventos:** o SuperChat entrega até 10 eventos ao mesmo tempo, e uma nova tentativa pode chegar depois de
   um evento mais novo. O robô deve ignorar `id` repetido e, quando a ordem importar, usar `enviadoEm`.
 - **SLA:** enquanto o robô atende, o painel de SLA, o filtro "SLA estourado" e os alertas não contam o atendimento; o
   relógio começa no encaminhamento. A triagem geral também não move atendimento que está com o robô.
 - **Log:** a falha de entrega registra o atendimento, o canal, o evento, a tentativa e o código HTTP, sem o conteúdo da
   mensagem, a chave ou o endereço.
+
+## Como o canal oficial ficou na implementação
+
+O que segue saiu da implementação da parte A (03/12/2026). Os itens marcados **(decidido pelo agente)** não vieram do
+pedido e esperam o aceite do responsável.
+
+- **Tipo de canal (decidido pelo agente):** o canal oficial continua com `channel = "whatsapp"` e ganha a marca
+  `official`. Assim, tudo o que hoje vale para "canal WhatsApp" (setores, horário, menu, triagem, robô, SLA, filtros)
+  vale para ele sem mudança. O tipo é escolhido ao criar a conexão e não muda depois.
+- **Conta da Meta:** fica numa tabela própria (`WhatsappOfficialAccounts`), com o token cifrado pelo `CredentialCipher`
+  e preso ao id do canal. A seção "Conta da Meta" aparece na janela da conexão depois de salva, como a do robô. Ao
+  salvar, o servidor consulta o número na Graph API com o token; se a Meta recusar, nada é gravado e a tela mostra o
+  motivo da Meta. Sem token novo, o salvo continua valendo. O mesmo número não entra em duas conexões. A seção mostra
+  também o endereço do webhook para copiar.
+- **Como o resto do sistema enxerga o canal (decidido pelo agente):** o canal oficial vira uma "sessão" com os mesmos
+  métodos que o restante do código já usa no Baileys (enviar, marcar como lida, baixar mídia). Por isso o menu, a
+  triagem geral, o robô, as mensagens automáticas e o envio do atendente passam pelo mesmo caminho de hoje, e as
+  mudanças em arquivos do Ticketz ficam pequenas. A sessão sobe na partida do servidor e, se faltar, na primeira
+  mensagem que a Meta mandar. Sem conta da Meta, ou com um token que não abre (outra `CREDENTIALS_MASTER_KEY`), o canal
+  aparece desconectado; "Tentar de novo" lê a conta outra vez.
+- **Webhook:** a fila `WhatsappOfficialEvents` tenta 3 vezes, com espera crescente a partir de 5 segundos. A
+  deduplicação olha se o `wamid` já virou mensagem e segura o `wamid` por 10 minutos no Redis; se o processamento
+  falhar, a trava sai, para a nova tentativa passar.
+- **Entrada:** além do que a parte A lista, a resposta de botão ou de lista chega ao robô pelo id da opção tocada, mesmo
+  que o texto não bata; um botão de uma mensagem antiga, cujo id não está entre as últimas opções, vale como texto. A
+  mídia recebida respeita o limite de download da empresa pelo tamanho que a Meta informa, antes de baixar.
+- **Saída:** formato que a Meta não aceita no tipo (GIF como imagem, vídeo QuickTime, por exemplo) sai como documento
+  **(decidido pelo agente)**, para o arquivo chegar ao cliente. Responder citando uma mensagem só cita mensagens que
+  vieram da Meta.
+- **O que a API oficial não faz:** editar, apagar e encaminhar mensagem, grupos, privacidade, Wavoip e foto do contato.
+  O servidor recusa com `ERR_WHATSAPP_OFFICIAL_UNSUPPORTED` (ou `ERR_WHATSAPP_OFFICIAL_INVALID_NUMBER` para grupo e id
+  `@lid`), e a tela de Conexões não mostra QR code, desconectar, atualizar, privacidade nem Wavoip para esse canal.
+- **Status de entrega:** `sent`, `delivered` e `read` viram os ticks 2, 3 e 4, que nunca voltam quando os avisos chegam
+  fora de ordem. `failed` marca a mensagem com erro `META-<código>` e o motivo da Meta, que a conversa já mostra.
+- **Janela de 24 horas:** conta a partir da última mensagem do cliente em qualquer atendimento dele no mesmo canal. O
+  servidor confere antes de cada envio, e a recusa da Meta pelo mesmo motivo (código 131047) vira o mesmo erro. Fora
+  da janela, o campo de resposta fecha e mostra "Passaram 24 horas da última mensagem do cliente. Pela API oficial, só
+  dá para responder quando ele escrever de novo." **(decidido pelo agente:** o texto previsto falava em modelo
+  aprovado, que ainda não existe aqui). O campo fecha sozinho quando as 24 horas acabam com o atendimento aberto e
+  reabre quando o cliente escreve.
+- **Robô na janela:** fora dela, o robô recebe 423 `ERR_EXTERNAL_BOT_WINDOW_CLOSED`.
+- **Opções do robô:** até 3 opções sem descrição e com título de até 20 caracteres saem como botões; até 10, com
+  título de até 24 e descrição de até 72, saem como lista, com o `rotuloLista` do robô ou "Ver opções" no idioma do
+  atendimento. Fora disso, saem como texto numerado. O histórico guarda sempre o texto numerado.
+- **Agendamentos e envios em lote:** fora da janela, o agendamento falha uma vez e fica com o status "Erro", sem nova
+  tentativa; a campanha registra a falha no log e segue para o próximo contato, como já acontece com qualquer falha
+  de envio. O motivo não aparece nessas telas (pendência abaixo).
 
 ## Configuração do ambiente
 
@@ -288,3 +335,8 @@ ponta é na homologação, com o número de teste da Meta e os celulares autoriz
   uma IA. O Gemini gratuito usa o conteúdo das conversas e serve só para teste; em produção, a IA precisa ser paga, e
   o aviso ao cliente (LGPD) precisa ser definido.
 - Envio de modelos (templates) para falar com o cliente depois da janela de 24 horas.
+- Motivo da falha visível no agendamento e na campanha. Hoje o agendamento só mostra "Erro" e a campanha registra a
+  falha no log; mostrar o motivo pede um campo novo e mudança nessas telas.
+- Aceite dos itens **(decidido pelo agente)** de "Como o canal oficial ficou na implementação".
+- Conferência de ponta a ponta na homologação (critérios 1 a 8 com o número de teste da Meta). Ela depende da saída
+  da homologação para `graph.facebook.com` e das variáveis `META_*` no servidor; nada disso foi feito nesta entrega.

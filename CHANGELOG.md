@@ -6,6 +6,19 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **WhatsApp pela API oficial da Meta** (RF-036): ao criar uma conexão, o administrador escolhe "API oficial da Meta"
+  e, depois de salvar, informa o ID do número, o ID da conta do WhatsApp Business e o token. O servidor confere o
+  número com a Meta antes de gravar; o token fica cifrado e não volta para a tela. A Meta entrega as mensagens no
+  webhook `/webhooks/whatsapp-oficial`, que só aceita posts assinados; a mesma mensagem não aparece duas vezes. O
+  atendimento segue o fluxo de sempre (setores, triagem, robô, SLA). O atendente envia texto e arquivos; os ticks
+  seguem os avisos da Meta, e uma mensagem não entregue mostra o motivo. Passadas 24 horas da última mensagem do
+  cliente, o campo de resposta fecha com aviso e o servidor recusa o envio; modelos (templates) ficam para depois.
+  Nesse canal, as opções do robô externo saem como botões ou lista, e o robô recebe 423 fora da janela. Em Conexões,
+  o canal tem o selo **API oficial** e não mostra QR code, desconectar, privacidade nem Wavoip. Migrações novas:
+  coluna `Whatsapps.official`, tabela `WhatsappOfficialAccounts` e a tradução "Ver opções". Variáveis novas:
+  `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` e, opcional, `META_GRAPH_VERSION`; precisa de
+  `CREDENTIALS_MASTER_KEY` e de saída para `graph.facebook.com`.
+
 - **Robô externo** por canal (RF-037): em Conexões → editar canal, o administrador informa o endereço do robô e gera a
   chave, que aparece uma vez. Com o robô ligado, a mensagem de quem ainda não tem setor vai ao robô em vez do menu de
   setores. O robô responde pela API `/api/robo`, com opções em texto numerado nos canais de hoje, e encaminha para um
