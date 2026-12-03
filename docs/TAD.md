@@ -846,10 +846,10 @@ segredos públicos, isolamento de saída e API/Socket/anexos pelo ingresso HTTPS
 ambiente fictício separado, além da coexistência dos perfis e recusa de autenticação
 cruzada entre bases. O desenho original da ARM07 fica em `docs/specs/deploy-arm07-superchat.md`.
 
-## Canal oficial da Meta e robô externo — RF-036 e RF-037 (proposta)
+## Canal oficial da Meta e robô externo — RF-036 e RF-037
 
-Comportamento, contrato e critérios em `docs/specs/api-oficial-meta-e-robo-externo.md`. Ainda não há código; o
-desenho abaixo orienta os PRs propostos lá e muda se o responsável alterar a proposta.
+Comportamento, contrato e critérios em `docs/specs/api-oficial-meta-e-robo-externo.md`, aceitos em 03/12/2026. O
+robô externo vem primeiro; o canal oficial, depois.
 
 - **Canal:** `Whatsapps.channel` ganha o valor `whatsapp_oficial`; o número, a conta e o token ficam em credenciais
   cifradas da empresa (`CredentialCipher`, RF-020), nunca em colunas abertas como `tokenMeta`. O canal não abre

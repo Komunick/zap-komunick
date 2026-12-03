@@ -11,7 +11,9 @@ SuperChat". O pedido veio do projeto dos bots de advocacia e contabilidade
 - enquanto a conversa está com o robô, o SuperChat repassa as mensagens a ele;
 - ao encaminhar, o robô põe a conversa no setor e sai.
 
-O desenho é decisão confirmada. Os detalhes abaixo marcados como **(proposta)** ainda pedem o aceite do responsável.
+O desenho é decisão confirmada. Em 03/12/2026 o responsável também confirmou todas as propostas deste documento
+("confirmo todos"), disse que o app da Meta já está pronto, deixou os modelos para depois e pediu **foco total no
+robô**: a parte B vem primeiro, sobre os canais que já existem, e o canal oficial (parte A) vem em seguida.
 
 Base examinada: `5c46cd29` (`dev`, igual à produção em 01/12/2026).
 
@@ -89,10 +91,10 @@ O envio de modelos fica para uma mudança futura.
 **Cadastro.** Em Conexões → editar canal → **Robô externo**, o administrador informa o endereço do robô (só `https`;
 `http://localhost` só fora de produção) e gera a **chave do robô**. A chave aparece uma única vez e fica guardada
 cifrada. A mesma chave assina o que o SuperChat envia ao robô e autentica o que o robô envia ao SuperChat. Gerar de
-novo invalida a anterior. O robô externo funciona nos dois tipos de canal **(proposta)**. A primeira validação é no
-canal oficial, com o número de teste da Meta.
+novo invalida a anterior. O robô externo funciona nos dois tipos de canal. Como a parte B vem primeiro, a primeira
+validação é num canal Baileys de teste da homologação (nunca o número da JB Fraga).
 
-**Quando o robô atende (proposta).** O robô assume a conversa quando chega mensagem de um cliente num canal com robô
+**Quando o robô atende.** O robô assume a conversa quando chega mensagem de um cliente num canal com robô
 externo e o atendimento:
 - não tem setor;
 - não tem atendente;
@@ -111,7 +113,7 @@ corre.
   últimas opções, o robô recebe o `opcaoId` correspondente.
 - **Encaminhar:** o robô escolhe um setor ligado ao canal e manda um resumo e, se quiser, uma última mensagem ao
   cliente. O atendimento vai para o setor, aguardando,
-  com o resumo como nota interna, e o SLA começa a contar nessa hora **(proposta)**. Daí em diante o robô não recebe
+  com o resumo como nota interna, e o SLA começa a contar nessa hora. Daí em diante o robô não recebe
   mais nada desse atendimento.
 - **Encerrar:** o robô fecha o atendimento sem motivo e sem a mensagem de finalização, porque ele mesmo já se despediu
   **(proposta)**.
@@ -119,11 +121,11 @@ corre.
 **O atendente pode assumir a qualquer hora.** Aceitar ou transferir um atendimento que está com o robô tira o robô da
 conversa. O robô recebe o evento `atendimento_assumido` e para de responder.
 
-**Se o robô falhar (proposta).** Quando o robô não confirma o recebimento em 10 segundos depois de 3 tentativas (espera
+**Se o robô falhar.** Quando o robô não confirma o recebimento em 10 segundos depois de 3 tentativas (espera
 de 5 s e 30 s entre elas), o atendimento volta ao fluxo de hoje: menu de setores ou triagem geral. Assim o cliente
 nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
 
-## Contrato entre o SuperChat e o robô (proposta)
+## Contrato entre o SuperChat e o robô
 
 **SuperChat → robô:** `POST <endereço do robô>`, com `Content-Type: application/json` e
 `X-SuperChat-Assinatura: sha256=<HMAC-SHA256 do corpo, em hexadecimal, com a chave do robô>`.
@@ -208,7 +210,7 @@ Respostas de erro, sempre no formato `{"erro": "<código>"}`:
 11. Com o robô fora do ar, o cliente recebe o menu de setores de hoje.
 12. Os canais Baileys continuam funcionando como antes, inclusive o menu e a triagem geral (suítes atuais verdes).
 
-## Divisão proposta e verificação
+## Divisão e verificação
 
 As regras ficam em funções puras em `backend/src/helpers/` com teste: assinatura, leitura do webhook com os exemplos
 da documentação da Meta, janela de 24 horas, quando o robô assume, opções em botões, lista ou texto numerado,
@@ -216,18 +218,18 @@ resposta por número ou título, e erros do contrato. Serviços e controladores 
 Nenhum teste chama a Meta nem um robô real: os testes usam `fetch` falso e exemplos gravados. A conferência de ponta a
 ponta é na homologação, com o número de teste da Meta e os celulares autorizados pelo responsável.
 
-1. **PR 1 (backend):** canal oficial com cadastro pela API, webhook (verificação, assinatura, fila, deduplicação), entrada
-   e saída de texto, status de entrega e janela de 24 horas.
-2. **PR 2:** mídia nos dois sentidos e tela de Conexões.
-3. **PR 3:** robô externo (backend, tela e contrato).
+1. **Robô externo (primeiro, pedido de 03/12/2026):** backend, tela e contrato, valendo para os canais Baileys de
+   hoje. Nos canais Baileys as opções saem como texto numerado.
+2. **Canal oficial:** cadastro pela API, webhook (verificação, assinatura, fila, deduplicação), entrada e saída de
+   texto, status de entrega e janela de 24 horas; com ele, as opções do robô passam a sair como botões ou lista.
+3. **Mídia no canal oficial** nos dois sentidos e tela de Conexões do canal oficial.
 4. **Bot (`chatbot-whatsapp`):** modo SuperChat, que recebe os eventos, responde e encaminha pela API acima. Ele é
    especificado em `docs/specs/integracao-superchat.md`, no repositório do bot.
 
 ## Pendências
 
-- Aceite das partes marcadas como **(proposta)**.
-- Um app da Meta da Komunick para todos os clientes (proposta deste documento), ou um app por cliente. O app da
-  Komunick pede a verificação do negócio e a análise do app pela Meta antes de atender clientes reais.
+- O app da Meta da Komunick já está pronto (responsável, 03/12/2026) e atende todos os clientes. Antes de clientes
+  reais, a Meta exige a verificação do negócio e a análise do app; a situação disso não foi conferida aqui.
 - Qual número real vai para a API oficial, e quando. Um número que entra na API oficial deixa de funcionar no Baileys.
   A convivência com o aplicativo WhatsApp Business (coexistência) não foi avaliada.
 - Onde o robô vai rodar (por exemplo, na ARM06, ao lado do SuperChat) e a liberação de saída da homologação para a Meta.
