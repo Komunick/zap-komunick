@@ -877,6 +877,11 @@ robô externo vem primeiro; o canal oficial, depois.
     circular.
   - `UpdateTicketService` desliga a marca e avisa o robô quando alguém aceita, transfere ou fecha um atendimento que
     estava com ele. As ações do próprio robô desligam a marca antes, então ele não recebe aviso do que ele mesmo fez.
+  - Horário: no `wbotMessageListener`, o bloco do horário da empresa roda antes de `HandleExternalBotMessage` e não põe
+    na triagem geral o atendimento que está com o robô. No modo por setor, `forwardFromExternalBot` consulta o horário
+    do setor de destino (`externalBotForwardOutOfHours`), manda a mensagem de fora do horário dele e chama
+    `rememberOutOfHoursMessage`, para a próxima mensagem do cliente não repetir o aviso. Testes em
+    `ExternalBotHours.spec.ts` e `ExternalBotForwardHours.spec.ts`.
   - Rotas em `routes/externalBotRoutes.ts`: `/api/robo/*` com `middleware/externalBotAuth` e erros em `{"erro"}`;
     `/whatsapp/:id/external-bot` para o administrador (`isAuth` + `isAdmin`).
   - Tela: `components/ExternalBotSettings` dentro da `WhatsAppModal`; marcas na lista de atendimentos e nas mensagens.

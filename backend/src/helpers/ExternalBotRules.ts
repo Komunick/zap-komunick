@@ -486,3 +486,15 @@ export function externalBotLeaveEvent(
   }
   return null;
 }
+
+/**
+ * Hours (decided by the owner, 03/12/2026): with the company hours, the hours
+ * rule runs before the robot, so the robot gets nothing outside them. With
+ * hours per sector there are no company hours and the robot works at any
+ * hour, like the sector menu; a forward to a sector outside its hours gets
+ * that sector's out-of-hours message right away, as picking it in the menu.
+ */
+export const externalBotForwardOutOfHours = (
+  scheduleType: string,
+  schedule: { inActivity: boolean } | null | undefined
+): boolean => scheduleType === "queue" && schedule?.inActivity === false;

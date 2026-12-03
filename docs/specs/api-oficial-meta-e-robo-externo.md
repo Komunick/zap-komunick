@@ -182,7 +182,7 @@ Limites: texto até 4096 caracteres, até 10 opções, `id` da opção até 200,
 ## Como o robô externo ficou na implementação
 
 O que segue saiu da implementação da parte B (03/12/2026). Os itens marcados **(decidido pelo agente)** não vieram do
-pedido e precisam do aceite do responsável na revisão do PR.
+pedido; o responsável aceitou todos no mesmo dia.
 
 - **Cadastro:** a seção "Robô externo" fica na janela da conexão e só aparece depois de a conexão ser salva. A chave
   tem o formato `scr_` seguido de 43 caracteres. O SuperChat guarda o hash SHA-256, que serve para achar o canal de uma
@@ -197,8 +197,18 @@ pedido e precisam do aceite do responsável na revisão do PR.
   principalmente, para o caso de falha: o cliente que recebeu o menu responde ao menu, não ao robô de novo.
 - **"#" (voltar ao menu):** com o robô, o "#" vai ao robô como texto **(decidido pelo agente)**.
 - **Contato com bot desativado** e mensagem de grupo não vão ao robô, como já acontece com o menu.
-- **Fora do horário:** a regra de horário da empresa roda antes do robô. Fora do horário, o cliente recebe a mensagem
-  de fora do horário, como hoje, e a mensagem não vai ao robô (ver pendências).
+- **Horário (decidido pelo responsável em 03/12/2026):** o robô não atende fora do horário da empresa.
+  - Com o expediente da empresa, a regra de horário roda antes do robô. O cliente recebe a mensagem de fora do
+    horário, como hoje, e nada vai ao robô. A conversa que já estava com o robô continua com ele, sem entrar na triagem
+    geral, e a primeira mensagem dentro do horário vai de novo ao robô.
+  - Quem escreve pela primeira vez fora do horário segue o caminho de hoje. Com a triagem geral ligada, o atendimento
+    entra nela e fica com a equipe; sem triagem, a primeira mensagem dentro do horário vai ao robô.
+  - A resposta do robô a uma mensagem recebida dentro do horário ainda sai, mesmo que chegue logo depois do fim do
+    expediente.
+  - Com o expediente por setor não existe horário da empresa, e o robô atende a qualquer hora, como o menu de setores
+    nesse modo. Se ele encaminhar para um setor fora do horário, o cliente recebe na hora a mensagem de fora do horário
+    desse setor (ou o texto padrão), e o atendimento fica no setor com o status que a empresa escolheu para fora do
+    horário, como quando o cliente escolhe o setor no menu.
 - **Opções:** as últimas opções que o robô mandou continuam valendo por 24 horas, até ele mandar outras. A resposta
   pelo número aceita "2", "[ 2 ]", "2." e "2️⃣"; pelo título, ignora maiúsculas, acentos e pontuação.
 - **Encaminhar (decidido pelo agente):** o setor não manda a saudação nem o submenu dele, porque o robô já se
@@ -278,5 +288,3 @@ ponta é na homologação, com o número de teste da Meta e os celulares autoriz
   uma IA. O Gemini gratuito usa o conteúdo das conversas e serve só para teste; em produção, a IA precisa ser paga, e
   o aviso ao cliente (LGPD) precisa ser definido.
 - Envio de modelos (templates) para falar com o cliente depois da janela de 24 horas.
-- O robô deve atender também fora do horário da empresa? Hoje a mensagem de fora do horário vem antes e o robô não
-  recebe nada nesse período.

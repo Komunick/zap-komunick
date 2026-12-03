@@ -2,6 +2,7 @@ import { createHmac } from "crypto";
 import {
   EXTERNAL_BOT_LIMITS,
   buildExternalBotEvent,
+  externalBotForwardOutOfHours,
   externalBotIncoming,
   externalBotLeaveEvent,
   externalBotMessageType,
@@ -532,5 +533,30 @@ describe("externalBotLeaveEvent", () => {
     expect(
       externalBotLeaveEvent({ externalBot: false, status: "closed" })
     ).toBeNull();
+  });
+});
+
+describe("externalBotForwardOutOfHours", () => {
+  it("sends the sector's out-of-hours message when the sector is closed", () => {
+    expect(externalBotForwardOutOfHours("queue", { inActivity: false })).toBe(
+      true
+    );
+  });
+
+  it("forwards as usual while the sector is open or has no hours today", () => {
+    expect(externalBotForwardOutOfHours("queue", { inActivity: true })).toBe(
+      false
+    );
+    expect(externalBotForwardOutOfHours("queue", null)).toBe(false);
+    expect(externalBotForwardOutOfHours("queue", undefined)).toBe(false);
+  });
+
+  it("ignores the sector hours when they are not per sector", () => {
+    expect(externalBotForwardOutOfHours("company", { inActivity: false })).toBe(
+      false
+    );
+    expect(
+      externalBotForwardOutOfHours("disabled", { inActivity: false })
+    ).toBe(false);
   });
 });

@@ -1240,6 +1240,9 @@ mesma especificação, parte B.
   que vira nota interna, ou encerra a conversa.
 - Um atendente pode assumir a conversa a qualquer hora, e o robô sai.
 - Se o robô não responder, o cliente recebe o menu de setores de hoje.
+- O robô não atende fora do horário da empresa: o cliente recebe a mensagem de fora do horário, como hoje. Com o
+  expediente por setor, o robô atende a qualquer hora, e ao encaminhar para um setor fechado o cliente recebe na hora a
+  mensagem de fora do horário desse setor.
 
 ## 4. Restrições e cuidados
 

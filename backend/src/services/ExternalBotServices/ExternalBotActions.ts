@@ -1,7 +1,10 @@
 import { randomBytes } from "crypto";
 import AppError from "../../errors/AppError";
+import { GetCompanySetting } from "../../helpers/CheckSettings";
 import GetTicketWbot from "../../helpers/GetTicketWbot";
+import formatBody from "../../helpers/Mustache";
 import {
+  externalBotForwardOutOfHours,
   formatExternalBotText,
   parseExternalBotClose,
   parseExternalBotForward,
@@ -10,14 +13,20 @@ import {
 import { noteBody, TRANSFER_NOTE_TYPE } from "../../helpers/TransferNote";
 import Contact from "../../models/Contact";
 import Message from "../../models/Message";
+import Queue from "../../models/Queue";
 import Ticket from "../../models/Ticket";
 import Whatsapp from "../../models/Whatsapp";
 import { logger } from "../../utils/logger";
+import VerifyCurrentSchedule from "../CompanyService/VerifyCurrentSchedule";
 import { websocketCreateMessage } from "../MessageServices/CreateMessageService";
 import ShowTicketService from "../TicketServices/ShowTicketService";
 import UpdateTicketService from "../TicketServices/UpdateTicketService";
+import { _t } from "../TranslationServices/i18nService";
 import { getJidOf } from "../WbotServices/getJidOf";
-import { verifyMessage } from "../WbotServices/wbotMessageListener";
+import {
+  rememberOutOfHoursMessage,
+  verifyMessage
+} from "../WbotServices/wbotMessageListener";
 import ShowWhatsAppService from "../WhatsappService/ShowWhatsAppService";
 import {
   clearExternalBotOptions,
@@ -66,7 +75,11 @@ const claim = async (ticket: Ticket, changes: object = {}): Promise<void> => {
   await clearExternalBotOptions(ticket.id);
 };
 
-const sendText = async (ticket: Ticket, text: string): Promise<Message> => {
+const sendText = async (
+  ticket: Ticket,
+  text: string,
+  robot = true
+): Promise<Message> => {
   const connection = await Whatsapp.findByPk(ticket.whatsappId, {
     attributes: ["id", "status"]
   });
@@ -83,7 +96,7 @@ const sendText = async (ticket: Ticket, text: string): Promise<Message> => {
   const message = await verifyMessage(sent, ticket, ticket.contact, {
     skipWebsocket: true
   });
-  await message.update({ externalBot: true });
+  if (robot) await message.update({ externalBot: true });
   await websocketCreateMessage(message);
   return message;
 };
@@ -168,6 +181,55 @@ const createRobotNote = async (
   await websocketCreateMessage(note);
 };
 
+/** Hours per sector: is the sector outside its hours right now? */
+const sectorClosed = async (
+  ticket: Ticket,
+  queueId: number
+): Promise<boolean> => {
+  try {
+    const scheduleType = await GetCompanySetting(
+      ticket.companyId,
+      "scheduleType",
+      "disabled"
+    );
+    const schedule =
+      scheduleType === "queue"
+        ? await VerifyCurrentSchedule(ticket.companyId, queueId)
+        : null;
+    return externalBotForwardOutOfHours(scheduleType, schedule);
+  } catch (err) {
+    // without the hours the forward goes on as usual
+    logger.warn(
+      { ticketId: ticket.id, message: (err as Error)?.message },
+      "External robot: could not read the sector hours"
+    );
+    return false;
+  }
+};
+
+/** The sector's own out-of-hours message, as when the client picks it. */
+const sendOutOfHours = async (
+  ticket: Ticket,
+  queueId: number
+): Promise<void> => {
+  try {
+    const queue = await Queue.findOne({
+      where: { id: queueId, companyId: ticket.companyId },
+      attributes: ["id", "outOfHoursMessage"]
+    });
+    const text =
+      queue?.outOfHoursMessage?.trim() ||
+      _t("We are out of office hours right now", ticket);
+    await sendText(ticket, formatBody(text, ticket), false);
+    rememberOutOfHoursMessage(ticket.id);
+  } catch (err) {
+    logger.warn(
+      { ticketId: ticket.id, message: (err as Error)?.message },
+      "External robot: the out-of-hours message did not go out"
+    );
+  }
+};
+
 export const forwardFromExternalBot = async (
   context: ExternalBotContext,
   ticketId: unknown,
@@ -187,9 +249,16 @@ export const forwardFromExternalBot = async (
   // the SLA clock starts when the robot hands the client over
   await claim(ticket, { unansweredSince: new Date() });
   await sendLastWords(ticket, data.message);
+  // hours per sector: a closed sector answers with its out-of-hours message
+  // and the ticket gets the out-of-hours status, as in the menu
+  const closed = await sectorClosed(ticket, data.queueId);
+  if (closed) await sendOutOfHours(ticket, data.queueId);
+  const status = closed
+    ? await GetCompanySetting(ticket.companyId, "outOfHoursAction", "pending")
+    : "pending";
   // the robot already said goodbye: no greeting or sub-menu of the sector
   await UpdateTicketService({
-    ticketData: { queueId: data.queueId, status: "pending" },
+    ticketData: { queueId: data.queueId, status },
     ticketId: ticket.id,
     companyId: ticket.companyId,
     dontRunChatbot: true

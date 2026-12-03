@@ -11,7 +11,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   setores. O robô responde pela API `/api/robo`, com opções em texto numerado nos canais de hoje, e encaminha para um
   setor (com resumo em nota interna) ou encerra. Aceitar, transferir ou fechar tira o robô da conversa. Se o robô não
   confirmar em 10 segundos depois de 3 tentativas, o cliente recebe o menu de setores. A lista mostra **Com o robô**
-  e as mensagens dele levam a marca **Robô**; SLA e triagem geral não correm enquanto ele atende. Migração nova:
+  e as mensagens dele levam a marca **Robô**; SLA e triagem geral não correm enquanto ele atende. Fora do horário da
+  empresa o robô não atende; com expediente por setor, ele atende a qualquer hora, e o encaminhamento para um setor
+  fechado manda na hora a mensagem de fora do horário do setor. Migração nova:
   tabela `ExternalBots` e coluna `externalBot` em `Tickets` e `Messages`. Precisa de `CREDENTIALS_MASTER_KEY`.
 
 - **Desativar usuário** sem apagar: em Usuários, o administrador desativa ou reativa a conta pelo botão da linha ou

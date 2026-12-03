@@ -120,6 +120,13 @@ const ackMutex = new Mutex();
 const groupContactCache = new SimpleObjectCache<Contact>(1000 * 30, logger);
 const outOfHoursCache = new SimpleObjectCache<boolean>(1000 * 60 * 5, logger);
 
+// Zap Komunick: when the external robot forwards to a closed sector, the
+// out-of-hours message goes out right then; this keeps the client's next
+// message from repeating it (docs/PRD.md, RF-037)
+export const rememberOutOfHoursMessage = (ticketId: number): void => {
+  outOfHoursCache.set(`ticket-${ticketId}`, true);
+};
+
 const getTypeMessage = (msg: proto.IWebMessageInfo): string => {
   return getContentType(msg.message);
 };
@@ -2232,7 +2239,9 @@ const handleMessage = async (
                 !updatedTicket.queueId &&
                 !updatedTicket.userId &&
                 outOfHoursAction === "pending" &&
-                awaitingConfiguredMenu
+                awaitingConfiguredMenu &&
+                // Zap Komunick: a ticket with the external robot waits for it
+                !updatedTicket.externalBot
               ) {
                 await startGeneralTriageWait(updatedTicket, false);
               }
