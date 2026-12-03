@@ -154,7 +154,9 @@ export function buildTicketFilterWhere(
         unansweredSince: {
           [Op.lte]: new Date(now.getTime() - context.slaMinutes * 60000)
         },
-        chatbot: { [Op.not]: true }
+        chatbot: { [Op.not]: true },
+        // Zap Komunick: nobody owes a reply while the robot talks (RF-037)
+        externalBot: { [Op.not]: true }
       });
     } else {
       // SLA off: nothing can be breached

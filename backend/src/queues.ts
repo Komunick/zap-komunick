@@ -25,6 +25,10 @@ import formatBody from "./helpers/Mustache";
 import Setting from "./models/Setting";
 import { parseToMilliseconds } from "./helpers/parseToMilliseconds";
 import { startCampaignQueues } from "./queues/campaign";
+import {
+  externalBotQueue,
+  startExternalBotQueue
+} from "./services/ExternalBotServices/ExternalBotEvents";
 import { clearRepeatableJobsFromQueues } from "./queues/repeatableJobs";
 import OutOfTicketMessage from "./models/OutOfTicketMessages";
 import SendScheduledMessageService from "./services/ScheduleServices/SendScheduledMessageService";
@@ -758,6 +762,8 @@ export async function startQueueProcess() {
   ticketMonitor.process("GeneralTriage", async () =>
     routeExpiredGeneralTriageTickets()
   );
+  // Zap Komunick: events to the external robot of a connection (RF-037)
+  startExternalBotQueue();
 
   scheduleMonitor.add(
     "Verify",
@@ -809,7 +815,8 @@ export async function closeAllQueues(): Promise<void> {
     messageQueue,
     scheduleMonitor,
     sendScheduledMessages,
-    ticketMonitor
+    ticketMonitor,
+    externalBotQueue
   ];
 
   logger.info(`Closing ${queues.length} queue(s)...`);

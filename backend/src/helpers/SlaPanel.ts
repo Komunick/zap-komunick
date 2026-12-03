@@ -8,6 +8,7 @@ export interface SlaPanelTicket {
   status: string;
   isGroup: boolean;
   chatbot?: boolean | null;
+  externalBot?: boolean | null;
   unansweredSince?: Date | string | null;
   openedAt?: Date | string | null;
   contact?: { id: number; name: string; number?: string } | null;

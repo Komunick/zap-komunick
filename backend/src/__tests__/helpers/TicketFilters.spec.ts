@@ -120,6 +120,8 @@ describe("buildTicketFilterWhere", () => {
     expect(clause.unansweredSince[Op.lte]).toEqual(
       new Date("2026-10-26T14:30:00")
     );
+    expect(clause.chatbot[Op.not]).toBe(true);
+    expect(clause.externalBot[Op.not]).toBe(true);
   });
 
   it("finds nothing breached when the SLA is off", () => {
