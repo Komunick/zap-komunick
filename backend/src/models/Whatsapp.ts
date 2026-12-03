@@ -129,6 +129,11 @@ class Whatsapp extends Model<Whatsapp> {
 
   @Column(DataType.TEXT)
   channel: string;
+
+  // Zap Komunick: channel through the official Meta API (RF-036)
+  @Default(false)
+  @Column
+  official: boolean;
 }
 
 export default Whatsapp;

@@ -5,6 +5,7 @@ import wbotMonitor from "./wbotMonitor";
 import { logger } from "../../utils/logger";
 import { sendWhatsappUpdate } from "../WhatsappService/SocketSendWhatsappUpdate";
 import { getWhatsAppProxyAgent } from "../../helpers/WhatsAppProxyAgent";
+import { startOfficialSession } from "../WhatsappOfficialServices/OfficialChannel";
 
 export const StartWhatsAppSession = async (
   whatsapp: Whatsapp,
@@ -12,6 +13,12 @@ export const StartWhatsAppSession = async (
   isRefresh = false,
   { propagateErrors = false } = {}
 ): Promise<void> => {
+  // Zap Komunick: the official channel has no QR code nor socket (RF-036)
+  if (whatsapp.official) {
+    await startOfficialSession(whatsapp);
+    return;
+  }
+
   let proxy: ReturnType<typeof getWhatsAppProxyAgent>;
   try {
     proxy = getWhatsAppProxyAgent();

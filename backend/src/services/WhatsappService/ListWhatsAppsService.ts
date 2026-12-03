@@ -17,7 +17,9 @@ const ListWhatsAppsService = async ({
       "status",
       "qrcode",
       "isDefault",
-      "updatedAt"
+      "updatedAt",
+      // Zap Komunick: channel through the official Meta API (RF-036)
+      "official"
     ],
     where: {
       companyId

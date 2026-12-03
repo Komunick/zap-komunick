@@ -241,12 +241,17 @@ export interface ExternalBotIncoming {
 export function externalBotIncoming(
   msgType: string | null | undefined,
   text: string | null | undefined,
-  options: ExternalBotOption[] | null | undefined
+  options: ExternalBotOption[] | null | undefined,
+  // the official channel says which button or list row was picked (RF-036)
+  selectedId?: string | null
 ): ExternalBotIncoming {
   const type = externalBotMessageType(msgType);
   const body = (text || "").trim();
+  const byId = selectedId
+    ? options?.find(option => option.id === selectedId) || null
+    : null;
   const picked =
-    type === "texto" ? matchExternalBotOption(body, options) : null;
+    byId || (type === "texto" ? matchExternalBotOption(body, options) : null);
   if (picked)
     return { type: "opcao", text: picked.titulo, optionId: picked.id };
   return { type, text: body, optionId: null };

@@ -64,7 +64,9 @@ const ShowTicketUUIDService = async (
         as: "whatsapp",
         where: { companyId },
         required: false,
-        attributes: ["id", "name"],
+        // Zap Komunick: "official" closes the reply field after 24 hours
+        // (RF-036)
+        attributes: ["id", "name", "official"],
         include: ["wavoip"]
       },
       {

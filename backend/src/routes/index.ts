@@ -47,6 +47,7 @@ import kanbanRoutes from "./kanbanRoutes";
 import closeReasonRoutes from "./closeReasonRoutes";
 import supportRoutes from "./supportRoutes";
 import externalBotRoutes from "./externalBotRoutes";
+import whatsappOfficialRoutes from "./whatsappOfficialRoutes";
 
 const routes = Router();
 
@@ -99,5 +100,6 @@ routes.use(sciRoutes);
 routes.use(attachmentRoutes);
 // Zap Komunick: external robot of a connection (RF-037)
 routes.use(externalBotRoutes);
+routes.use(whatsappOfficialRoutes);
 
 export default routes;
