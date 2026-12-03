@@ -5477,3 +5477,192 @@ const externalBotMessages = {
   target.externalBot = externalBot;
   Object.assign(target.backendErrors, backendErrors);
 });
+
+// Zap Komunick: WhatsApp channel through the official Meta API (docs/PRD.md,
+// RF-036).
+const officialChannelMessages = {
+  pt: {
+    officialChannel: {
+      type: "Tipo de conexão",
+      typeQr: "QR code (WhatsApp no celular)",
+      typeOfficial: "API oficial da Meta",
+      typeHelp:
+        "A API oficial usa um número cadastrado no WhatsApp Business da Meta, sem celular ligado. O tipo não muda depois de salvar.",
+      title: "Conta da Meta",
+      help: "Os dados ficam no painel do app da Meta, em WhatsApp > Configuração da API.",
+      saveFirst:
+        "Salve a conexão e abra de novo para informar a conta da Meta.",
+      phoneNumberId: "ID do número de telefone",
+      wabaId: "ID da conta do WhatsApp Business",
+      token: "Token de acesso",
+      tokenHelp:
+        "Use um token permanente de usuário do sistema. Depois de salvo, ele não aparece de novo.",
+      tokenSaved: "Token salvo. Deixe em branco para manter o atual.",
+      save: "Conferir e salvar",
+      saved: "A Meta confirmou o número. Conta salva.",
+      metaRefused: "A Meta recusou os dados: {{reason}}",
+      number: "Número",
+      verifiedName: "Nome na Meta",
+      statusConfigured: "Configurada",
+      statusMissing: "Falta configurar",
+      webhook: "Webhook para cadastrar no app da Meta",
+      webhookHelp:
+        "Use o token de verificação configurado no servidor e assine o campo messages.",
+      copy: "Copiar endereço",
+      copied: "Endereço copiado.",
+      copyFailed: "Não deu para copiar. Selecione o endereço e copie à mão.",
+      badge: "API oficial",
+      disconnected:
+        "Informe a conta da Meta na conexão ou confira se o token ainda vale.",
+      windowClosed:
+        "Passaram 24 horas da última mensagem do cliente. Pela API oficial, só dá para responder quando ele escrever de novo."
+    },
+    backendErrors: {
+      ERR_WHATSAPP_OFFICIAL_WINDOW_CLOSED:
+        "Passaram 24 horas da última mensagem do cliente. Pela API oficial, só dá para responder quando ele escrever de novo.",
+      ERR_WHATSAPP_OFFICIAL_NO_SESSION:
+        "Conexões pela API oficial não têm QR code nem sessão para desconectar.",
+      ERR_WHATSAPP_OFFICIAL_UNSUPPORTED:
+        "A API oficial não permite isso (editar ou apagar mensagem, grupos, encaminhar ou privacidade).",
+      ERR_WHATSAPP_OFFICIAL_INVALID_NUMBER:
+        "A API oficial só envia para números de telefone, não para grupos.",
+      ERR_WHATSAPP_OFFICIAL_EMPTY_MESSAGE: "A mensagem está vazia.",
+      ERR_WHATSAPP_OFFICIAL_INVALID_ID:
+        "Use só os números do ID, como aparecem no painel da Meta.",
+      ERR_WHATSAPP_OFFICIAL_INVALID_TOKEN:
+        "Token inválido. Copie o token de acesso inteiro do painel da Meta.",
+      ERR_WHATSAPP_OFFICIAL_NUMBER_IN_USE:
+        "Este número já está em outra conexão.",
+      ERR_WHATSAPP_OFFICIAL_META_REFUSED:
+        "A Meta recusou os dados. Confira o ID do número e o token.",
+      ERR_WHATSAPP_OFFICIAL_NOT_OFFICIAL: "Esta conexão não é da API oficial."
+    }
+  },
+  en: {
+    officialChannel: {
+      type: "Connection type",
+      typeQr: "QR code (WhatsApp on the phone)",
+      typeOfficial: "Official Meta API",
+      typeHelp:
+        "The official API uses a number registered in Meta's WhatsApp Business, with no phone online. The type cannot change after saving.",
+      title: "Meta account",
+      help: "The data is in the Meta app dashboard, under WhatsApp > API Setup.",
+      saveFirst:
+        "Save the connection and open it again to enter the Meta account.",
+      phoneNumberId: "Phone number ID",
+      wabaId: "WhatsApp Business account ID",
+      token: "Access token",
+      tokenHelp:
+        "Use a permanent system user token. Once saved, it is not shown again.",
+      tokenSaved: "Token saved. Leave it blank to keep the current one.",
+      save: "Check and save",
+      saved: "Meta confirmed the number. Account saved.",
+      metaRefused: "Meta refused the data: {{reason}}",
+      number: "Number",
+      verifiedName: "Name at Meta",
+      statusConfigured: "Set up",
+      statusMissing: "Not set up",
+      webhook: "Webhook to register in the Meta app",
+      webhookHelp:
+        "Use the verify token configured on the server and subscribe to the messages field.",
+      copy: "Copy address",
+      copied: "Address copied.",
+      copyFailed: "Could not copy. Select the address and copy it by hand.",
+      badge: "Official API",
+      disconnected:
+        "Enter the Meta account in the connection or check that the token is still valid.",
+      windowClosed:
+        "24 hours have passed since the client's last message. On the official API you can only reply after they write again."
+    },
+    backendErrors: {
+      ERR_WHATSAPP_OFFICIAL_WINDOW_CLOSED:
+        "24 hours have passed since the client's last message. On the official API you can only reply after they write again.",
+      ERR_WHATSAPP_OFFICIAL_NO_SESSION:
+        "Official API connections have no QR code or session to disconnect.",
+      ERR_WHATSAPP_OFFICIAL_UNSUPPORTED:
+        "The official API does not allow this (editing or deleting messages, groups, forwarding or privacy).",
+      ERR_WHATSAPP_OFFICIAL_INVALID_NUMBER:
+        "The official API only sends to phone numbers, not to groups.",
+      ERR_WHATSAPP_OFFICIAL_EMPTY_MESSAGE: "The message is empty.",
+      ERR_WHATSAPP_OFFICIAL_INVALID_ID:
+        "Use only the digits of the ID, as shown in the Meta dashboard.",
+      ERR_WHATSAPP_OFFICIAL_INVALID_TOKEN:
+        "Invalid token. Copy the whole access token from the Meta dashboard.",
+      ERR_WHATSAPP_OFFICIAL_NUMBER_IN_USE:
+        "This number is already in another connection.",
+      ERR_WHATSAPP_OFFICIAL_META_REFUSED:
+        "Meta refused the data. Check the phone number ID and the token.",
+      ERR_WHATSAPP_OFFICIAL_NOT_OFFICIAL:
+        "This connection does not use the official API."
+    }
+  },
+  es: {
+    officialChannel: {
+      type: "Tipo de conexión",
+      typeQr: "Código QR (WhatsApp en el celular)",
+      typeOfficial: "API oficial de Meta",
+      typeHelp:
+        "La API oficial usa un número registrado en WhatsApp Business de Meta, sin celular encendido. El tipo no cambia después de guardar.",
+      title: "Cuenta de Meta",
+      help: "Los datos están en el panel de la app de Meta, en WhatsApp > Configuración de la API.",
+      saveFirst:
+        "Guarda la conexión y ábrela de nuevo para informar la cuenta de Meta.",
+      phoneNumberId: "ID del número de teléfono",
+      wabaId: "ID de la cuenta de WhatsApp Business",
+      token: "Token de acceso",
+      tokenHelp:
+        "Usa un token permanente de usuario del sistema. Una vez guardado, no vuelve a aparecer.",
+      tokenSaved: "Token guardado. Déjalo en blanco para mantener el actual.",
+      save: "Verificar y guardar",
+      saved: "Meta confirmó el número. Cuenta guardada.",
+      metaRefused: "Meta rechazó los datos: {{reason}}",
+      number: "Número",
+      verifiedName: "Nombre en Meta",
+      statusConfigured: "Configurada",
+      statusMissing: "Falta configurar",
+      webhook: "Webhook para registrar en la app de Meta",
+      webhookHelp:
+        "Usa el token de verificación configurado en el servidor y suscribe el campo messages.",
+      copy: "Copiar dirección",
+      copied: "Dirección copiada.",
+      copyFailed:
+        "No se pudo copiar. Selecciona la dirección y cópiala a mano.",
+      badge: "API oficial",
+      disconnected:
+        "Informa la cuenta de Meta en la conexión o revisa si el token sigue válido.",
+      windowClosed:
+        "Pasaron 24 horas desde el último mensaje del cliente. Por la API oficial solo se puede responder cuando vuelva a escribir."
+    },
+    backendErrors: {
+      ERR_WHATSAPP_OFFICIAL_WINDOW_CLOSED:
+        "Pasaron 24 horas desde el último mensaje del cliente. Por la API oficial solo se puede responder cuando vuelva a escribir.",
+      ERR_WHATSAPP_OFFICIAL_NO_SESSION:
+        "Las conexiones por la API oficial no tienen código QR ni sesión para desconectar.",
+      ERR_WHATSAPP_OFFICIAL_UNSUPPORTED:
+        "La API oficial no permite esto (editar o borrar mensajes, grupos, reenviar o privacidad).",
+      ERR_WHATSAPP_OFFICIAL_INVALID_NUMBER:
+        "La API oficial solo envía a números de teléfono, no a grupos.",
+      ERR_WHATSAPP_OFFICIAL_EMPTY_MESSAGE: "El mensaje está vacío.",
+      ERR_WHATSAPP_OFFICIAL_INVALID_ID:
+        "Usa solo los números del ID, como aparecen en el panel de Meta.",
+      ERR_WHATSAPP_OFFICIAL_INVALID_TOKEN:
+        "Token inválido. Copia el token de acceso completo del panel de Meta.",
+      ERR_WHATSAPP_OFFICIAL_NUMBER_IN_USE:
+        "Este número ya está en otra conexión.",
+      ERR_WHATSAPP_OFFICIAL_META_REFUSED:
+        "Meta rechazó los datos. Revisa el ID del número y el token.",
+      ERR_WHATSAPP_OFFICIAL_NOT_OFFICIAL:
+        "Esta conexión no es de la API oficial."
+    }
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  const { officialChannel, backendErrors } = officialChannelMessages[language];
+  target.officialChannel = officialChannel;
+  Object.assign(target.backendErrors, backendErrors);
+});

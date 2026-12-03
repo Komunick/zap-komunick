@@ -62,6 +62,8 @@ import TicketAssistant from "../TicketAssistant";
 import MediaSendPreview from "../MediaSendPreview";
 import IntegratedAssistant from "../IntegratedAssistant";
 import useTicketDraft from "../../hooks/useTicketDraft";
+import useOfficialWindow from "../../hooks/useOfficialWindow";
+import OfficialWindowNotice from "../OfficialWindowNotice";
 
 const Mp3Recorder = new MicRecorder({ bitRate: 128 });
 
@@ -889,6 +891,14 @@ const MessageInputCustom = props => {
   // A drop made before this composer existed is not for it.
   const handledDrop = useRef(dropRequest?.id);
   const [inputMessage, setInputMessage] = useTicketDraft(ticketId);
+  // Zap Komunick: official channel, 24 hours after the client's last
+  // message (RF-036); a new message from the client opens it again
+  const officialWindow = useOfficialWindow(
+    ticketId,
+    ticket.whatsapp?.official,
+    `${ticket.updatedAt}|${ticket.lastMessage}`
+  );
+  const officialWindowClosed = officialWindow.official && !officialWindow.open;
   const [showEmoji, setShowEmoji] = useState(false);
   const [loading, setLoading] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -1222,7 +1232,8 @@ const MessageInputCustom = props => {
     (!isGroup && loading) ||
     recording ||
     ticketStatus === "closed" ||
-    ticketStatus === "paused";
+    ticketStatus === "paused" ||
+    officialWindowClosed;
 
   // Zap Komunick: files dropped on the conversation or on this field follow
   // the attach button, including when it is disabled.
@@ -1345,6 +1356,7 @@ const MessageInputCustom = props => {
         />
         {(replyingMessage && renderReplyingMessage(replyingMessage)) ||
           (editingMessage && renderReplyingMessage(editingMessage))}
+        {officialWindowClosed && <OfficialWindowNotice />}
         <div className={classes.newMessageBox}>
           {isMobile() || (
             <EmojiOptions
