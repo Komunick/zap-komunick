@@ -6,6 +6,14 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Robô externo** por canal (RF-037): em Conexões → editar canal, o administrador informa o endereço do robô e gera a
+  chave, que aparece uma vez. Com o robô ligado, a mensagem de quem ainda não tem setor vai ao robô em vez do menu de
+  setores. O robô responde pela API `/api/robo`, com opções em texto numerado nos canais de hoje, e encaminha para um
+  setor (com resumo em nota interna) ou encerra. Aceitar, transferir ou fechar tira o robô da conversa. Se o robô não
+  confirmar em 10 segundos depois de 3 tentativas, o cliente recebe o menu de setores. A lista mostra **Com o robô**
+  e as mensagens dele levam a marca **Robô**; SLA e triagem geral não correm enquanto ele atende. Migração nova:
+  tabela `ExternalBots` e coluna `externalBot` em `Tickets` e `Messages`. Precisa de `CREDENTIALS_MASTER_KEY`.
+
 - **Desativar usuário** sem apagar: em Usuários, o administrador desativa ou reativa a conta pelo botão da linha ou
   pela chave **Conta ativa**. A pessoa sai na hora de todas as abas, não consegue entrar de novo, some das listas de
   transferência, carteira, chat interno, alertas e usuários online e deixa de contar no limite do plano. Histórico,

@@ -164,13 +164,54 @@ atendimento. Se o envio falhar, o atendimento muda do mesmo jeito, e a falha fic
 
 Respostas de erro, sempre no formato `{"erro": "<código>"}`:
 
-| Status | Quando |
-| --- | --- |
-| 401 | Chave errada |
-| 404 | Atendimento de outro canal ou de outra empresa |
-| 409 | O atendimento não está mais com o robô (assumido, encaminhado ou encerrado) |
-| 422 | Setor fora do canal, opções acima de 10 ou títulos longos demais |
-| 423 | Fora da janela de 24 horas no canal oficial |
+| Status | Quando | Código |
+| --- | --- | --- |
+| 401 | Chave errada | `ERR_EXTERNAL_BOT_UNAUTHORIZED` |
+| 404 | Atendimento de outro canal ou de outra empresa | `ERR_EXTERNAL_BOT_TICKET_NOT_FOUND` |
+| 409 | O atendimento não está mais com o robô (assumido, encaminhado ou encerrado) | `ERR_EXTERNAL_BOT_NOT_WITH_ROBOT` |
+| 422 | Texto vazio ou longo demais, opções acima de 10, títulos longos demais, setor fora do canal ou resumo vazio | `ERR_EXTERNAL_BOT_INVALID_TEXT`, `ERR_EXTERNAL_BOT_TOO_MANY_OPTIONS`, `ERR_EXTERNAL_BOT_INVALID_OPTION`, `ERR_EXTERNAL_BOT_INVALID_QUEUE`, `ERR_EXTERNAL_BOT_INVALID_SUMMARY` |
+| 423 | Fora da janela de 24 horas no canal oficial | (vem com a parte A) |
+| 503 | O canal está desconectado **(decidido pelo agente)** | `ERR_EXTERNAL_BOT_CHANNEL_OFFLINE` |
+
+Com sucesso, `mensagens` responde 201 com `{"id": "<id da mensagem>"}`; `encaminhar` e `encerrar` respondem 200 com
+`{"ok": true}`.
+
+Limites: texto até 4096 caracteres, até 10 opções, `id` da opção até 200, título até 24, descrição até 72,
+`rotuloLista` até 20 e resumo até 4000.
+
+## Como o robô externo ficou na implementação
+
+O que segue saiu da implementação da parte B (03/12/2026). Os itens marcados **(decidido pelo agente)** não vieram do
+pedido e precisam do aceite do responsável na revisão do PR.
+
+- **Cadastro:** a seção "Robô externo" fica na janela da conexão e só aparece depois de a conexão ser salva. A chave
+  tem o formato `scr_` seguido de 43 caracteres. O SuperChat guarda o hash SHA-256, que serve para achar o canal de uma
+  chamada, e a chave cifrada com `CREDENTIALS_MASTER_KEY`, presa ao id do canal, que serve para assinar os eventos.
+  Remover o robô, ou apagar o endereço, devolve ao fluxo de hoje os atendimentos que estavam com ele.
+- **Endereço em produção (decidido pelo agente):** além de exigir `https`, o SuperChat recusa endereço da rede interna
+  do servidor (localhost, IPs privados, nomes sem domínio), também depois de resolver o DNS no envio. Assim a chave
+  de um administrador não vira porta para a rede interna. Um robô na mesma máquina precisa ser chamado pelo endereço
+  público dele.
+- **Quem já está no menu fica no menu (decidido pelo agente):** o robô não assume atendimento que já recebeu o menu
+  de setores ou está na triagem geral. Isso vale para os atendimentos que já esperavam quando o robô foi ligado e,
+  principalmente, para o caso de falha: o cliente que recebeu o menu responde ao menu, não ao robô de novo.
+- **"#" (voltar ao menu):** com o robô, o "#" vai ao robô como texto **(decidido pelo agente)**.
+- **Contato com bot desativado** e mensagem de grupo não vão ao robô, como já acontece com o menu.
+- **Fora do horário:** a regra de horário da empresa roda antes do robô. Fora do horário, o cliente recebe a mensagem
+  de fora do horário, como hoje, e a mensagem não vai ao robô (ver pendências).
+- **Opções:** as últimas opções que o robô mandou continuam valendo por 24 horas, até ele mandar outras. A resposta
+  pelo número aceita "2", "[ 2 ]", "2." e "2️⃣"; pelo título, ignora maiúsculas, acentos e pontuação.
+- **Encaminhar (decidido pelo agente):** o setor não manda a saudação nem o submenu dele, porque o robô já se
+  despediu. A nota interna aparece como "Nota de transferência", com "Robô" como autor.
+- **Última mensagem que falha:** no Baileys, se a última mensagem de `encaminhar` ou `encerrar` não sair, o
+  atendimento muda do mesmo jeito e a falha fica só no log, sem mensagem com erro na conversa. A falha visível na
+  mensagem vem com o canal oficial (parte A).
+- **Ordem dos eventos:** o SuperChat entrega até 10 eventos ao mesmo tempo, e uma nova tentativa pode chegar depois de
+  um evento mais novo. O robô deve ignorar `id` repetido e, quando a ordem importar, usar `enviadoEm`.
+- **SLA:** enquanto o robô atende, o painel de SLA, o filtro "SLA estourado" e os alertas não contam o atendimento; o
+  relógio começa no encaminhamento. A triagem geral também não move atendimento que está com o robô.
+- **Log:** a falha de entrega registra o atendimento, o canal, o evento, a tentativa e o código HTTP, sem o conteúdo da
+  mensagem, a chave ou o endereço.
 
 ## Configuração do ambiente
 
@@ -237,3 +278,5 @@ ponta é na homologação, com o número de teste da Meta e os celulares autoriz
   uma IA. O Gemini gratuito usa o conteúdo das conversas e serve só para teste; em produção, a IA precisa ser paga, e
   o aviso ao cliente (LGPD) precisa ser definido.
 - Envio de modelos (templates) para falar com o cliente depois da janela de 24 horas.
+- O robô deve atender também fora do horário da empresa? Hoje a mensagem de fora do horário vem antes e o robô não
+  recebe nada nesse período.

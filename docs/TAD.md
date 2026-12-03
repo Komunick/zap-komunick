@@ -862,10 +862,24 @@ robô externo vem primeiro; o canal oficial, depois.
 - **Envio:** um cliente da Graph API (`fetch`, sem dependência nova) para texto, mídia, interativos, marcar como lida e
   baixar mídia. Os pontos de envio de hoje (`SendWhatsAppMessage`, `SendWhatsAppMedia`, menu de setores) escolhem pelo
   `channel` da conexão. A janela de 24 horas é uma regra pura (`helpers/WhatsAppOfficialWindow`).
-- **Robô externo:** configuração e chave por canal, cifradas. O repasse ao robô é um job Bull com 3 tentativas;
-  esgotadas, o atendimento volta ao menu de setores. As rotas `/api/robo/*` usam autenticação própria pela chave do
-  canal e só aceitam atendimentos daquele canal. A regra de quando o robô assume, o mapeamento de opções (botões, lista
-  ou texto numerado) e a resposta por número ou título são funções puras em `helpers/ExternalBotRules`.
+- **Robô externo (implementado em 03/12/2026):**
+  - Tabela `ExternalBots` (uma linha por canal: endereço, hash SHA-256 da chave e chave cifrada) e coluna
+    `externalBot` em `Tickets` ("com o robô") e em `Messages` ("enviada pelo robô"), na migração
+    `20261203120000-create-external-bots`. A chave usa o `CredentialCipher` com o nome `externalBot:<id do canal>`
+    (`ScopedCredentialKey`), que entra no AAD: a chave cifrada de um canal não abre em outro.
+  - Regras puras em `helpers/ExternalBotRules.ts`: quando o robô assume, tipo e opção da mensagem recebida, validação
+    das chamadas do robô, texto numerado, chave, assinatura, montagem do evento, espera entre tentativas, quem tira o
+    robô do atendimento e endereço permitido.
+  - `services/ExternalBotServices/`: `HandleExternalBotMessage` (chamado no `wbotMessageListener` antes do menu de
+    setores), `ExternalBotEvents` (fila Bull `ExternalBotEvents`, 3 tentativas com espera de 5 s e 30 s, volta ao menu
+    quando a última falha), `ExternalBotActions` (mensagens, encaminhar, encerrar) e `ExternalBotSettingsService`.
+    O menu de setores entra na fila por `setExternalBotFallback`, registrado pelo listener, para não haver import
+    circular.
+  - `UpdateTicketService` desliga a marca e avisa o robô quando alguém aceita, transfere ou fecha um atendimento que
+    estava com ele. As ações do próprio robô desligam a marca antes, então ele não recebe aviso do que ele mesmo fez.
+  - Rotas em `routes/externalBotRoutes.ts`: `/api/robo/*` com `middleware/externalBotAuth` e erros em `{"erro"}`;
+    `/whatsapp/:id/external-bot` para o administrador (`isAuth` + `isAdmin`).
+  - Tela: `components/ExternalBotSettings` dentro da `WhatsAppModal`; marcas na lista de atendimentos e nas mensagens.
 - **Testes:** helpers com Jest e exemplos de webhook da documentação pública da Meta; serviços com `fetch` falso.
   Nenhum teste chama a Meta nem um robô real. Ponta a ponta só na homologação, com o número de teste da Meta.
 
