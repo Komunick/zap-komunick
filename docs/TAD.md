@@ -846,6 +846,29 @@ segredos públicos, isolamento de saída e API/Socket/anexos pelo ingresso HTTPS
 ambiente fictício separado, além da coexistência dos perfis e recusa de autenticação
 cruzada entre bases. O desenho original da ARM07 fica em `docs/specs/deploy-arm07-superchat.md`.
 
+## Canal oficial da Meta e robô externo — RF-036 e RF-037 (proposta)
+
+Comportamento, contrato e critérios em `docs/specs/api-oficial-meta-e-robo-externo.md`. Ainda não há código; o
+desenho abaixo orienta os PRs propostos lá e muda se o responsável alterar a proposta.
+
+- **Canal:** `Whatsapps.channel` ganha o valor `whatsapp_oficial`; o número, a conta e o token ficam em credenciais
+  cifradas da empresa (`CredentialCipher`, RF-020), nunca em colunas abertas como `tokenMeta`. O canal não abre
+  sessão do Baileys: `StartAllWhatsAppsSessions`, QR code e reconexão pulam esse tipo.
+- **Webhook:** rota pública própria, fora de `isAuth`, com o corpo cru preservado para conferir o
+  `X-Hub-Signature-256` antes de qualquer leitura do JSON. Responde 200 e põe o lote na fila Bull; o processamento
+  roteia pelo `phone_number_id`, deduplica pelo `wamid` (que vira `Messages.id`) e reaproveita os serviços de contato,
+  atendimento e mensagem já usados pelo Baileys. O `wbotMessageListener.ts` não é reescrito: o que a entrada oficial
+  precisar dele sai para helpers próprios, com mudança pequena e comentada no arquivo do upstream.
+- **Envio:** um cliente da Graph API (`fetch`, sem dependência nova) para texto, mídia, interativos, marcar como lida e
+  baixar mídia. Os pontos de envio de hoje (`SendWhatsAppMessage`, `SendWhatsAppMedia`, menu de setores) escolhem pelo
+  `channel` da conexão. A janela de 24 horas é uma regra pura (`helpers/WhatsAppOfficialWindow`).
+- **Robô externo:** configuração e chave por canal, cifradas. O repasse ao robô é um job Bull com 3 tentativas;
+  esgotadas, o atendimento volta ao menu de setores. As rotas `/api/robo/*` usam autenticação própria pela chave do
+  canal e só aceitam atendimentos daquele canal. A regra de quando o robô assume, o mapeamento de opções (botões, lista
+  ou texto numerado) e a resposta por número ou título são funções puras em `helpers/ExternalBotRules`.
+- **Testes:** helpers com Jest e exemplos de webhook da documentação pública da Meta; serviços com `fetch` falso.
+  Nenhum teste chama a Meta nem um robô real. Ponta a ponta só na homologação, com o número de teste da Meta.
+
 ## 5. Decisões e pendências
 
 **Escolhas que precisam de explicação:**
