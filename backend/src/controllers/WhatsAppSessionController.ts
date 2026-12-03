@@ -23,7 +23,21 @@ const whatsappChannelScope = (req: Request) => {
     throw new AppError("ERR_NO_WAPP_FOUND", 404);
   }
 
-  return { id, companyId: req.user.companyId, channel: "whatsapp" };
+  // Zap Komunick: the official channel has no QR code (RF-036)
+  return {
+    id,
+    companyId: req.user.companyId,
+    channel: "whatsapp",
+    official: false
+  };
+};
+
+// Zap Komunick: the official channel has no QR code, socket or Baileys keys
+// to disconnect, refresh, reset or import (RF-036)
+const refuseOfficial = (whatsapp: Whatsapp): void => {
+  if (whatsapp.official) {
+    throw new AppError("ERR_WHATSAPP_OFFICIAL_NO_SESSION", 400);
+  }
 };
 
 const showQr = async (req: Request, res: Response): Promise<Response> => {
@@ -126,6 +140,7 @@ const remove = async (req: Request, res: Response): Promise<Response> => {
   if (!whatsapp) {
     throw new AppError("ERR_NO_WAPP_FOUND", 404);
   }
+  refuseOfficial(whatsapp);
 
   if (whatsapp.channel === "whatsapp") {
     const wbot = getWbot(whatsapp.id);
@@ -153,6 +168,7 @@ const refresh = async (req: Request, res: Response): Promise<Response> => {
   if (!whatsapp) {
     throw new AppError("ERR_NO_WAPP_FOUND", 404);
   }
+  refuseOfficial(whatsapp);
 
   if (whatsapp.channel === "whatsapp") {
     const wbot = getWbot(whatsapp.id);
@@ -182,6 +198,7 @@ const requestCaptureToken = async (
   if (!whatsapp) {
     throw new AppError("ERR_NO_WAPP_FOUND", 404);
   }
+  refuseOfficial(whatsapp);
 
   const token = createCaptureToken(whatsapp.id);
 
@@ -224,6 +241,7 @@ const reset = async (req: Request, res: Response): Promise<Response> => {
   if (!whatsapp) {
     throw new AppError("ERR_NO_WAPP_FOUND", 404);
   }
+  refuseOfficial(whatsapp);
 
   await removeWbot(whatsapp.id, false);
   await BaileysKeys.destroy({ where: { whatsappId: whatsapp.id } });
@@ -260,6 +278,7 @@ const capture = async (req: Request, res: Response): Promise<Response> => {
   if (!whatsapp) {
     return res.status(404).json({ message: "Session not found." });
   }
+  refuseOfficial(whatsapp);
 
   const dump = req.body;
   if (!dump || typeof dump !== "object") {

@@ -25,6 +25,7 @@ interface Request {
   channel?: string;
   facebookPageUserId?: string;
   language?: string;
+  official?: boolean;
 }
 
 interface Response {
@@ -50,7 +51,8 @@ const CreateWhatsAppService = async ({
   facebookPageUserId,
   tokenMeta,
   channel = "whatsapp",
-  language
+  language,
+  official = false
 }: Request): Promise<Response> => {
   const company = await Company.findOne({
     where: {
@@ -160,7 +162,9 @@ const CreateWhatsAppService = async ({
       facebookUserToken,
       facebookPageUserId,
       tokenMeta,
-      language
+      language,
+      // Zap Komunick: channel through the official Meta API (RF-036)
+      official: channel === "whatsapp" && official
     },
     { include: ["queues"] }
   );

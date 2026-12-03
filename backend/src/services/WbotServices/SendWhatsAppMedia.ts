@@ -11,6 +11,7 @@ import mime from "mime-types";
 import iconv from "iconv-lite";
 import { Readable } from "stream";
 import AppError from "../../errors/AppError";
+import { isOfficialChannelError } from "../../helpers/WhatsappOfficialRules";
 import GetTicketWbot from "../../helpers/GetTicketWbot";
 import Ticket from "../../models/Ticket";
 import { verifyMediaMessage, verifyMessage } from "./wbotMessageListener";
@@ -150,6 +151,8 @@ export const sendWhatsappFile = async (
 
     return sentMessage;
   } catch (error) {
+    // Zap Komunick: e.g. the 24-hour window of the official channel (RF-036)
+    if (isOfficialChannelError(error)) throw error;
     logger.error({ message: error.message }, "Error sending WhatsApp message");
     throw new AppError("ERR_SENDING_WAPP_MSG");
   }
@@ -170,6 +173,8 @@ export const SendWhatsAppMessage = async (
 
     return sentMessage;
   } catch (error) {
+    // Zap Komunick: e.g. the 24-hour window of the official channel (RF-036)
+    if (isOfficialChannelError(error)) throw error;
     logger.error({ message: error.message }, "Error sending WhatsApp message");
     throw new AppError("ERR_SENDING_WAPP_MSG");
   }
@@ -238,6 +243,7 @@ export const SendWhatsAppMedia = async ({
       ...options
     } as AnyMediaMessageContent);
   } catch (error) {
+    if (isOfficialChannelError(error)) throw error;
     logger.error({ message: error.message }, "Error sending WhatsApp media");
     throw new AppError("ERR_SENDING_WAPP_MSG");
   }

@@ -89,9 +89,27 @@ export type Session = WASocket & {
   myLid?: string;
   cacheMessage?: (msg: proto.IWebMessageInfo) => void;
   isRefreshing?: boolean;
+  // Zap Komunick: channel through the official Meta API (RF-036,
+  // services/WhatsappOfficialServices/OfficialSession)
+  official?: boolean;
+  downloadOfficialMedia?: (
+    media: unknown,
+    maxBytes: number
+  ) => Promise<{ data: Buffer; mimetype: string; filename: string }>;
+  fetchOfficialMediaInfo?: (
+    mediaId: string
+  ) => Promise<{ url: string; mimeType: string; fileSize: number | null }>;
 };
 
 const sessions: Session[] = [];
+
+// Zap Komunick: the official channel has no socket; its session joins the
+// list so getWbot works for it as for Baileys (RF-036)
+export const registerSession = (session: Session): void => {
+  const index = sessions.findIndex(s => s.id === session.id);
+  if (index !== -1) sessions.splice(index, 1);
+  sessions.push(session);
+};
 
 // Zap Komunick: reconnections in a row per connection, for the backoff
 const reconnectAttempts = new Map<number, number>();

@@ -11,6 +11,10 @@ import {
   parseExternalBotReply
 } from "../../helpers/ExternalBotRules";
 import { noteBody, TRANSFER_NOTE_TYPE } from "../../helpers/TransferNote";
+import {
+  OFFICIAL_WINDOW_CLOSED,
+  officialInteractive
+} from "../../helpers/WhatsappOfficialRules";
 import Contact from "../../models/Contact";
 import Message from "../../models/Message";
 import Queue from "../../models/Queue";
@@ -78,10 +82,13 @@ const claim = async (ticket: Ticket, changes: object = {}): Promise<void> => {
 const sendText = async (
   ticket: Ticket,
   text: string,
-  robot = true
+  {
+    robot = true,
+    interactive = null
+  }: { robot?: boolean; interactive?: Record<string, unknown> | null } = {}
 ): Promise<Message> => {
   const connection = await Whatsapp.findByPk(ticket.whatsappId, {
-    attributes: ["id", "status"]
+    attributes: ["id", "status", "official"]
   });
   if (connection?.status !== "CONNECTED") {
     throw new AppError("ERR_EXTERNAL_BOT_CHANNEL_OFFLINE", 503);
@@ -89,9 +96,22 @@ const sendText = async (
   const wbot = await GetTicketWbot(ticket);
   // the invisible mark keeps the echo of this message out of the listener,
   // as with the other automatic messages
-  const sent = await wbot.sendMessage(getJidOf(ticket), {
-    text: `‎${text}`
-  });
+  // the official channel shows the options as buttons or a list (RF-036);
+  // the history keeps the numbered text
+  const content =
+    connection.official && interactive
+      ? { text: `‎${text}`, officialInteractive: interactive }
+      : { text: `‎${text}` };
+  let sent: Awaited<ReturnType<typeof wbot.sendMessage>>;
+  try {
+    sent = await wbot.sendMessage(getJidOf(ticket), content);
+  } catch (err) {
+    // official channel, 24 hours after the client's last message
+    if (err instanceof AppError && err.message === OFFICIAL_WINDOW_CLOSED) {
+      throw new AppError("ERR_EXTERNAL_BOT_WINDOW_CLOSED", 423);
+    }
+    throw err;
+  }
   wbot.cacheMessage?.(sent);
   const message = await verifyMessage(sent, ticket, ticket.contact, {
     skipWebsocket: true
@@ -125,9 +145,15 @@ export const replyAsExternalBot = async (
     await saveExternalBotOptions(ticket.id, reply.options);
   }
   // channels without buttons: the options go as numbered lines
+  const interactive = officialInteractive(
+    reply.text,
+    reply.options,
+    reply.listLabel || _t("See options", ticket)
+  );
   const message = await sendText(
     ticket,
-    formatExternalBotText(reply.text, reply.options)
+    formatExternalBotText(reply.text, reply.options),
+    { interactive }
   );
   return { id: message.id };
 };
@@ -220,7 +246,7 @@ const sendOutOfHours = async (
     const text =
       queue?.outOfHoursMessage?.trim() ||
       _t("We are out of office hours right now", ticket);
-    await sendText(ticket, formatBody(text, ticket), false);
+    await sendText(ticket, formatBody(text, ticket), { robot: false });
     rememberOutOfHoursMessage(ticket.id);
   } catch (err) {
     logger.warn(

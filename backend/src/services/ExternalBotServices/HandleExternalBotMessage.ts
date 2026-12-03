@@ -26,6 +26,8 @@ interface Request {
   messageId: string;
   msgType: string;
   body: string;
+  /** button or list row picked on the official channel */
+  selectedOptionId?: string | null;
 }
 
 /** true when the robot took the message and the menu must not run. */
@@ -37,7 +39,8 @@ const HandleExternalBotMessage = async ({
   fromMe,
   messageId,
   msgType,
-  body
+  body,
+  selectedOptionId
 }: Request): Promise<boolean> => {
   const input = {
     isGroup,
@@ -85,7 +88,7 @@ const HandleExternalBotMessage = async ({
     const options = await readExternalBotOptions(ticket.id);
     await notifyExternalBot(ticket, "mensagem", {
       id: messageId,
-      ...externalBotIncoming(msgType, body, options)
+      ...externalBotIncoming(msgType, body, options, selectedOptionId)
     });
   } catch (err) {
     // the message did not reach the queue: the menu answers this one

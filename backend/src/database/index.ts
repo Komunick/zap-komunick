@@ -44,6 +44,7 @@ import Wavoip from "../models/Wavoip";
 import CloseReason from "../models/CloseReason";
 import SupportTicket from "../models/SupportTicket";
 import ExternalBot from "../models/ExternalBot";
+import WhatsappOfficialAccount from "../models/WhatsappOfficialAccount";
 import SupportMessage from "../models/SupportMessage";
 import AuditLog from "../models/AuditLog";
 import CompanyCredential from "../models/CompanyCredential";
@@ -107,6 +108,7 @@ const models = [
   CloseReason,
   SupportTicket,
   ExternalBot,
+  WhatsappOfficialAccount,
   SupportMessage,
   AuditLog,
   CompanyCredential,
