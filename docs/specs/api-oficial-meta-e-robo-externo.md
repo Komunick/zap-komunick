@@ -109,7 +109,8 @@ corre.
 - O robô pode mandar opções. No canal oficial, até 3 opções de título curto saem como botões e até 10 como lista. No
   Baileys, ou acima disso, saem como texto numerado. Quando o cliente responde com o número ou o título de uma das
   últimas opções, o robô recebe o `opcaoId` correspondente.
-- **Encaminhar:** o robô escolhe um setor ligado ao canal e manda um resumo. O atendimento vai para o setor, aguardando,
+- **Encaminhar:** o robô escolhe um setor ligado ao canal e manda um resumo e, se quiser, uma última mensagem ao
+  cliente. O atendimento vai para o setor, aguardando,
   com o resumo como nota interna, e o SLA começa a contar nessa hora **(proposta)**. Daí em diante o robô não recebe
   mais nada desse atendimento.
 - **Encerrar:** o robô fecha o atendimento sem motivo e sem a mensagem de finalização, porque ele mesmo já se despediu
@@ -152,8 +153,12 @@ nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
 | Método e caminho | Corpo | Efeito |
 | --- | --- | --- |
 | `POST /atendimentos/:id/mensagens` | `{"texto": "...", "opcoes": [{"id": "...", "titulo": "...", "descricao": "..."}], "rotuloLista": "Ver opções"}` | Envia ao cliente; `opcoes` é opcional |
-| `POST /atendimentos/:id/encaminhar` | `{"setorId": 2, "resumo": "..."}` | Vai para o setor, com o resumo como nota interna |
-| `POST /atendimentos/:id/encerrar` | `{}` | Fecha sem motivo e sem mensagem de finalização |
+| `POST /atendimentos/:id/encaminhar` | `{"setorId": 2, "resumo": "...", "mensagem": "..."}` | Envia `mensagem` (opcional) ao cliente e põe o atendimento no setor, com o resumo como nota interna |
+| `POST /atendimentos/:id/encerrar` | `{"mensagem": "..."}` | Envia `mensagem` (opcional) e fecha sem motivo e sem a mensagem de finalização do canal |
+
+A `mensagem` de `encaminhar` e `encerrar` existe porque, depois dessas chamadas, o robô não fala mais com o cliente: é
+a última fala dele (por exemplo, "Encaminhei seu pedido ao setor Fiscal"). O SuperChat a envia e só então muda o
+atendimento. Se o envio falhar, o atendimento muda do mesmo jeito, e a falha fica visível na mensagem.
 
 Respostas de erro, sempre no formato `{"erro": "<código>"}`:
 
@@ -196,8 +201,8 @@ Respostas de erro, sempre no formato `{"erro": "<código>"}`:
 7. Com robô externo, a primeira mensagem do cliente chega ao robô com assinatura válida, e a resposta do robô chega ao
    cliente e aparece no histórico com a marca "Robô".
 8. Opções do robô saem como botões ou lista no canal oficial. Ao tocar numa delas, o robô recebe o `opcaoId`.
-9. "Encaminhar" põe o atendimento no setor, com o resumo como nota interna. A mensagem seguinte do cliente não vai mais
-   ao robô.
+9. "Encaminhar" envia a última mensagem do robô e põe o atendimento no setor, com o resumo como nota interna. A
+   mensagem seguinte do cliente não vai mais ao robô.
 10. Um atendente que aceita a conversa enquanto ela está com o robô tira o robô dela, e o robô recebe
     `atendimento_assumido`.
 11. Com o robô fora do ar, o cliente recebe o menu de setores de hoje.
