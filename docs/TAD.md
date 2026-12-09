@@ -496,6 +496,16 @@ carregamento de `libs/wbot`, tira o aparelho hospedado da lista e a mensagem vai
 do contato. Cada aparelho retirado vai para o log como aviso, só com a contagem. Vale para o socket de processo único;
 o multithread (`useMultiThreadedWbot`) roda a biblioteca em outra thread e não é coberto.
 
+**Busca de chaves pelo LID:** antes da primeira mensagem para um aparelho, a biblioteca pede as chaves dele ao
+WhatsApp (`<iq xmlns="encrypt" type="get"><key><user jid=…/>`). Desde cerca de 19:00 UTC de 07/12/2026 o WhatsApp
+recusa esse pedido com 400 "bad-request" para alguns contatos quando os aparelhos vão pelo número
+(`…@s.whatsapp.net`), e um aparelho recusado derruba o envio inteiro. O Baileys 7 e o WhatsApp Web pedem pelo LID.
+`helpers/KeyFetchAddressing` reescreve para o LID só os aparelhos do contato de uma conversa individual cujo LID a
+biblioteca resolveu para esse envio (o `lidCache`, lido ou gravado pelo `relayMessage` nos últimos 15 s). Os próprios
+aparelhos da conta e os envios para grupos não mudam, porque a biblioteca guarda essas sessões pelo número e as da
+conversa individual pelo LID (`convertlidDevice`). Uma recusa vai para o log como erro com o formato do que foi
+pedido (`pn:0, lid:3`), sem números. Mesma limitação do multithread do item anterior.
+
 **Recuperação:** as migrações de avanço não removem dados existentes. As migrações têm `down`, mas a reversão pode
 perder dados (o `down` da `20261021130000` apaga os motivos cadastrados). Desligar `slaMinutes`, `walletAutoAssign` e
 `closeReasonRequired` devolve o comportamento original
