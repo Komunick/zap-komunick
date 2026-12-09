@@ -40,6 +40,11 @@ import {
 } from "../helpers/WhatsAppProxyAgent";
 import { getStreamGuardOptions } from "../helpers/HttpStreamGuard";
 import {
+  WAVersion,
+  lookupWAVersion,
+  versionRejectedMessage
+} from "../helpers/WhatsAppVersion";
+import {
   forgetQueueStalls,
   guardQueue,
   queueStallLimit,
@@ -165,22 +170,6 @@ export const closeAllSessions = async (): Promise<void> => {
   logger.info("All WhatsApp sessions closed.");
 };
 
-function getGreaterVersion(a, b) {
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-    const numA = a[i] || 0;
-    const numB = b[i] || 0;
-
-    if (numA > numB) {
-      return a;
-    }
-    if (numA < numB) {
-      return b;
-    }
-  }
-
-  return a;
-}
-
 const waVersionCache = new NodeCache({
   stdTTL: 60 * 60 * 24, // 24 hours
   checkperiod: 60 * 30, // 30 minutes
@@ -190,16 +179,44 @@ const waVersionCache = new NodeCache({
 const waVersionMutex = new Mutex();
 const checkWbotDuplicity = new Mutex();
 
-const getProjectWAVersion = async () => {
-  try {
-    const res = await fetch("https://waversion.ticke.tz");
-    const version = await res.json();
-    return version;
-  } catch (error) {
-    logger.warn("Failed to get current WA Version from project repository");
-  }
-  return waVersion;
-};
+// Zap Komunick: when every source fails, try again in 5 min, not in 24 h
+const WA_VERSION_RETRY_SECONDS = 5 * 60;
+
+/**
+ * Current WhatsApp Web version, looked up through the egress proxy when there
+ * is one (helpers/WhatsAppVersion), never below backend/src/waversion.json.
+ * Before 09/12/2026 the proxy path used only the file and every connection
+ * fell with 405 when WhatsApp stopped accepting it.
+ */
+const getCurrentWAVersion = async (): Promise<WAVersion> =>
+  waVersionMutex.runExclusive(async () => {
+    const cached = waVersionCache.get<WAVersion>("waVersion");
+    if (cached) return cached;
+
+    const lookup = await lookupWAVersion(
+      waVersion as WAVersion,
+      getWhatsAppHttpOptions() || {}
+    );
+    const found = lookup.found
+      .map(({ source, version }) => `${source} v${version.join(".")}`)
+      .join(", ");
+    if (lookup.found.length) {
+      logger.info(
+        { failed: lookup.failed },
+        `WA version lookup: ${found}; file v${waVersion.join(".")}`
+      );
+      waVersionCache.set("waVersion", lookup.version);
+    } else {
+      logger.warn(
+        { failed: lookup.failed },
+        `WA version lookup failed on every source, using the file v${waVersion.join(
+          "."
+        )}`
+      );
+      waVersionCache.set("waVersion", lookup.version, WA_VERSION_RETRY_SECONDS);
+    }
+    return lookup.version;
+  });
 
 export const initWASocket = async (
   whatsapp: Whatsapp,
@@ -247,28 +264,9 @@ export const initWASocket = async (
             .emit(`error`, { message });
         }
 
-        const autoVersion = await waVersionMutex.runExclusive(async () => {
-          if (proxy) return waVersion;
-
-          let wv = waVersionCache.get("waVersion");
-
-          if (!wv) {
-            wv = await getProjectWAVersion();
-
-            if (!wv) {
-              // anything will be greater
-              return [2, 2300, 0];
-            }
-
-            waVersionCache.set("waVersion", wv);
-          }
-
-          return wv;
-        });
-
         const isLegacy = provider === "stable";
 
-        const version = getGreaterVersion(autoVersion, waVersion);
+        const version = await getCurrentWAVersion();
 
         logger.info(`using WA v${version.join(".")}`);
         logger.info(`isLegacy: ${isLegacy}`);
@@ -502,6 +500,17 @@ export const initWASocket = async (
                 { statusCode, attempt, decision },
                 `Socket ${name} closed: ${decision.reason} -> ${decision.action}`
               );
+
+              const rejected = versionRejectedMessage(
+                statusCode,
+                name,
+                version
+              );
+              if (rejected) {
+                logger.error({ statusCode, version }, rejected);
+                // look the version up again before the next attempt
+                waVersionCache.del("waVersion");
+              }
 
               const notifySession = () =>
                 io

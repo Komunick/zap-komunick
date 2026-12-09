@@ -476,6 +476,17 @@ downloads saíam direto do contêiner; numa rede onde só o proxy alcança a int
 quebravam o `resyncAppState` após cada reconexão e geravam erros em série no tratamento de mensagens. O axios fica
 com `proxy: false` (não lê `HTTP(S)_PROXY` do ambiente) e recusa redirecionamentos fora de HTTPS.
 
+**Versão do WhatsApp:** o WhatsApp recusa versões antigas do WhatsApp Web com 405 ("Connection Failure"), antes do
+QR. `helpers/WhatsAppVersion` consulta três fontes ao mesmo tempo, com as opções do axios do proxy quando há proxy:
+`web.whatsapp.com/sw.js` (o `client_revision`, versão que o WhatsApp Web está servindo), `waversion.ticke.tz`
+(Ticketz, redireciona para o jsDelivr) e a `baileys-version.json` do Baileys. Vale a maior entre as respostas e
+`backend/src/waversion.json`, que é o piso. O proxy da ARM04 (`deploy/arm04`) só abre túnel para
+`whatsapp.com` e `whatsapp.net`, então na produção só o `sw.js` responde; as outras duas recebem 403 no CONNECT e
+ficam só no log. O resultado fica 24 h em cache (5 min quando nenhuma fonte responde) e é descartado quando uma
+conexão fecha com 405. Essa queda vai para o log como erro, com a versão usada e a causa provável. Até 09/12/2026,
+com proxy, só o arquivo valia: de 07/12 a 09/12 todas as conexões caíram com 405 até o arquivo ser atualizado à mão
+(PR 95).
+
 **Recuperação:** as migrações de avanço não removem dados existentes. As migrações têm `down`, mas a reversão pode
 perder dados (o `down` da `20261021130000` apaga os motivos cadastrados). Desligar `slaMinutes`, `walletAutoAssign` e
 `closeReasonRequired` devolve o comportamento original
