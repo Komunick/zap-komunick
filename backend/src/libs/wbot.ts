@@ -62,6 +62,7 @@ import { reach } from "yup";
 import crypto from "crypto";
 import { GetCompanySetting } from "../helpers/CheckSettings";
 import { installHostedDeviceFilter } from "../helpers/HostedDeviceFilter";
+import { installKeyFetchAddressing } from "../helpers/KeyFetchAddressing";
 
 // Zap Komunick: contacts with a hosted device (id 99) made every send to them
 // fail with "bad-request" (helpers/HostedDeviceFilter)
@@ -71,6 +72,9 @@ installHostedDeviceFilter(removed =>
     "Left out the hosted device of a contact so the message can be sent"
   )
 );
+// Zap Komunick: since 07/12/2026 WhatsApp refuses some key fetches addressed
+// by phone number (helpers/KeyFetchAddressing)
+installKeyFetchAddressing(logger);
 
 // const loggerBaileys = MAIN_LOGGER.child({});
 // loggerBaileys.level = process.env.BAILEYS_LOG_LEVEL || "error";

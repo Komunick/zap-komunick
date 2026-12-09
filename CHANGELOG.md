@@ -101,6 +101,10 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Envio para alguns contatos continuava falhando com "Erro ao enviar mensagem do WhatsApp" mesmo depois da correção do
+  aparelho hospedado. Desde 07/12/2026 o WhatsApp recusa a busca das chaves de criptografia de alguns contatos quando
+  ela é feita pelo número de telefone. Nas conversas individuais a busca passa a ser feita pelo identificador interno
+  do contato (LID), como no WhatsApp Web, e uma recusa fica registrada no log com o que foi pedido.
 - Mensagem para alguns contatos falhava sempre ("erro ao enviar"), enquanto para outros saía normal. Acontecia com
   empresas que usam o WhatsApp Business junto com a API do WhatsApp na nuvem: o WhatsApp lista para elas um aparelho
   "hospedado" que a biblioteca de WhatsApp não sabe endereçar, e a busca de chaves voltava com "bad-request". O
