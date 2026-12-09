@@ -487,6 +487,15 @@ conexão fecha com 405. Essa queda vai para o log como erro, com a versão usada
 com proxy, só o arquivo valia: de 07/12 a 09/12 todas as conexões caíram com 405 até o arquivo ser atualizado à mão
 (PR 95).
 
+**Aparelho hospedado:** uma empresa que usa o WhatsApp Business junto com a API do WhatsApp na nuvem tem, além do
+celular, um aparelho "hospedado" (id 99, `is_hosted="true"` na lista de aparelhos). O WhatsApp só aceita esse aparelho
+no domínio próprio dele; a `libzapitu-rf` o trata como aparelho comum, a busca de chaves antes do envio volta com
+"bad-request" e a mensagem inteira falha com `ERR_SENDING_WAPP_MSG`, só para esses contatos. O Baileys 7 move o aparelho
+para o domínio certo, e a biblioteca não tem esse domínio. Por isso `helpers/HostedDeviceFilter`, instalado no
+carregamento de `libs/wbot`, tira o aparelho hospedado da lista e a mensagem vai para o celular e os outros aparelhos
+do contato. Cada aparelho retirado vai para o log como aviso, só com a contagem. Vale para o socket de processo único;
+o multithread (`useMultiThreadedWbot`) roda a biblioteca em outra thread e não é coberto.
+
 **Recuperação:** as migrações de avanço não removem dados existentes. As migrações têm `down`, mas a reversão pode
 perder dados (o `down` da `20261021130000` apaga os motivos cadastrados). Desligar `slaMinutes`, `walletAutoAssign` e
 `closeReasonRequired` devolve o comportamento original

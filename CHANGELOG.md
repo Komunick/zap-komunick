@@ -101,6 +101,10 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Mensagem para alguns contatos falhava sempre ("erro ao enviar"), enquanto para outros saía normal. Acontecia com
+  empresas que usam o WhatsApp Business junto com a API do WhatsApp na nuvem: o WhatsApp lista para elas um aparelho
+  "hospedado" que a biblioteca de WhatsApp não sabe endereçar, e a busca de chaves voltava com "bad-request". O
+  aparelho hospedado agora fica de fora e a mensagem vai para o celular e os outros aparelhos do contato.
 - O WhatsApp parou de conectar em 07/12/2026, às 20:28, e o QR Code não carregava. O WhatsApp passou a recusar
   (erro 405) a versão de cliente que o SuperChat anuncia. Com o proxy de saída, o servidor não busca a versão do dia
   e usa a gravada em `backend/src/waversion.json`, que foi atualizada para 2.3000.1058029178.
