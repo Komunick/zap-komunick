@@ -101,6 +101,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- O WhatsApp parou de conectar em 07/12/2026, às 20:28, e o QR Code não carregava. O WhatsApp passou a recusar
+  (erro 405) a versão de cliente que o SuperChat anuncia. Com o proxy de saída, o servidor não busca a versão do dia
+  e usa a gravada em `backend/src/waversion.json`, que foi atualizada para 2.3000.1058029178.
 - Tour pelo sistema: depois do tour, o botão Voltar do navegador não passa mais pelas telas do tour; fechar o convite
   com Esc ou com um clique fora não conta mais como "Agora não"; o cartão acompanha a tela quando o celular é virado; e
   responder ao convite numa aba fecha o convite nas outras (RF-031).
