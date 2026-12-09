@@ -104,6 +104,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 - O WhatsApp parou de conectar em 07/12/2026, às 20:28, e o QR Code não carregava. O WhatsApp passou a recusar
   (erro 405) a versão de cliente que o SuperChat anuncia. Com o proxy de saída, o servidor não busca a versão do dia
   e usa a gravada em `backend/src/waversion.json`, que foi atualizada para 2.3000.1058029178.
+- Para o 405 de 07/12/2026 não se repetir: com o proxy de saída, o servidor agora busca a versão atual do WhatsApp
+  Web pelo próprio proxy e usa a maior entre a encontrada e a de `backend/src/waversion.json`. O proxy só libera
+  domínios do WhatsApp, então a fonte que responde na produção é `web.whatsapp.com/sw.js`; `waversion.ticke.tz` e a
+  `baileys-version.json` do Baileys também são consultadas e contam quando alcançáveis. A versão encontrada vale por
+  24 horas e é buscada de novo depois de cada queda com 405. Se nenhuma fonte responder, vale o arquivo e a busca se
+  repete em 5 minutos. A queda com 405 agora entra no log como erro, com a versão usada e a observação de que a causa
+  provável é a versão.
 - Tour pelo sistema: depois do tour, o botão Voltar do navegador não passa mais pelas telas do tour; fechar o convite
   com Esc ou com um clique fora não conta mais como "Agora não"; o cartão acompanha a tela quando o celular é virado; e
   responder ao convite numa aba fecha o convite nas outras (RF-031).
