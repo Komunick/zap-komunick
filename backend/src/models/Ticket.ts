@@ -86,6 +86,12 @@ class Ticket extends Model<Ticket> {
   @Column
   chatbot: boolean;
 
+  // Zap Komunick: the external robot of the connection has the conversation
+  // (docs/PRD.md, RF-037)
+  @Default(false)
+  @Column
+  externalBot: boolean;
+
   // since when the client is waiting for a human reply (SLA panel)
   @Column
   unansweredSince: Date;

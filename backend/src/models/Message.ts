@@ -93,6 +93,11 @@ class Message extends Model {
   @Column
   isEdited: boolean;
 
+  // Zap Komunick: sent by the external robot of the connection (RF-037)
+  @Default(false)
+  @Column
+  externalBot: boolean;
+
   @CreatedAt
   @Column(DataType.DATE(6))
   createdAt: Date;
