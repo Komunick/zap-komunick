@@ -59,6 +59,10 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Alterado
 
+- **Importar contatos de planilha** (botão de nuvem em Contatos): aceita `.csv`, `.xlsx`, `.xls` e `.ods`, lê o CSV
+  salvo pelo Excel (UTF-8 ou não) sem perder nome nem acento, reconhece cabeçalhos em português (nome, telefone,
+  celular, e-mail) e põe o 55 no número que vier sem código do país. No fim, mostra quantos contatos entraram, quantos
+  já existiam e quais linhas ficaram de fora e por quê. Limite de 5.000 linhas por arquivo (RF-036).
 - A conversa não mostra mais, no topo, o aviso "Há N mensagens anteriores deste cliente em setores que você não
   acompanha…". A regra do histórico por setor continua a mesma: só o aviso saiu (RF-027).
 - A conversa de quem ainda não escolheu o setor aparece na hora em **Aguardando**, com o rótulo **Sem setor**, para

@@ -1212,6 +1212,39 @@ então ela volta para a tela de login com o aviso de conta desativada e não con
 de transferência; os dois atendimentos e todo o histórico continuam no nome dela; e, ao ser reativada, ela entra com a
 mesma senha e encontra os mesmos setores.
 
+### RF-036 — Importar contatos de planilha
+
+**Pedido (10/12/2026):** "incluir clientes em lote a partir de planilha". A importação herdada do Ticketz só aceitava
+`.csv`, perdia o nome quando o arquivo vinha do Excel como "CSV UTF-8" e só respondia "importando", sem dizer o que
+entrou.
+
+**Regras importantes:**
+- Em **Contatos**, o administrador clica no botão de nuvem e escolhe um arquivo `.csv`, `.xlsx`, `.xls` ou `.ods`. Só
+  a primeira aba da planilha é lida, e a linha 1 é o cabeçalho.
+- Colunas reconhecidas, sem diferença entre maiúsculas e acentos: nome (`nome`, `name`, `cliente`, `contato`), número
+  (`numero`, `number`, `telefone`, `celular`, `whatsapp`, `fone`) e e-mail (`email`, `e-mail`). As demais colunas com
+  valor viram informações extras do contato. A coluna `ExtraInfo` do arquivo exportado pela própria tela é lida de
+  volta.
+- O CSV pode vir separado por `;` ou `,`, em UTF-8 (com ou sem a marca do Excel) ou em Windows-1252, que é o "CSV" comum
+  do Excel no Brasil.
+- O número fica só com os dígitos. Sem código do país (10 ou 11 dígitos) ganha o 55 na frente, e zeros iniciais
+  caem. Número escrito com `+` já traz o país e não é mexido. Fora de 10 a 15 dígitos, a linha é recusada.
+- Contato sem nome recebe o número como nome. Número que já existe na empresa (com ou sem o nono dígito) não é
+  alterado.
+- Ao terminar, uma janela mostra quantos contatos foram cadastrados, quantos já existiam, quantos estavam sem número
+  válido e quantos deram erro, com a lista das linhas que ficaram de fora (até 50) e o motivo de cada uma.
+- Limite de 5.000 linhas por arquivo. Acima disso, nada é gravado e o aviso pede para dividir a planilha. O arquivo
+  enviado é apagado do servidor assim que a importação termina, com ou sem erro.
+
+**Cenário de sucesso:**
+
+Dado uma planilha do Excel com as colunas Nome, Celular e Empresa e 100 linhas, 3 delas de clientes já cadastrados e
+1 sem celular,
+quando o administrador a importa em Contatos,
+então 96 contatos são cadastrados com o 55 na frente do número e a empresa nas informações extras, e a janela de
+resultado diz "96 contato(s) cadastrado(s)", "3 já existia(m)" e "1 sem número válido", com o número da linha de cada
+um dos 4.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos
