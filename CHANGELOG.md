@@ -101,6 +101,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Depois de ler o QR Code, o envio individual podia falhar ao buscar as chaves de outro aparelho da mesma conta.
+  O SuperChat agora usa o identificador do WhatsApp (LID) da conta para esses aparelhos e o do contato para os dele.
+
+- Quando o WhatsApp falha ao consultar o nome comercial (`500`, `biz vname fetch error`), o SuperChat preserva
+  a sessão e tenta reconectar automaticamente. Canais que já perderam a sessão precisam de um novo QR Code.
+
 - Envio para alguns contatos continuava falhando com "Erro ao enviar mensagem do WhatsApp" mesmo depois da correção do
   aparelho hospedado. Desde 07/12/2026 o WhatsApp recusa a busca das chaves de criptografia de alguns contatos quando
   ela é feita pelo número de telefone. Nas conversas individuais a busca passa a ser feita pelo identificador interno
