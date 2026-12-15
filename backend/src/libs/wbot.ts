@@ -62,7 +62,10 @@ import { reach } from "yup";
 import crypto from "crypto";
 import { GetCompanySetting } from "../helpers/CheckSettings";
 import { installHostedDeviceFilter } from "../helpers/HostedDeviceFilter";
-import { installKeyFetchAddressing } from "../helpers/KeyFetchAddressing";
+import {
+  installKeyFetchAddressing,
+  scopeKeyFetch
+} from "../helpers/KeyFetchAddressing";
 
 // Zap Komunick: contacts with a hosted device (id 99) made every send to them
 // fail with "bad-request" (helpers/HostedDeviceFilter)
@@ -437,6 +440,10 @@ export const initWASocket = async (
           transactionOpts: { maxCommitRetries: 1, delayBetweenTriesMs: 10 }
         });
 
+        if (makeWASocket === makeWASocketSingleProcess) {
+          scopeKeyFetch(wsocket);
+        }
+
         wsocket.ev.on("call", async event => {
           logger.trace({ event }, "Received call event");
         });
@@ -503,13 +510,14 @@ export const initWASocket = async (
             );
 
             if (connection === "close") {
-              // Zap Komunick: one decision per close code (helpers/ReconnectPolicy):
-              // network hiccups reconnect with growing delays, a session taken by
-              // another client is not fought over, a dead session asks for a QR
-              const statusCode = (lastDisconnect?.error as Boom)?.output
-                ?.statusCode;
+              // Zap Komunick: Baileys puts the server's failure message in
+              // Boom.data. The status code alone cannot identify a bad session.
+              const error = lastDisconnect?.error as Boom<{ message?: string }>;
+              const statusCode = error?.output?.statusCode;
               const attempt = reconnectAttempts.get(id) || 0;
-              const decision = decideReconnect(statusCode, attempt);
+              const decision = decideReconnect(statusCode, attempt, {
+                failureMessage: error?.data?.message
+              });
               logger.warn(
                 { statusCode, attempt, decision },
                 `Socket ${name} closed: ${decision.reason} -> ${decision.action}`

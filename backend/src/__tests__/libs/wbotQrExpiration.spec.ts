@@ -1,6 +1,7 @@
 import { Boom } from "@hapi/boom";
 import { initWASocket } from "../../libs/wbot";
 import Whatsapp from "../../models/Whatsapp";
+import BaileysKeys from "../../models/BaileysKeys";
 import DeleteBaileysService from "../../services/BaileysServices/DeleteBaileysService";
 import { lookupWAVersion } from "../../helpers/WhatsAppVersion";
 import { reconnectWithRetry } from "../../helpers/ReconnectRetry";
@@ -49,7 +50,10 @@ jest.mock("../../models/Contact", () => ({}));
 jest.mock("../../models/Ticket", () => ({}));
 jest.mock("../../models/Message", () => ({}));
 jest.mock("../../models/OutOfTicketMessages", () => ({}));
-jest.mock("../../models/BaileysKeys", () => ({}));
+jest.mock("../../models/BaileysKeys", () => ({
+  __esModule: true,
+  default: { destroy: jest.fn().mockResolvedValue(0) }
+}));
 jest.mock("../../models/WhatsappLidMap", () => ({}));
 jest.mock(
   "../../services/DecoupledDriverServices/DecoupledDriverServices",
@@ -114,6 +118,7 @@ function startFakeSession(id: number) {
   const baileysModule: { default: jest.Mock } =
     jest.requireMock("libzapitu-rf");
   baileysModule.default.mockReturnValue({
+    sendMessage: jest.fn(),
     ev: {
       on: jest.fn((event: string, callback: ConnectionUpdate) => {
         if (event === "connection.update") onConnectionUpdate(callback);
@@ -163,6 +168,7 @@ test("QR expiration emits the disconnected session to its company admins", async
   const baileysModule: { default: jest.Mock } =
     jest.requireMock("libzapitu-rf");
   baileysModule.default.mockReturnValue({
+    sendMessage: jest.fn(),
     ev: {
       on: jest.fn(
         (
@@ -241,6 +247,41 @@ test("a 405 close is logged as a probable version problem and the version is loo
   expect(second.baileysModule.default).toHaveBeenLastCalledWith(
     expect.objectContaining({ version: [2, 3000, 1058200000] })
   );
+});
+
+test("a business name lookup failure after a 503 keeps the session and retries", async () => {
+  const first = startFakeSession(23);
+  const close = await first.connectionUpdate;
+  await close({
+    connection: "close",
+    lastDisconnect: { error: new Boom("Stream Errored", { statusCode: 503 }) }
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  expect(reconnectWithRetry).toHaveBeenCalledTimes(1);
+
+  const retry = startFakeSession(23);
+  retry.whatsapp.session = "saved-session";
+  const closeRetry = await retry.connectionUpdate;
+  await closeRetry({
+    connection: "close",
+    lastDisconnect: {
+      error: new Boom("Connection Failure", {
+        statusCode: 500,
+        data: {
+          reason: "500",
+          message: "biz vname fetch error",
+          location: "atn"
+        }
+      })
+    }
+  });
+  await new Promise(resolve => setImmediate(resolve));
+
+  expect(retry.whatsapp.session).toBe("saved-session");
+  expect(BaileysKeys.destroy).not.toHaveBeenCalled();
+  expect(DeleteBaileysService).not.toHaveBeenCalled();
+  expect(retry.whatsapp.status).toBe("PENDING");
+  expect(reconnectWithRetry).toHaveBeenCalledTimes(2);
 });
 
 test("another close code does not blame the version", async () => {

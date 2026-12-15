@@ -6,6 +6,7 @@ import {
   installKeyFetchAddressing,
   keyFetchUsers,
   parseJid,
+  scopeKeyFetch,
   rewriteKeyFetchToLid
 } from "../../helpers/KeyFetchAddressing";
 
@@ -13,6 +14,7 @@ const CONTACT = "5571999990001";
 const CONTACT_LID = "111111111111111";
 const OTHER = "5571999990002";
 const ME = "5571999990009";
+const ME_LID = "222222222222222";
 
 const keyFetch = (jids: string[], id = "iq-1") => ({
   tag: "iq",
@@ -126,6 +128,7 @@ describe("installKeyFetchAddressing", () => {
     return {
       encoded,
       modules: {
+        messages: { convertlidDevice: (jid: string) => jid },
         encode: {
           encodeBinaryNode: (node: unknown) => {
             encoded.push(JSON.parse(JSON.stringify(node)));
@@ -166,6 +169,67 @@ describe("installKeyFetchAddressing", () => {
       `${ME}:2@s.whatsapp.net`
     ]);
   });
+
+  it("isolates a mixed key request from a concurrent send on another account", async () => {
+    const { modules } = fakeModules();
+    installKeyFetchAddressing(silentLogger(), modules);
+    const requests: string[][] = [];
+    const sendMessage = async () => {
+      modules.lidCache.set(`${CONTACT}@s.whatsapp.net`, `${CONTACT_LID}@lid`);
+      await new Promise(resolve => setImmediate(resolve));
+      const node = keyFetch([
+        `${CONTACT}@s.whatsapp.net`,
+        `${ME}:51@s.whatsapp.net`,
+        `${OTHER}:51@s.whatsapp.net`
+      ]);
+      modules.encode.encodeBinaryNode(node);
+      requests.push(jidsOf(node));
+      return undefined;
+    };
+    const first = {
+      user: { id: `${ME}:52@s.whatsapp.net`, lid: `${ME_LID}:52@lid` },
+      sendMessage
+    };
+    const second = {
+      user: { id: `${OTHER}:1@s.whatsapp.net`, lid: "333333333333333:1@lid" },
+      sendMessage
+    };
+    scopeKeyFetch(first);
+    scopeKeyFetch(second);
+    const send = (socket: Parameters<typeof scopeKeyFetch>[0]) =>
+      socket.sendMessage(`${CONTACT}@s.whatsapp.net`, { text: "test" });
+    await Promise.all([send(first), send(second)]);
+    expect(requests).toEqual([
+      [`${CONTACT_LID}@lid`, `${ME_LID}:51@lid`, `${OTHER}:51@s.whatsapp.net`],
+      [
+        `${CONTACT_LID}@lid`,
+        `${ME}:51@s.whatsapp.net`,
+        "333333333333333:51@lid"
+      ]
+    ]);
+  });
+
+  it.each([
+    ["123@g.us", `${ME_LID}@lid`],
+    [`${CONTACT}@s.whatsapp.net`, undefined]
+  ])(
+    "keeps the original address for groups or a missing own LID (%s)",
+    async (jid, lid) => {
+      const { modules } = fakeModules();
+      installKeyFetchAddressing(silentLogger(), modules);
+      const node = keyFetch([`${ME}:51@s.whatsapp.net`]);
+      const socket: Parameters<typeof scopeKeyFetch>[0] = {
+        user: { id: `${ME}@s.whatsapp.net`, lid },
+        sendMessage: async () => {
+          modules.encode.encodeBinaryNode(node);
+          return undefined;
+        }
+      };
+      scopeKeyFetch(socket);
+      await socket.sendMessage(jid, { text: "test" });
+      expect(jidsOf(node)).toEqual([`${ME}:51@s.whatsapp.net`]);
+    }
+  );
 
   it("leaves a group send alone", () => {
     const { encoded, modules } = fakeModules();
