@@ -404,6 +404,27 @@ const pt = {
       closedToday: "finalizados hoje"
     }
   },
+  contactImport: {
+    button: "Importar contatos de planilha (.csv, .xlsx)",
+    title: "Resultado da importação",
+    emptyFile: "Nenhum contato encontrado na planilha.",
+    created: "{{count}} contato(s) cadastrado(s)",
+    duplicated: "{{count}} já existia(m) e não foi(ram) alterado(s)",
+    invalid: "{{count}} sem número válido",
+    failed: "{{count}} com erro ao salvar",
+    problemsTitle: "Linhas que ficaram de fora",
+    line: "Linha {{line}}",
+    problems: {
+      duplicated: "contato já existe",
+      noNumber: "sem número",
+      invalidNumber: "número inválido",
+      failed: "erro ao salvar"
+    },
+    moreProblems: "Mostrando só as primeiras {{count}} linhas.",
+    columnsHint:
+      "Colunas aceitas: nome, número (ou telefone, celular, whatsapp) e e-mail. Número sem 55 na frente é tratado como do Brasil. As outras colunas viram informações extras do contato.",
+    close: "Fechar"
+  },
   walletBulk: {
     transferButton: "Transferir carteira",
     selectAll: "Marcar todos os contatos da lista",
@@ -717,6 +738,10 @@ const pt = {
       "Um agendamento pode ter no máximo 500 contatos.",
     ERR_NO_TAG_FOUND: "Etiqueta não encontrada.",
     ERR_NO_FILE: "Nenhum arquivo enviado.",
+    ERR_IMPORT_INVALID_FILE:
+      "Não foi possível ler a planilha. Envie um arquivo .csv, .xlsx, .xls ou .ods.",
+    ERR_IMPORT_TOO_MANY_ROWS:
+      "A planilha tem mais de 5.000 linhas. Divida em arquivos menores.",
     ERR_OUT_OF_ACCESS_HOURS:
       "Seu usuário não tem acesso neste horário. Fale com o administrador.",
     ERR_INVALID_ACCESS_HOURS:
@@ -1126,6 +1151,27 @@ const en = {
       closedToday: "closed today"
     }
   },
+  contactImport: {
+    button: "Import contacts from a spreadsheet (.csv, .xlsx)",
+    title: "Import result",
+    emptyFile: "No contacts found in the spreadsheet.",
+    created: "{{count}} contact(s) added",
+    duplicated: "{{count}} already existed and were left unchanged",
+    invalid: "{{count}} without a valid number",
+    failed: "{{count}} failed to save",
+    problemsTitle: "Lines left out",
+    line: "Line {{line}}",
+    problems: {
+      duplicated: "contact already exists",
+      noNumber: "no number",
+      invalidNumber: "invalid number",
+      failed: "failed to save"
+    },
+    moreProblems: "Showing only the first {{count}} lines.",
+    columnsHint:
+      "Accepted columns: name, number (or phone, mobile, whatsapp) and email. A number without the country code is treated as Brazilian (55). Other columns become extra contact info.",
+    close: "Close"
+  },
   walletBulk: {
     transferButton: "Move wallet",
     selectAll: "Select every contact of the list",
@@ -1438,6 +1484,10 @@ const en = {
       "A schedule can have at most 500 contacts.",
     ERR_NO_TAG_FOUND: "Tag not found.",
     ERR_NO_FILE: "No file uploaded.",
+    ERR_IMPORT_INVALID_FILE:
+      "The spreadsheet could not be read. Send a .csv, .xlsx, .xls or .ods file.",
+    ERR_IMPORT_TOO_MANY_ROWS:
+      "The spreadsheet has more than 5,000 lines. Split it into smaller files.",
     ERR_OUT_OF_ACCESS_HOURS:
       "Your user has no access at this time. Please talk to the administrator.",
     ERR_INVALID_ACCESS_HOURS:
@@ -1851,6 +1901,27 @@ const es = {
       closedToday: "finalizadas hoy"
     }
   },
+  contactImport: {
+    button: "Importar contactos de una hoja de cálculo (.csv, .xlsx)",
+    title: "Resultado de la importación",
+    emptyFile: "No se encontraron contactos en la hoja de cálculo.",
+    created: "{{count}} contacto(s) registrado(s)",
+    duplicated: "{{count}} ya existía(n) y no se modificó(aron)",
+    invalid: "{{count}} sin número válido",
+    failed: "{{count}} con error al guardar",
+    problemsTitle: "Líneas que quedaron fuera",
+    line: "Línea {{line}}",
+    problems: {
+      duplicated: "el contacto ya existe",
+      noNumber: "sin número",
+      invalidNumber: "número inválido",
+      failed: "error al guardar"
+    },
+    moreProblems: "Mostrando solo las primeras {{count}} líneas.",
+    columnsHint:
+      "Columnas aceptadas: nombre, número (o teléfono, celular, whatsapp) y e-mail. Un número sin código de país se trata como de Brasil (55). Las demás columnas se guardan como información extra del contacto.",
+    close: "Cerrar"
+  },
   walletBulk: {
     transferButton: "Transferir cartera",
     selectAll: "Marcar todos los contactos de la lista",
@@ -2166,6 +2237,10 @@ const es = {
       "Una programación puede tener como máximo 500 contactos.",
     ERR_NO_TAG_FOUND: "Etiqueta no encontrada.",
     ERR_NO_FILE: "Ningún archivo enviado.",
+    ERR_IMPORT_INVALID_FILE:
+      "No se pudo leer la hoja de cálculo. Envíe un archivo .csv, .xlsx, .xls u .ods.",
+    ERR_IMPORT_TOO_MANY_ROWS:
+      "La hoja de cálculo tiene más de 5.000 líneas. Divídala en archivos más pequeños.",
     ERR_OUT_OF_ACCESS_HOURS:
       "Su usuario no tiene acceso en este horario. Hable con el administrador.",
     ERR_INVALID_ACCESS_HOURS:

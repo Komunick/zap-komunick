@@ -1,6 +1,6 @@
 import * as Yup from "yup";
 import { Request, Response } from "express";
-import { parse as csvParser, stringify } from "csv";
+import { stringify } from "csv";
 import fs from "fs";
 import { getIO } from "../libs/socket";
 
@@ -22,7 +22,6 @@ import SimpleListService, {
 } from "../services/ContactServices/SimpleListService";
 import ContactCustomField from "../models/ContactCustomField";
 
-import { logger } from "../utils/logger";
 import Contact from "../models/Contact";
 import { GetCompanySetting } from "../helpers/CheckSettings";
 import WhatsappLidMap from "../models/WhatsappLidMap";
@@ -32,6 +31,7 @@ import GetDefaultWhatsApp from "../helpers/GetDefaultWhatsApp";
 import { csvDetectDelimiter } from "../helpers/csvDetectDelimiter";
 import { parseWalletBulk } from "../helpers/WalletBulk";
 import SetWalletBulkService from "../services/ContactServices/SetWalletBulkService";
+import ImportContactsSpreadsheetService from "../services/ContactServices/ImportContactsSpreadsheetService";
 
 type IndexQuery = {
   searchParam: string;
@@ -303,79 +303,17 @@ export const importCsv = async (
     throw new AppError("ERR_NO_FILE", 400);
   }
 
-  let delimiter = ",";
+  // Zap Komunick: the upload sits in the public folder; never leave it there
   try {
-    const firstLine = fs.readFileSync(file.path, "utf8").split("\n")[0];
-    delimiter = firstLine.includes(";") ? ";" : ",";
-  } catch (error) {
-    throw new AppError("ERR_INVALID_CSV", 400);
-  }
-
-  const parser = csvParser({ delimiter, columns: true }, async (err, data) => {
-    if (err) {
-      throw new AppError("ERR_INVALID_CSV", 400);
-    }
-
-    data.forEach(async (record: any) => {
-      let extraInfo: any[];
-      try {
-        extraInfo = JSON.parse(record.ExtraInfo);
-      } catch (error) {
-        extraInfo = [];
-      }
-
-      const contact = {
-        companyId,
-        name: record.name || record.Name,
-        number: record.number || record.Number,
-        email: record.email || record.Email,
-        extraInfo
-      };
-
-      Object.keys(record).forEach((key: string) => {
-        if (
-          key !== "name" &&
-          key !== "number" &&
-          key !== "email" &&
-          key !== "Name" &&
-          key !== "Number" &&
-          key !== "Email" &&
-          key !== "ExtraInfo" &&
-          record[key]
-        ) {
-          contact.extraInfo.push({
-            name: key,
-            value: record[key]
-          });
-        }
-      });
-
-      try {
-        const newContact = await CreateContactService(contact);
-        const io = getIO();
-        io.to(`company-${companyId}-mainchannel`).emit(
-          `company-${companyId}-contact`,
-          {
-            action: "update",
-            contact: newContact
-          }
-        );
-      } catch (error) {
-        logger.error({ contact }, `Error creating contact: ${error.message}`);
-      }
+    const result = await ImportContactsSpreadsheetService({
+      companyId,
+      fileName: file.originalname,
+      content: fs.readFileSync(file.path)
     });
-  });
-
-  const readable = fs.createReadStream(file.path);
-
-  parser.on("end", () => {
-    readable.destroy();
-    fs.unlinkSync(file.path);
-  });
-
-  readable.pipe(parser);
-
-  return res.status(200).json({ message: "Contacts being imported" });
+    return res.status(200).json(result);
+  } finally {
+    fs.rmSync(file.path, { force: true });
+  }
 };
 
 export const exportCsv = async (

@@ -27,6 +27,10 @@ import TableRowSkeleton from "../../components/TableRowSkeleton";
 import ContactModal from "../../components/ContactModal";
 import ConfirmationModal from "../../components/ConfirmationModal/";
 import {
+  ContactImportDialog,
+  pickContactSpreadsheet
+} from "../../components/ContactImport";
+import {
   WalletBulkBar,
   WalletTransferDialog
 } from "../../components/WalletBulk";
@@ -168,6 +172,8 @@ const Contacts = () => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [transferOpen, setTransferOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState(null);
   // after a bulk change the list is read again: the realtime updates are
   // ignored while a search is typed
   const reloadContacts = () => {
@@ -336,32 +342,15 @@ const Contacts = () => {
     }
   };
 
-  const importCsv = async () => {
-    const fileInput = document.createElement("input");
-    fileInput.type = "file";
-    fileInput.accept = ".csv";
-    fileInput.click();
-    fileInput.onchange = async e => {
-      const file = e.target.files[0];
-      const formData = new FormData();
-      formData.append("contacts", file);
-      try {
-        api
-          .post("/contacts/importCsv", formData, {
-            headers: {
-              "Content-Type": "multipart/form-data"
-            }
-          })
-          .then(() => {
-            toast.success(i18n.t("contacts.toasts.imported"));
-          })
-          .catch(err => {
-            toastError(err);
-          });
-      } catch (err) {
-        toastError(err);
+  const importCsv = () => {
+    pickContactSpreadsheet({
+      onStart: () => setImporting(true),
+      onEnd: () => setImporting(false),
+      onResult: data => {
+        setImportResult(data);
+        if (data.created > 0) setReloadKey(key => key + 1);
       }
-    };
+    });
   };
 
   const exportCsv = async () => {
@@ -382,6 +371,10 @@ const Contacts = () => {
 
   return (
     <MainContainer className={classes.mainContainer}>
+      <ContactImportDialog
+        result={importResult}
+        onClose={() => setImportResult(null)}
+      />
       <ContactModal
         open={contactModalOpen}
         onClose={handleCloseContactModal}
@@ -501,7 +494,13 @@ const Contacts = () => {
           />
           {user?.profile === "admin" && (
             <>
-              <Button variant="outlined" onClick={() => importCsv()}>
+              <Button
+                variant="outlined"
+                onClick={() => importCsv()}
+                disabled={importing}
+                title={i18n.t("contactImport.button")}
+                aria-label={i18n.t("contactImport.button")}
+              >
                 &nbsp;
                 <FontAwesomeIcon icon={faCloudArrowUp} />
                 &nbsp;
