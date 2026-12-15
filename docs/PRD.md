@@ -1212,7 +1212,7 @@ então ela volta para a tela de login com o aviso de conta desativada e não con
 de transferência; os dois atendimentos e todo o histórico continuam no nome dela; e, ao ser reativada, ela entra com a
 mesma senha e encontra os mesmos setores.
 
-### RF-036 — Importar contatos de planilha
+### RF-038 — Importar contatos de planilha
 
 **Pedido (10/12/2026):** "incluir clientes em lote a partir de planilha". A importação herdada do Ticketz só aceitava
 `.csv`, perdia o nome quando o arquivo vinha do Excel como "CSV UTF-8" e só respondia "importando", sem dizer o que
