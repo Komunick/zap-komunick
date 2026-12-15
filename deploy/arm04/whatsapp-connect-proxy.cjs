@@ -8,6 +8,9 @@ const MAX_CLIENTS = 32;
 const CONNECT_TIMEOUT_MS = 8000;
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 const WHATSAPP_DOMAINS = ["whatsapp.com", "whatsapp.net"];
+// Official WhatsApp API (Meta): calls and received files. Exact hosts only,
+// never the whole facebook.com or fbsbx.com.
+const META_HOSTS = ["graph.facebook.com", "lookaside.fbsbx.com"];
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 function allowedHost(authority) {
@@ -17,9 +20,11 @@ function allowedHost(authority) {
   if (host.length > 253 || !host.split(".").every(label => LABEL.test(label))) {
     return null;
   }
-  const allowed = WHATSAPP_DOMAINS.some(
-    domain => host === domain || host.endsWith("." + domain)
-  );
+  const allowed =
+    META_HOSTS.includes(host) ||
+    WHATSAPP_DOMAINS.some(
+      domain => host === domain || host.endsWith("." + domain)
+    );
   return allowed ? host : null;
 }
 

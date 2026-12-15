@@ -1,5 +1,6 @@
 import {
   OfficialStatus,
+  officialAckApplies,
   officialStatusAck
 } from "../../helpers/WhatsappOfficialRules";
 import { getIO } from "../../libs/socket";
@@ -67,7 +68,7 @@ export const applyOfficialStatus = async (
     ]
   });
   if (!message) return;
-  if (update.ack > 0 && update.ack <= message.ack) return;
+  if (!officialAckApplies(message.ack, update.ack)) return;
   await message.update(
     update.error
       ? { ack: update.ack, error: update.error }

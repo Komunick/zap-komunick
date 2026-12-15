@@ -1,3 +1,4 @@
+import axios, { AxiosRequestConfig } from "axios";
 import { Readable } from "stream";
 import AppError from "../../errors/AppError";
 import { decryptCredential } from "../../helpers/CredentialCipher";
@@ -12,7 +13,7 @@ import { createOfficialSession } from "../../services/WhatsappOfficialServices/O
 import { officialWindowOfTicket } from "../../services/WhatsappOfficialServices/OfficialWindow";
 
 // Zap Komunick: the official channel seen as a session (RF-036). Meta is a
-// fake fetch: no test calls graph.facebook.com.
+// fake axios: no test calls graph.facebook.com.
 
 jest.mock("../../helpers/CredentialCipher", () => ({
   decryptCredential: jest.fn()
@@ -62,13 +63,17 @@ interface Call {
 }
 
 let calls: Call[];
-let replies: (() => Response)[];
+interface Reply {
+  status: number;
+  data: unknown;
+}
 
-const json = (status: number, body: unknown) => () =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
+let replies: (() => Reply)[];
+
+const json = (status: number, body: unknown) => () => ({
+  status,
+  data: JSON.stringify(body)
+});
 const sentId = json(200, { messages: [{ id: "wamid.out" }] });
 const bodyOf = (call: Call) => JSON.parse(String(call.body));
 
@@ -85,13 +90,13 @@ beforeEach(() => {
   replies = [];
   (decryptCredential as jest.Mock).mockReturnValue(TOKEN);
   jest
-    .spyOn(global, "fetch")
-    .mockImplementation(async (input, init: RequestInit = {}) => {
+    .spyOn(axios, "request")
+    .mockImplementation(async (config: AxiosRequestConfig) => {
       calls.push({
-        url: String(input),
-        method: init.method || "GET",
-        headers: (init.headers || {}) as Record<string, string>,
-        body: init.body
+        url: config.url,
+        method: config.method,
+        headers: config.headers as Record<string, string>,
+        body: config.data
       });
       return (replies.shift() || sentId)();
     });
@@ -279,7 +284,7 @@ describe("reading and media", () => {
         mime_type: "image/jpeg",
         file_size: 4
       }),
-      () => new Response("abcd", { status: 200 })
+      () => ({ status: 200, data: Buffer.from("abcd") })
     );
 
     const media = await session().downloadOfficialMedia(

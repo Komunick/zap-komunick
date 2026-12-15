@@ -1,3 +1,5 @@
+import axios, { AxiosRequestConfig } from "axios";
+import { getWhatsAppHttpAgent } from "../../helpers/WhatsAppProxyAgent";
 import {
   OfficialGraphFailure,
   officialGraphFailure,
@@ -5,8 +7,9 @@ import {
 } from "../../helpers/WhatsappOfficialRules";
 
 // Zap Komunick: calls to the Meta Graph API for the official WhatsApp channel
-// (docs/PRD.md, RF-036). Only this file talks to graph.facebook.com; the
-// errors carry Meta's reason, never the token.
+// (docs/PRD.md, RF-036). Only this file talks to graph.facebook.com, through
+// the egress proxy of WhatsApp when there is one (docs/TAD.md); the errors
+// carry Meta's reason, never the token.
 
 type Json = Record<string, unknown>;
 
@@ -36,6 +39,41 @@ const parseBody = (text: string): Json => {
   }
 };
 
+/**
+ * One HTTPS call to Meta. Every status is an answer; only a call that got
+ * none throws, and without the axios error, which holds the token.
+ */
+const callMeta = async (
+  token: string,
+  config: AxiosRequestConfig,
+  timeoutMs: number
+): Promise<{ status: number; data: unknown }> => {
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    const httpsAgent = getWhatsAppHttpAgent();
+    return await axios.request({
+      ...config,
+      ...(httpsAgent ? { httpsAgent } : {}),
+      headers: { ...config.headers, Authorization: `Bearer ${token}` },
+      // the proxy is the agent: axios must not read HTTP(S)_PROXY on its own
+      proxy: false,
+      signal,
+      validateStatus: () => true
+    });
+  } catch (err) {
+    if (/maxContentLength/.test((err as Error)?.message || "")) {
+      throw new Error("ERR_FILESIZE_OVER_LIMIT");
+    }
+    throw new OfficialGraphError({
+      status: 0,
+      code: null,
+      message: signal.aborted ? "timeout" : "network"
+    });
+  }
+};
+
+const isOk = (status: number): boolean => status >= 200 && status < 300;
+
 const request = async (
   token: string,
   path: string,
@@ -45,27 +83,21 @@ const request = async (
     form
   }: { method?: string; json?: Json; form?: FormData } = {}
 ): Promise<Json> => {
-  let response: Response;
-  try {
-    response = await fetch(graphUrl(path), {
+  const response = await callMeta(
+    token,
+    {
+      url: graphUrl(path),
       method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(json ? { "Content-Type": "application/json" } : {})
-      },
-      body: json ? JSON.stringify(json) : form,
-      redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS)
-    });
-  } catch (err) {
-    throw new OfficialGraphError({
-      status: 0,
-      code: null,
-      message: (err as Error)?.name === "TimeoutError" ? "timeout" : "network"
-    });
-  }
-  const body = parseBody(await response.text());
-  if (!response.ok) {
+      headers: json ? { "Content-Type": "application/json" } : {},
+      data: json ? JSON.stringify(json) : form,
+      maxRedirects: 0,
+      responseType: "text",
+      transformResponse: [(data: string) => data]
+    },
+    TIMEOUT_MS
+  );
+  const body = parseBody(String(response.data || ""));
+  if (!isOk(response.status)) {
     throw new OfficialGraphError(officialGraphFailure(response.status, body));
   }
   return body;
@@ -84,6 +116,26 @@ export const fetchOfficialPhoneNumber = async (
     displayPhoneNumber: String(body.display_phone_number || ""),
     verifiedName: String(body.verified_name || "")
   };
+};
+
+/**
+ * Meta only sends the messages of a WhatsApp account to the apps subscribed
+ * to it. Subscribing again changes nothing.
+ */
+export const subscribeOfficialApp = async (
+  wabaId: string,
+  token: string
+): Promise<void> => {
+  const body = await request(token, `${wabaId}/subscribed_apps`, {
+    method: "POST"
+  });
+  if (body.success !== true) {
+    throw new OfficialGraphError({
+      status: 502,
+      code: null,
+      message: "Meta did not confirm the app subscription"
+    });
+  }
 };
 
 /** POST /{phone-number-id}/messages; returns the wamid. */
@@ -186,27 +238,29 @@ export const downloadOfficialMedia = async (
   token: string,
   maxBytes: number
 ): Promise<Buffer> => {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(TIMEOUT_MS * 4)
-    });
-  } catch (err) {
-    throw new OfficialGraphError({
-      status: 0,
-      code: null,
-      message: (err as Error)?.name === "TimeoutError" ? "timeout" : "network"
-    });
-  }
-  if (!response.ok) {
+  const response = await callMeta(
+    token,
+    {
+      url,
+      method: "GET",
+      responseType: "arraybuffer",
+      maxContentLength: maxBytes,
+      beforeRedirect: ({ protocol }: { protocol?: string }) => {
+        if (protocol !== "https:") {
+          throw new Error("Meta media redirects must use HTTPS");
+        }
+      }
+    },
+    TIMEOUT_MS * 4
+  );
+  if (!isOk(response.status)) {
     throw new OfficialGraphError({
       status: response.status,
       code: null,
       message: `HTTP ${response.status}`
     });
   }
-  const data = Buffer.from(await response.arrayBuffer());
+  const data = Buffer.from(response.data as ArrayBuffer);
   if (data.length > maxBytes) throw new Error("ERR_FILESIZE_OVER_LIMIT");
   return data;
 };

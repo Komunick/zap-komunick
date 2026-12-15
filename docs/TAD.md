@@ -481,8 +481,9 @@ QR. `helpers/WhatsAppVersion` consulta três fontes ao mesmo tempo, com as opç�
 `web.whatsapp.com/sw.js` (o `client_revision`, versão que o WhatsApp Web está servindo), `waversion.ticke.tz`
 (Ticketz, redireciona para o jsDelivr) e a `baileys-version.json` do Baileys. Vale a maior entre as respostas e
 `backend/src/waversion.json`, que é o piso. O proxy da ARM04 (`deploy/arm04`) só abre túnel para
-`whatsapp.com` e `whatsapp.net`, então na produção só o `sw.js` responde; as outras duas recebem 403 no CONNECT e
-ficam só no log. O resultado fica 24 h em cache (5 min quando nenhuma fonte responde) e é descartado quando uma
+`whatsapp.com`, `whatsapp.net` e os dois endereços da API oficial, então na produção só o `sw.js` responde; as outras
+duas recebem 403 no CONNECT e ficam só no log. O resultado fica 24 h em cache (5 min quando nenhuma fonte
+responde) e é descartado quando uma
 conexão fecha com 405. Essa queda vai para o log como erro, com a versão usada e a causa provável. Até 09/12/2026,
 com proxy, só o arquivo valia: de 07/12 a 09/12 todas as conexões caíram com 405 até o arquivo ser atualizado à mão
 (PR 95).
@@ -908,17 +909,21 @@ robô externo vem primeiro; o canal oficial, depois.
   `phone_number_id`, deduplica pelo `wamid` (que vira `Messages.id`, mais trava no Redis), converte a mensagem para o
   formato do Baileys (`officialToWAMessage`) e chama o `handleMessage` de hoje. Status de entrega viram `ack` e
   `error` da mensagem, com o mesmo aviso por socket do Baileys.
-- **Graph API:** `GraphClient.ts`, com `fetch` (sem dependência nova), tempo limite e sem seguir redirecionamento; o
-  erro leva o motivo da Meta e nunca o token. Versão em `META_GRAPH_VERSION` (só formato `vNN.N`; padrão `v26.0`).
+- **Graph API:** `GraphClient.ts`, com axios, tempo limite e sem seguir redirecionamento (o download de mídia segue só
+  em HTTPS e para no limite de tamanho). O `fetch` do Node ignora o proxy de saída; o axios usa o mesmo agente do
+  WhatsApp (`getWhatsAppHttpAgent`), e um endereço de proxy inválido falha em vez de sair direto. O erro leva o motivo
+  da Meta e nunca o token. Versão em `META_GRAPH_VERSION` (só formato `vNN.N`; padrão `v26.0`).
+- **Inscrição do app:** `saveOfficialAccount` confere o número e chama `subscribeOfficialApp` antes de gravar.
+- **Ordem dos status:** `officialAckApplies` decide se o status vale: o ack só sobe, e -1 (falha) é definitivo.
 - **Janela de 24 horas:** regra pura em `helpers/WhatsappOfficialRules.ts`; `OfficialWindow.ts` busca a última
   mensagem do cliente nos atendimentos dele no mesmo canal. A sessão confere antes de cada envio;
   `SendWhatsAppMessage` e `SendWhatsAppMedia` deixam passar os erros `ERR_WHATSAPP_OFFICIAL_*` em vez de trocar por
   `ERR_SENDING_WAPP_MSG`. A tela consulta `GET /tickets/:id/official-window` (`hooks/useOfficialWindow`) só em
   atendimento de canal oficial, porque `ShowTicketService` e `ShowTicketFromUUIDService` passam a trazer
   `whatsapp.official`.
-- **Regras puras do canal oficial:** `helpers/WhatsappOfficialRules.ts` (assinatura, verificação do webhook, leitura
-  do webhook, conversão para o formato do Baileys, ack, janela, conteúdo de saída, corpo da Graph API, botões e lista
-  do robô, validação da conta, erro da Meta, número mascarado no log).
+- **Regras puras do canal oficial:** `helpers/WhatsappOfficialRules.ts` (assinatura, verificação do webhook, leitura do
+  webhook, conversão para o formato do Baileys, ack, ordem dos status, janela, conteúdo de saída, corpo da Graph API,
+  botões e lista do robô, validação da conta, erro da Meta, número mascarado no log).
 - **Tela:** tipo da conexão ao criar e `components/OfficialChannelSettings` na `WhatsAppModal`; selo "API oficial" e
   ações próprias em Conexões; `components/OfficialWindowNotice` e campo fechado em `MessageInputCustom`.
 - **Robô externo (implementado em 03/12/2026):**

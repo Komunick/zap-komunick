@@ -7,7 +7,11 @@ import {
 import { parseOfficialCredentials } from "../../helpers/WhatsappOfficialRules";
 import Whatsapp from "../../models/Whatsapp";
 import WhatsappOfficialAccount from "../../models/WhatsappOfficialAccount";
-import { OfficialGraphError, fetchOfficialPhoneNumber } from "./GraphClient";
+import {
+  OfficialGraphError,
+  fetchOfficialPhoneNumber,
+  subscribeOfficialApp
+} from "./GraphClient";
 import { startOfficialSession } from "./OfficialChannel";
 import { officialTokenName } from "./OfficialSession";
 
@@ -61,8 +65,9 @@ export const showOfficialAccount = async (
 };
 
 /**
- * Checks the number on the Graph API with the token and saves it. Without a
- * new token, the saved one is used.
+ * Checks the number on the Graph API with the token, subscribes the app to
+ * the WhatsApp account (without it Meta sends no message here) and saves.
+ * Without a new token, the saved one is used.
  */
 export const saveOfficialAccount = async (
   companyId: number,
@@ -90,6 +95,7 @@ export const saveOfficialAccount = async (
   let number: { displayPhoneNumber: string; verifiedName: string };
   try {
     number = await fetchOfficialPhoneNumber(credentials.phoneNumberId, token);
+    await subscribeOfficialApp(credentials.wabaId, token);
   } catch (err) {
     // Meta refused the ids or the token: the screen shows Meta's reason
     if (err instanceof OfficialGraphError) {

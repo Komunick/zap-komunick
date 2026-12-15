@@ -9,7 +9,8 @@ import Whatsapp from "../../models/Whatsapp";
 import WhatsappOfficialAccount from "../../models/WhatsappOfficialAccount";
 import {
   OfficialGraphError,
-  fetchOfficialPhoneNumber
+  fetchOfficialPhoneNumber,
+  subscribeOfficialApp
 } from "../../services/WhatsappOfficialServices/GraphClient";
 import { startOfficialSession } from "../../services/WhatsappOfficialServices/OfficialChannel";
 import {
@@ -23,7 +24,8 @@ import ShowWhatsAppService from "../../services/WhatsappService/ShowWhatsAppServ
 
 jest.mock("../../services/WhatsappOfficialServices/GraphClient", () => ({
   ...jest.requireActual("../../services/WhatsappOfficialServices/GraphClient"),
-  fetchOfficialPhoneNumber: jest.fn()
+  fetchOfficialPhoneNumber: jest.fn(),
+  subscribeOfficialApp: jest.fn()
 }));
 jest.mock("../../services/WhatsappOfficialServices/OfficialChannel", () => ({
   startOfficialSession: jest.fn()
@@ -70,6 +72,7 @@ beforeEach(() => {
     .mockImplementation(
       async data => data as unknown as WhatsappOfficialAccount
     );
+  (subscribeOfficialApp as jest.Mock).mockResolvedValue(undefined);
   (fetchOfficialPhoneNumber as jest.Mock).mockResolvedValue({
     displayPhoneNumber: "+1 555-078-3881",
     verifiedName: "Empresa Fictícia"
@@ -88,6 +91,7 @@ it("checks the number with Meta, saves the token encrypted and starts the channe
     IDS.phoneNumberId,
     TOKEN
   );
+  expect(subscribeOfficialApp).toHaveBeenCalledWith(IDS.wabaId, TOKEN);
   const saved = (WhatsappOfficialAccount.create as jest.Mock).mock.calls[0][0];
   expect(saved).toEqual(
     expect.objectContaining({
@@ -127,6 +131,27 @@ it("shows Meta's reason and saves nothing when Meta refuses", async () => {
     message: "ERR_WHATSAPP_OFFICIAL_META_REFUSED",
     statusCode: 400,
     details: { reason: "Unsupported get request." }
+  });
+  expect(subscribeOfficialApp).not.toHaveBeenCalled();
+  expect(WhatsappOfficialAccount.create).not.toHaveBeenCalled();
+  expect(startOfficialSession).not.toHaveBeenCalled();
+});
+
+it("saves nothing when Meta refuses the subscription to the WhatsApp account", async () => {
+  (subscribeOfficialApp as jest.Mock).mockRejectedValue(
+    new OfficialGraphError({
+      status: 403,
+      code: 200,
+      message: "Permissions error"
+    })
+  );
+
+  await expect(
+    saveOfficialAccount(10, "501", { ...IDS, token: TOKEN })
+  ).rejects.toMatchObject({
+    message: "ERR_WHATSAPP_OFFICIAL_META_REFUSED",
+    statusCode: 400,
+    details: { reason: "Permissions error" }
   });
   expect(WhatsappOfficialAccount.create).not.toHaveBeenCalled();
   expect(startOfficialSession).not.toHaveBeenCalled();
@@ -171,6 +196,11 @@ it("keeps the saved token when the form sends none, and replaces it when it send
     IDS.phoneNumberId,
     OTHER_TOKEN
   );
+  // a channel configured before the subscription existed gets it on saving
+  expect((subscribeOfficialApp as jest.Mock).mock.calls).toEqual([
+    [IDS.wabaId, TOKEN],
+    [IDS.wabaId, OTHER_TOKEN]
+  ]);
   expect(
     decryptCredential(
       10,

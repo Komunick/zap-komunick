@@ -233,8 +233,10 @@ pedido e esperam o aceite do responsável.
   vale para ele sem mudança. O tipo é escolhido ao criar a conexão e não muda depois.
 - **Conta da Meta:** fica numa tabela própria (`WhatsappOfficialAccounts`), com o token cifrado pelo `CredentialCipher`
   e preso ao id do canal. A seção "Conta da Meta" aparece na janela da conexão depois de salva, como a do robô. Ao
-  salvar, o servidor consulta o número na Graph API com o token; se a Meta recusar, nada é gravado e a tela mostra o
-  motivo da Meta. Sem token novo, o salvo continua valendo. O mesmo número não entra em duas conexões. A seção mostra
+  salvar, o servidor consulta o número na Graph API com o token e inscreve o app na conta do WhatsApp Business
+  (`POST /<WABA ID>/subscribed_apps`); sem a inscrição, a Meta não manda as mensagens dessa conta ao webhook. Se a Meta
+  recusar uma das duas chamadas, nada é gravado e a tela mostra o motivo. Salvar de novo repete a inscrição sem
+  efeito colateral. Sem token novo, o salvo continua valendo. O mesmo número não entra em duas conexões. A seção mostra
   também o endereço do webhook para copiar.
 - **Como o resto do sistema enxerga o canal (decidido pelo agente):** o canal oficial vira uma "sessão" com os mesmos
   métodos que o restante do código já usa no Baileys (enviar, marcar como lida, baixar mídia). Por isso o menu, a
@@ -255,7 +257,11 @@ pedido e esperam o aceite do responsável.
   O servidor recusa com `ERR_WHATSAPP_OFFICIAL_UNSUPPORTED` (ou `ERR_WHATSAPP_OFFICIAL_INVALID_NUMBER` para grupo e id
   `@lid`), e a tela de Conexões não mostra QR code, desconectar, atualizar, privacidade nem Wavoip para esse canal.
 - **Status de entrega:** `sent`, `delivered` e `read` viram os ticks 2, 3 e 4, que nunca voltam quando os avisos chegam
-  fora de ordem. `failed` marca a mensagem com erro `META-<código>` e o motivo da Meta, que a conversa já mostra.
+  fora de ordem. `failed` marca a mensagem com erro `META-<código>` e o motivo da Meta, que a conversa já mostra, e
+  é definitivo: um `sent` ou `delivered` atrasado não apaga o erro.
+- **Saída para a Meta:** com `SUPERCHAT_WHATSAPP_PROXY_URL` definida, toda chamada à Graph API e todo download de mídia
+  passam pelo proxy. O proxy do deploy libera dois endereços exatos: `graph.facebook.com` e `lookaside.fbsbx.com`. Um
+  "HTTP 403" sem motivo da Meta na tela costuma ser o proxy recusando o endereço.
 - **Janela de 24 horas:** conta a partir da última mensagem do cliente em qualquer atendimento dele no mesmo canal. O
   servidor confere antes de cada envio, e a recusa da Meta pelo mesmo motivo (código 131047) vira o mesmo erro. Fora
   da janela, o campo de resposta fecha e mostra "Passaram 24 horas da última mensagem do cliente. Pela API oficial, só
@@ -277,8 +283,9 @@ pedido e esperam o aceite do responsável.
 - `META_WEBHOOK_VERIFY_TOKEN`: texto aleatório gerado na instalação. O mesmo valor vai no painel da Meta.
 - `META_GRAPH_VERSION`: padrão `v26.0`, a mesma do bot.
 - `CREDENTIALS_MASTER_KEY`: já existe (RF-020). Sem ela, o canal oficial e o robô externo não salvam credenciais.
-- O servidor precisa alcançar `graph.facebook.com` e os endereços de mídia da Meta. A homologação hoje só sai para o
-  WhatsApp pelo proxy (`superchatdev/whatsapp-egress`), então a saída precisa ser liberada antes de testar.
+- O servidor precisa alcançar `graph.facebook.com` e `lookaside.fbsbx.com` (mídia recebida). Onde o backend só sai pelo
+  proxy, a versão do proxy que libera os dois precisa estar instalada antes do teste. O passo está em
+  `deploy/arm04/README.md`: publicar a `dev` não troca o proxy.
 
 **Meta, em homologação e com o número de teste:**
 1. Criar um app do tipo Empresa com o produto WhatsApp; ele já traz um número de teste.
@@ -288,6 +295,10 @@ pedido e esperam o aceite do responsável.
 3. Usar o token temporário (24 horas) só no teste. Para uso contínuo, gerar o token de um usuário do sistema (System
    User) com as permissões `whatsapp_business_messaging` e `whatsapp_business_management`.
 4. Cadastrar os celulares de teste como destinatários. Nunca usar o número da JB Fraga.
+
+**Custo (documentação da Meta lida em 15/12/2026):** desde 01/10/2026 a Meta cobra também as respostas dentro das 24
+horas: 1.000 por mês grátis em cada número e, depois, US$ 0,0068 por mensagem no Brasil. Sem forma de pagamento
+cadastrada, a Meta para de entregar quando a cota grátis acaba.
 
 ## Critérios observáveis
 
@@ -310,11 +321,11 @@ pedido e esperam o aceite do responsável.
 
 ## Divisão e verificação
 
-As regras ficam em funções puras em `backend/src/helpers/` com teste: assinatura, leitura do webhook com os exemplos
-da documentação da Meta, janela de 24 horas, quando o robô assume, opções em botões, lista ou texto numerado,
-resposta por número ou título, e erros do contrato. Serviços e controladores só buscam dados e aplicam o resultado.
-Nenhum teste chama a Meta nem um robô real: os testes usam `fetch` falso e exemplos gravados. A conferência de ponta a
-ponta é na homologação, com o número de teste da Meta e os celulares autorizados pelo responsável.
+As regras ficam em funções puras em `backend/src/helpers/` com teste: assinatura, leitura do webhook com os exemplos da
+documentação da Meta, janela de 24 horas, quando o robô assume, opções em botões, lista ou texto numerado, resposta por
+número ou título, e erros do contrato. Serviços e controladores só buscam dados e aplicam o resultado. Nenhum teste
+chama a Meta nem um robô real: os testes usam respostas falsas, servidores locais e exemplos gravados. A conferência de
+ponta a ponta é na homologação, com o número de teste da Meta e os celulares autorizados pelo responsável.
 
 1. **Robô externo (primeiro, pedido de 03/12/2026):** backend, tela e contrato, valendo para os canais Baileys de
    hoje. Nos canais Baileys as opções saem como texto numerado.
@@ -338,5 +349,7 @@ ponta é na homologação, com o número de teste da Meta e os celulares autoriz
 - Motivo da falha visível no agendamento e na campanha. Hoje o agendamento só mostra "Erro" e a campanha registra a
   falha no log; mostrar o motivo pede um campo novo e mudança nessas telas.
 - Aceite dos itens **(decidido pelo agente)** de "Como o canal oficial ficou na implementação".
-- Conferência de ponta a ponta na homologação (critérios 1 a 8 com o número de teste da Meta). Ela depende da saída
-  da homologação para `graph.facebook.com` e das variáveis `META_*` no servidor; nada disso foi feito nesta entrega.
+- Cliente que esconde o número (nome de usuário do WhatsApp): a Meta manda só o `from_user_id`, e a mensagem hoje é
+  descartada.
+- Conferência de ponta a ponta na homologação (critérios 1 a 8 com o número de teste da Meta). Ela depende de instalar
+  no servidor o proxy que libera a Meta e de preencher as variáveis `META_*`; nada disso foi feito nesta entrega.

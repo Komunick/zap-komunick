@@ -13,6 +13,7 @@ import {
   officialRecipient,
   officialSelectedId,
   officialSentMessage,
+  officialAckApplies,
   officialStatusAck,
   officialToWAMessage,
   officialWebhookChallenge,
@@ -406,6 +407,22 @@ describe("officialToWAMessage", () => {
       officialToWAMessage(inbound({ type: "unsupported", errors: [] }))
     ).toBeNull();
     expect(officialSelectedId({})).toBeNull();
+  });
+});
+
+describe("officialAckApplies", () => {
+  it("moves the ticks forward only", () => {
+    expect(officialAckApplies(0, 2)).toBe(true);
+    expect(officialAckApplies(2, 4)).toBe(true);
+    expect(officialAckApplies(4, 3)).toBe(false);
+    expect(officialAckApplies(3, 3)).toBe(false);
+  });
+
+  it("keeps a failed message failed", () => {
+    expect(officialAckApplies(2, -1)).toBe(true);
+    expect(officialAckApplies(-1, 2)).toBe(false);
+    expect(officialAckApplies(-1, 3)).toBe(false);
+    expect(officialAckApplies(-1, -1)).toBe(false);
   });
 });
 

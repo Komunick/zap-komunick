@@ -431,6 +431,16 @@ describe("delivery statuses", () => {
     });
   });
 
+  it.each(["sent", "delivered", "failed"])(
+    "keeps a failed message failed when an older %s arrives later",
+    async status => {
+      const message = sentMessage(-1);
+      await processOfficialWebhook(statusOf({ status }));
+      expect(message.update).not.toHaveBeenCalled();
+      expect(emitTicketContext).not.toHaveBeenCalled();
+    }
+  );
+
   it("ignores statuses of messages of another channel", async () => {
     jest.spyOn(Message, "findOne").mockResolvedValue(null);
     await processOfficialWebhook(statusOf({ status: "read" }));

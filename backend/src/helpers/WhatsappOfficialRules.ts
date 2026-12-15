@@ -442,6 +442,13 @@ export function officialStatusAck(status: OfficialStatus): OfficialAck | null {
   return ack ? { ack } : null;
 }
 
+/**
+ * Meta's statuses can arrive out of order: the ticks never go back, and a
+ * message that failed stays failed even if an older "sent" comes later.
+ */
+export const officialAckApplies = (current: number, next: number): boolean =>
+  current !== -1 && (next === -1 || next > current);
+
 // ---- 24-hour window ------------------------------------------------------
 
 export const officialWindowOpen = (
