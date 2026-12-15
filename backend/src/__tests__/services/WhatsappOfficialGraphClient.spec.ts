@@ -201,6 +201,20 @@ describe("received files", () => {
     ).rejects.toThrow("ERR_FILESIZE_OVER_LIMIT");
   });
 
+  it("stops in the middle of a file that goes over the limit", async () => {
+    const origin = await listen(
+      createServer((_request, response) => {
+        // never ends: only stopping early answers the test
+        const timer = setInterval(() => response.write("x".repeat(64)), 5);
+        response.on("close", () => clearInterval(timer));
+      })
+    );
+
+    await expect(
+      downloadOfficialMedia(`${origin}/endless`, TOKEN, 100)
+    ).rejects.toThrow("ERR_FILESIZE_OVER_LIMIT");
+  });
+
   it("refuses an error page and a redirect outside HTTPS", async () => {
     const origin = await fileServer();
 
