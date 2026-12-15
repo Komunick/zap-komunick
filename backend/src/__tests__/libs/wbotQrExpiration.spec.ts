@@ -1,6 +1,10 @@
+import { Boom } from "@hapi/boom";
 import { initWASocket } from "../../libs/wbot";
 import Whatsapp from "../../models/Whatsapp";
 import DeleteBaileysService from "../../services/BaileysServices/DeleteBaileysService";
+import { lookupWAVersion } from "../../helpers/WhatsAppVersion";
+import { reconnectWithRetry } from "../../helpers/ReconnectRetry";
+import { logger } from "../../utils/logger";
 
 jest.mock("libzapitu-rf", () => ({
   __esModule: true,
@@ -58,86 +62,198 @@ jest.mock(
 jest.mock("../../services/TicketServices/ShowTicketService", () => ({}));
 jest.mock("../../helpers/GetTicketWbot", () => ({}));
 jest.mock("../../services/WbotServices/getJidOf", () => ({}));
+// Zap Komunick: no network in tests; the version lookup has its own spec
+jest.mock("../../helpers/WhatsAppVersion", () => ({
+  ...jest.requireActual("../../helpers/WhatsAppVersion"),
+  lookupWAVersion: jest.fn()
+}));
+jest.mock("../../helpers/ReconnectRetry", () => ({
+  reconnectWithRetry: jest.fn()
+}));
+
+beforeEach(() => {
+  jest.mocked(lookupWAVersion).mockResolvedValue({
+    version: [2, 3000, 1058113756],
+    found: [
+      { source: "web.whatsapp.com/sw.js", version: [2, 3000, 1058113756] }
+    ],
+    failed: []
+  });
+});
+
+type ConnectionUpdate = (update: Record<string, unknown>) => Promise<void>;
+
+// a WhatsApp record and a fake socket; resolves with the connection.update
+// callback and the options the socket was created with
+function startFakeSession(id: number) {
+  const emit = jest.fn();
+  const to = jest.fn();
+  to.mockReturnValue({ emit, to });
+  const socketModule: { getIO: jest.Mock } =
+    jest.requireMock("../../libs/socket");
+  socketModule.getIO.mockReturnValue({ to });
+
+  const whatsapp = Object.assign(new Whatsapp(), {
+    id,
+    companyId: 7,
+    name: "Test",
+    provider: "stable",
+    status: "",
+    qrcode: "",
+    update: jest.fn().mockImplementation(function (values) {
+      Object.assign(whatsapp, values);
+      return Promise.resolve(whatsapp);
+    })
+  });
+  jest.mocked(Whatsapp.findOne).mockResolvedValue(whatsapp);
+
+  let onConnectionUpdate: (callback: ConnectionUpdate) => void;
+  const connectionUpdate = new Promise<ConnectionUpdate>(resolve => {
+    onConnectionUpdate = resolve;
+  });
+  const baileysModule: { default: jest.Mock } =
+    jest.requireMock("libzapitu-rf");
+  baileysModule.default.mockReturnValue({
+    ev: {
+      on: jest.fn((event: string, callback: ConnectionUpdate) => {
+        if (event === "connection.update") onConnectionUpdate(callback);
+      }),
+      removeAllListeners: jest.fn()
+    },
+    ws: { on: jest.fn(), removeAllListeners: jest.fn(), close: jest.fn() },
+    end: jest.fn()
+  });
+
+  void initWASocket(whatsapp);
+  return { whatsapp, connectionUpdate, baileysModule };
+}
 
 test("QR expiration emits the disconnected session to its company admins", async () => {
-  const originalFetch = global.fetch;
-  global.fetch = jest.fn().mockResolvedValue({
-    json: jest.fn().mockResolvedValue([2, 3000, 0])
+  const emit = jest.fn();
+  const to = jest.fn().mockReturnValue({ emit });
+  const socketModule: { getIO: jest.Mock } =
+    jest.requireMock("../../libs/socket");
+  socketModule.getIO.mockReturnValue({ to });
+
+  const whatsapp = Object.assign(new Whatsapp(), {
+    id: 12,
+    companyId: 7,
+    name: "Test",
+    provider: "stable",
+    status: "",
+    qrcode: "",
+    update: jest.fn().mockImplementation(function (values) {
+      Object.assign(whatsapp, values);
+      return Promise.resolve(whatsapp);
+    })
   });
-  try {
-    const emit = jest.fn();
-    const to = jest.fn().mockReturnValue({ emit });
-    const socketModule: { getIO: jest.Mock } =
-      jest.requireMock("../../libs/socket");
-    socketModule.getIO.mockReturnValue({ to });
+  jest.mocked(Whatsapp.findOne).mockResolvedValue(whatsapp);
 
-    const whatsapp = Object.assign(new Whatsapp(), {
-      id: 12,
-      companyId: 7,
-      name: "Test",
-      provider: "stable",
-      status: "",
-      qrcode: "",
-      update: jest.fn().mockImplementation(function (values) {
-        Object.assign(whatsapp, values);
-        return Promise.resolve(whatsapp);
-      })
-    });
-    jest.mocked(Whatsapp.findOne).mockResolvedValue(whatsapp);
+  let registerConnectionUpdate: (
+    callback: (update: { qr: string }) => Promise<void>
+  ) => void;
+  const connectionUpdate = new Promise<
+    (update: { qr: string }) => Promise<void>
+  >(resolve => {
+    registerConnectionUpdate = resolve;
+  });
+  const removeAllListeners = jest.fn();
+  // Zap Komunick: the fork awaits the socket close (PR #46)
+  const close = jest.fn().mockResolvedValue(undefined);
+  const baileysModule: { default: jest.Mock } =
+    jest.requireMock("libzapitu-rf");
+  baileysModule.default.mockReturnValue({
+    ev: {
+      on: jest.fn(
+        (
+          event: string,
+          callback: (update: { qr: string }) => Promise<void>
+        ) => {
+          if (event === "connection.update") registerConnectionUpdate(callback);
+        }
+      ),
+      removeAllListeners
+    },
+    ws: { on: jest.fn(), close }
+  });
 
-    let registerConnectionUpdate: (
-      callback: (update: { qr: string }) => Promise<void>
-    ) => void;
-    const connectionUpdate = new Promise<
-      (update: { qr: string }) => Promise<void>
-    >(resolve => {
-      registerConnectionUpdate = resolve;
-    });
-    const removeAllListeners = jest.fn();
-    // Zap Komunick: the fork awaits the socket close (PR #46)
-    const close = jest.fn().mockResolvedValue(undefined);
-    const baileysModule: { default: jest.Mock } =
-      jest.requireMock("libzapitu-rf");
-    baileysModule.default.mockReturnValue({
-      ev: {
-        on: jest.fn(
-          (
-            event: string,
-            callback: (update: { qr: string }) => Promise<void>
-          ) => {
-            if (event === "connection.update")
-              registerConnectionUpdate(callback);
-          }
-        ),
-        removeAllListeners
-      },
-      ws: { on: jest.fn(), close }
-    });
-
-    void initWASocket(whatsapp);
-    const onConnectionUpdate = await connectionUpdate;
-    for (let i = 0; i < 4; i += 1) {
-      await onConnectionUpdate({ qr: `qr-${i}` });
-    }
-
-    expect(whatsapp.status).toBe("DISCONNECTED");
-    expect(whatsapp.qrcode).toBe("");
-    expect(DeleteBaileysService).toHaveBeenCalledWith(12);
-    expect(to).toHaveBeenLastCalledWith("company-7-admin");
-    // Zap Komunick: only the fields the screen needs, not the whole model
-    expect(emit).toHaveBeenLastCalledWith("company-7-whatsappSession", {
-      action: "update",
-      session: {
-        id: 12,
-        status: "DISCONNECTED",
-        qrcode: "",
-        updatedAt: whatsapp.updatedAt,
-        retries: whatsapp.retries
-      }
-    });
-    expect(removeAllListeners).toHaveBeenCalledWith("connection.update");
-    expect(close).toHaveBeenCalled();
-  } finally {
-    global.fetch = originalFetch;
+  void initWASocket(whatsapp);
+  const onConnectionUpdate = await connectionUpdate;
+  for (let i = 0; i < 4; i += 1) {
+    await onConnectionUpdate({ qr: `qr-${i}` });
   }
+
+  expect(whatsapp.status).toBe("DISCONNECTED");
+  expect(whatsapp.qrcode).toBe("");
+  expect(DeleteBaileysService).toHaveBeenCalledWith(12);
+  expect(to).toHaveBeenLastCalledWith("company-7-admin");
+  // Zap Komunick: only the fields the screen needs, not the whole model
+  expect(emit).toHaveBeenLastCalledWith("company-7-whatsappSession", {
+    action: "update",
+    session: {
+      id: 12,
+      status: "DISCONNECTED",
+      qrcode: "",
+      updatedAt: whatsapp.updatedAt,
+      retries: whatsapp.retries
+    }
+  });
+  expect(removeAllListeners).toHaveBeenCalledWith("connection.update");
+  expect(close).toHaveBeenCalled();
+});
+
+test("a 405 close is logged as a probable version problem and the version is looked up again", async () => {
+  const first = startFakeSession(21);
+  const onConnectionUpdate = await first.connectionUpdate;
+  const callsBefore = jest.mocked(lookupWAVersion).mock.calls.length;
+
+  // the socket is created with the version found, not only the file's
+  expect(first.baileysModule.default).toHaveBeenLastCalledWith(
+    expect.objectContaining({ version: [2, 3000, 1058113756] })
+  );
+
+  await onConnectionUpdate({
+    connection: "close",
+    lastDisconnect: {
+      error: new Boom("Connection Failure", { statusCode: 405 })
+    }
+  });
+
+  expect(logger.error).toHaveBeenCalledWith(
+    { statusCode: 405, version: [2, 3000, 1058113756] },
+    expect.stringContaining("probable cause")
+  );
+  // still reconnects with backoff (helpers/ReconnectPolicy)
+  await new Promise(resolve => setImmediate(resolve));
+  expect(reconnectWithRetry).toHaveBeenCalled();
+
+  // the cached version was dropped: the next session asks the sources again
+  jest.mocked(lookupWAVersion).mockResolvedValue({
+    version: [2, 3000, 1058200000],
+    found: [
+      { source: "web.whatsapp.com/sw.js", version: [2, 3000, 1058200000] }
+    ],
+    failed: []
+  });
+  const second = startFakeSession(21);
+  await second.connectionUpdate;
+  expect(jest.mocked(lookupWAVersion).mock.calls.length).toBe(callsBefore + 1);
+  expect(second.baileysModule.default).toHaveBeenLastCalledWith(
+    expect.objectContaining({ version: [2, 3000, 1058200000] })
+  );
+});
+
+test("another close code does not blame the version", async () => {
+  const session = startFakeSession(22);
+  const onConnectionUpdate = await session.connectionUpdate;
+
+  await onConnectionUpdate({
+    connection: "close",
+    lastDisconnect: { error: new Boom("Timed Out", { statusCode: 408 }) }
+  });
+
+  expect(logger.error).not.toHaveBeenCalledWith(
+    expect.anything(),
+    expect.stringContaining("probable cause")
+  );
 });
