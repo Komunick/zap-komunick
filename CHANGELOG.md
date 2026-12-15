@@ -59,6 +59,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Alterado
 
+- Quem liga para o número da empresa não recebe mais a resposta automática "Voice and video calls are disabled for this
+  WhatsApp account…", que saía em inglês. Em **Configurações**, a opção **Chamadas de Voz e Vídeo** agora só decide se
+  a chamada perdida é anotada no atendimento aberto.
 - **Importar contatos de planilha** (botão de nuvem em Contatos): aceita `.csv`, `.xlsx`, `.xls` e `.ods`, lê o CSV
   salvo pelo Excel (UTF-8 ou não) sem perder nome nem acento, reconhece cabeçalhos em português (nome, telefone,
   celular, e-mail) e põe o 55 no número que vier sem código do país. No fim, mostra quantos contatos entraram, quantos

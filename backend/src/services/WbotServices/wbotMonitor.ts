@@ -26,28 +26,19 @@ const wbotMonitor = async (
       const content = node.content[0] as BinaryNode;
 
       if (content.tag === "terminate") {
-        const sendMsgCall = await GetCompanySetting(
+        // Zap Komunick: the caller gets no automatic reply anymore. The setting
+        // only says whether the missed call is noted in the open ticket.
+        const callSetting = await GetCompanySetting(
           companyId,
           "call",
           "disabled"
         );
 
-        if (sendMsgCall === "disabled") {
+        if (callSetting === "disabled") {
           const number = node.attrs.from.replace(/\D/g, "");
 
           const contact = await Contact.findOne({
             where: { companyId, number }
-          });
-
-          const translationSource = contact || whatsapp;
-          const autoMessage = _t("*Automated message*", translationSource);
-          const callDisabledMessage = _t(
-            "Voice and video calls are disabled for this WhatsApp account, please send a text message. Thank you",
-            translationSource
-          );
-
-          await wbot.sendMessage(node.attrs.from, {
-            text: `${autoMessage}:\n\n${callDisabledMessage}`
           });
 
           if (!contact) return;
@@ -63,7 +54,7 @@ const wbotMonitor = async (
           // se não existir o ticket não faz nada.
           if (!ticket) return;
 
-          const body = _t("Missed voice/video call", translationSource);
+          const body = _t("Missed voice/video call", contact);
           const messageData = {
             id: content.attrs["call-id"],
             ticketId: ticket.id,

@@ -124,6 +124,11 @@ const pt = {
     badgeTooltip: "SLA estourado: cliente aguardando resposta há {{time}}"
   },
   settings: {
+    VoiceAndVideoCalls: {
+      options: {
+        disabled: "Anotar a chamada perdida no atendimento"
+      }
+    },
     messageVisibility: {
       title: "Histórico do cliente para atendentes",
       options: {
@@ -875,6 +880,11 @@ const en = {
     badgeTooltip: "SLA breached: client waiting for a reply for {{time}}"
   },
   settings: {
+    VoiceAndVideoCalls: {
+      options: {
+        disabled: "Note the missed call in the ticket"
+      }
+    },
     messageVisibility: {
       title: "Client history for agents",
       options: {
@@ -1623,6 +1633,11 @@ const es = {
     badgeTooltip: "SLA vencido: cliente esperando respuesta hace {{time}}"
   },
   settings: {
+    VoiceAndVideoCalls: {
+      options: {
+        disabled: "Anotar la llamada perdida en la atención"
+      }
+    },
     messageVisibility: {
       title: "Historial del cliente para agentes",
       options: {
