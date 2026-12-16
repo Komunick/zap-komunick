@@ -285,6 +285,28 @@ describe("files sent from the ticket screen", () => {
 
   afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
 
+  it.each(["paused", "closed"])(
+    "refuses text and attachments on %s tickets and releases uploads",
+    async status => {
+      (ShowTicketService as jest.Mock).mockResolvedValue({ ...ticket, status });
+      await expect(MessageController.store(req, res)).rejects.toMatchObject({
+        message: "ERR_TICKET_SEND_BLOCKED",
+        statusCode: 409
+      });
+      expect(fs.readdirSync(folder)).toEqual([]);
+      req.files = [];
+      req.body = { body: "fixture" };
+      await expect(MessageController.store(req, res)).rejects.toMatchObject({
+        message: "ERR_TICKET_SEND_BLOCKED",
+        statusCode: 409
+      });
+      expect(BindDefaultWhatsapp).not.toHaveBeenCalled();
+      expect(SetTicketMessagesAsRead).not.toHaveBeenCalled();
+      expect(SendWhatsAppMessage).not.toHaveBeenCalled();
+      expect(SendWhatsAppMedia).not.toHaveBeenCalled();
+    }
+  );
+
   it("go to WhatsApp one at a time, in the order chosen, and leave no uploaded copy", async () => {
     const events: string[] = [];
     (SendWhatsAppMedia as jest.Mock).mockImplementation(async ({ media }) => {

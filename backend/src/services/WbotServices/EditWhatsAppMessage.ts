@@ -2,6 +2,7 @@ import { getContentType, normalizeMessageContent } from "libzapitu-rf";
 import AppError from "../../errors/AppError";
 import GetTicketWbot from "../../helpers/GetTicketWbot";
 import { assertNotImportedMessage } from "../../helpers/ImportedMessage";
+import assertTicketCanSend from "../../helpers/AssertTicketCanSend";
 import Message from "../../models/Message";
 import OldMessage from "../../models/OldMessage";
 import Ticket from "../../models/Ticket";
@@ -62,6 +63,7 @@ const EditWhatsAppMessage = async ({
   assertNotImportedMessage(message);
 
   const { ticket } = message;
+  assertTicketCanSend(ticket);
 
   const wbot = await GetTicketWbot(ticket);
 

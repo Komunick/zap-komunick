@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { ThemeProvider } from "@material-ui/core/styles";
 import Compressor from "compressorjs";
+import MicRecorder from "mic-recorder-to-mp3";
 import { toast } from "react-toastify";
 import MessageInput from "./index";
 import { createKomunickTheme } from "../../theme/komunick";
@@ -67,6 +68,7 @@ const { createObjectURL, revokeObjectURL } = URL;
 const COMPRESSION_MS = 3000;
 
 beforeEach(() => {
+  sessionStorage.clear();
   jest.clearAllMocks();
   jest.useFakeTimers();
   localStorage.setItem("signOption", "false");
@@ -332,6 +334,114 @@ test("files dropped on a group when nothing is being sent are attached", async (
   expect(toast.warn).not.toHaveBeenCalled();
   expect(screen.getByLabelText("send-upload")).toBeInTheDocument();
   expect(screen.getAllByText("guia.pdf").length).toBeGreaterThan(0);
+});
+
+test.each([true, false])(
+  "successive drops keep both files before sending (group=%s)",
+  async isGroup => {
+    const ticket = { isGroup };
+    const r = render(view(ticket, { showTabGroups: true }));
+    ["primeiro.pdf", "segundo.pdf"].forEach((name, i) => {
+      r.rerender(
+        view(ticket, {
+          showTabGroups: true,
+          dropRequest: { id: i + 1, files: [pdf(name)] }
+        })
+      );
+    });
+    fireEvent.click(screen.getByLabelText("send-upload"));
+    await wait(1000);
+    expect(requests().map(request => request.medias)).toEqual([
+      ["primeiro.pdf"],
+      ["segundo.pdf"]
+    ]);
+  }
+);
+
+describe("a recording belongs to the current ticket", () => {
+  let recorder;
+  const record = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("showRecorder"));
+    });
+  };
+  const send = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("sendRecordedAudio"));
+    });
+  };
+  beforeEach(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: jest.fn().mockResolvedValue({}) }
+    });
+    recorder = {
+      start: jest.fn().mockResolvedValue({}),
+      stop: jest.fn().mockReturnThis(),
+      getMp3: jest.fn().mockResolvedValue([null, new Blob(["x".repeat(12000)])])
+    };
+    MicRecorder.mockImplementation(() => recorder);
+  });
+  afterEach(() => {
+    delete navigator.mediaDevices;
+  });
+  test.each(["cancel", "unmount", "switch", "pause"])(
+    "releases the only stream on %s",
+    async action => {
+      const r = render(view());
+      await record();
+      expect(recorder.start).toHaveBeenCalledTimes(1);
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+      if (action === "unmount") r.unmount();
+      if (action === "cancel")
+        fireEvent.click(screen.getByLabelText("cancelRecording"));
+      if (action === "switch") r.rerender(view({ id: 302 }));
+      if (action === "pause") r.rerender(view({ status: "paused" }));
+      expect(recorder.stop).toHaveBeenCalledTimes(1);
+      expect(screen.queryByLabelText("sendRecordedAudio")).toBeNull();
+      expect(api.post).not.toHaveBeenCalled();
+    }
+  );
+  test("releases late permission after leaving", async () => {
+    let grant;
+    recorder.start.mockReturnValueOnce(
+      new Promise(resolve => {
+        grant = resolve;
+      })
+    );
+    const r = render(view());
+    await record();
+    r.unmount();
+    await act(async () => {
+      grant({});
+    });
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+  });
+  test("short audio reports why it did not go and can be recorded again", async () => {
+    recorder.getMp3.mockResolvedValueOnce([null, new Blob(["x"])]);
+    render(view());
+    await record();
+    await send();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(toast.warn).toHaveBeenCalledWith("messagesInput.audioTooShort");
+    await record();
+    await send();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+  test("failed audio can be sent again without opening the mic", async () => {
+    api.post.mockRejectedValueOnce(new Error("offline"));
+    render(view());
+    await record();
+    await send();
+    expect(toastError).toHaveBeenCalled();
+    expect(screen.getByLabelText("send-upload")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("send-upload"));
+    });
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(api.post.mock.calls[1][1].get("medias").size).toBe(12000);
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+  });
 });
 
 test("pasting several files attaches all of them", async () => {

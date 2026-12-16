@@ -4709,6 +4709,18 @@ en.messagesInput.dropWhileSending =
   "Wait for the files being sent to finish before attaching others.";
 es.messagesInput.dropWhileSending =
   "Espera a que termine el envío de los archivos para adjuntar otros.";
+pt.messagesInput.audioTooShort =
+  "Áudio muito curto. Grave uma mensagem mais longa e tente novamente.";
+en.messagesInput.audioTooShort =
+  "Recording too short. Record a longer message and try again.";
+es.messagesInput.audioTooShort =
+  "Audio demasiado corto. Graba un mensaje más largo e inténtalo de nuevo.";
+pt.backendErrors.ERR_TICKET_SEND_BLOCKED =
+  "Retome ou reabra a conversa antes de enviar uma mensagem.";
+en.backendErrors.ERR_TICKET_SEND_BLOCKED =
+  "Resume or reopen the conversation before sending a message.";
+es.backendErrors.ERR_TICKET_SEND_BLOCKED =
+  "Reanuda o vuelve a abrir la conversación antes de enviar un mensaje.";
 pt.backendErrors.ERR_NO_MEDIA_RECEIVED =
   "Nenhum arquivo chegou ao servidor. Atualize a página (F5) e envie de novo.";
 en.backendErrors.ERR_NO_MEDIA_RECEIVED =

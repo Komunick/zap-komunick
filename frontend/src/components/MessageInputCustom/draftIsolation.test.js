@@ -14,6 +14,9 @@ import { AuthContext } from "../../context/Auth/AuthContext";
 import { EditMessageContext } from "../../context/EditingMessage/EditingMessageContext";
 import { ReplyMessageContext } from "../../context/ReplyingMessage/ReplyingMessageContext";
 import api from "../../services/api";
+import toastError from "../../errors/toastError";
+
+jest.mock("../../errors/toastError", () => jest.fn());
 
 let mockAssistantProps;
 let mockIntegratedProps;
@@ -79,12 +82,12 @@ const ticket = id => ({
 const field = () =>
   screen.getByPlaceholderText("messagesInput.placeholderOpen");
 const replySetter = jest.fn();
-const viewOf = (id, reply = null) => (
+const viewOf = (id, reply = null, status = "open") => (
   <ThemeProvider theme={theme}>
     <ReplyMessageContext.Provider
       value={{ replyingMessage: reply, setReplyingMessage: replySetter }}
     >
-      <MessageInput width="md" ticket={ticket(id)} />
+      <MessageInput width="md" ticket={{ ...ticket(id), status }} />
     </ReplyMessageContext.Provider>
   </ThemeProvider>
 );
@@ -104,6 +107,94 @@ beforeEach(() => {
   jest.clearAllMocks();
   api.get.mockResolvedValue({ data: "disabled" });
   api.post.mockResolvedValue({ data: {} });
+});
+
+test.each(["paused", "closed"])(
+  "an existing draft cannot be sent by click or Enter when %s",
+  async status => {
+    sessionStorage.setItem("messageDraft-301", "Draft");
+    render(viewOf(301, null, status));
+    const send = screen.getByLabelText("sendMessage");
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(send);
+    fireEvent.keyPress(screen.getByLabelText("assistant.composerDraft"), {
+      key: "Enter",
+      charCode: 13
+    });
+    expect(api.post).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("messageDraft-301")).toBe("Draft");
+  }
+);
+
+test("a failed POST keeps the text and quote through retry and blocks double sends", async () => {
+  const quote = { id: "quoted", body: "Hello", fromMe: false };
+  sessionStorage.setItem("messageDraft-301", "Retry");
+  let fail;
+  api.post.mockReturnValueOnce(
+    new Promise((_, reject) => {
+      fail = reject;
+    })
+  );
+  render(viewOf(301, quote));
+  const send = screen.getByLabelText("sendMessage");
+  fireEvent.click(send);
+  fireEvent.click(send);
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(field()).toHaveValue("Retry");
+  await act(async () => {
+    fail(new Error("offline"));
+  });
+  expect(toastError).toHaveBeenCalled();
+  expect(replySetter).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem("messageDraft-301")).toBe("Retry");
+  await act(async () => {
+    fireEvent.click(send);
+  });
+  expect(api.post).toHaveBeenLastCalledWith(
+    "/messages/301",
+    expect.objectContaining({ body: "Retry", quotedMsg: quote })
+  );
+  expect(field()).toHaveValue("");
+  expect(replySetter).toHaveBeenCalledWith(null);
+});
+
+test("a late success never clears a replacement draft after navigation", async () => {
+  sessionStorage.setItem("messageDraft-301", "Old");
+  let finish;
+  api.post.mockReturnValueOnce(
+    new Promise(resolve => {
+      finish = resolve;
+    })
+  );
+  const r = render(viewOf(301));
+  fireEvent.click(screen.getByLabelText("sendMessage"));
+  r.rerender(viewOf(302));
+  sessionStorage.setItem("messageDraft-301", "New");
+  await act(async () => {
+    finish({});
+  });
+  expect(sessionStorage.getItem("messageDraft-301")).toBe("New");
+});
+
+test("returning before acknowledgement observes the pending request and prevents a duplicate", async () => {
+  sessionStorage.setItem("messageDraft-301", "Old");
+  let finish;
+  api.post.mockReturnValueOnce(
+    new Promise(resolve => {
+      finish = resolve;
+    })
+  );
+  const r = render(viewOf(301));
+  fireEvent.click(screen.getByLabelText("sendMessage"));
+  r.rerender(viewOf(302));
+  r.rerender(viewOf(301));
+  fireEvent.click(screen.getByLabelText("sendMessage"));
+  expect(api.post).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    finish({});
+  });
+  expect(field()).toHaveValue("");
+  expect(sessionStorage.getItem("messageDraft-301")).toBeNull();
 });
 
 test("keeps ticket-owned drafts through A/B/A switches", async () => {

@@ -70,8 +70,6 @@ import MediaSendPreview from "../MediaSendPreview";
 import IntegratedAssistant from "../IntegratedAssistant";
 import useTicketDraft from "../../hooks/useTicketDraft";
 
-const Mp3Recorder = new MicRecorder({ bitRate: 128 });
-
 // The bar of the files that wait to be sent: icon buttons of 48 px plus its
 // own padding.
 const VIEW_MEDIA_BAR_HEIGHT = 68;
@@ -162,7 +160,9 @@ const useStyles = makeStyles(theme => ({
 
   viewMediaName: {
     minWidth: 0,
-    overflowWrap: "anywhere"
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap"
   },
 
   viewMediaIcons: {
@@ -372,7 +372,7 @@ const ActionButtons = props => {
     disableOption
   } = props;
   const classes = useStyles();
-  if (inputMessage) {
+  if (inputMessage && !recording) {
     return (
       <IconButton
         aria-label="sendMessage"
@@ -390,7 +390,7 @@ const ActionButtons = props => {
           aria-label="cancelRecording"
           component="span"
           fontSize="large"
-          disabled={disableOption}
+          disabled={loading}
           onClick={handleCancelAudio}
         >
           <HighlightOffIcon className={classes.cancelAudioIcon} />
@@ -407,7 +407,9 @@ const ActionButtons = props => {
           aria-label="sendRecordedAudio"
           component="span"
           onClick={handleUploadAudio}
-          disabled={disableOption}
+          disabled={
+            loading || ticketStatus === "paused" || ticketStatus === "closed"
+          }
         >
           <CheckCircleOutlineIcon className={classes.sendAudioIcon} />
         </IconButton>
@@ -930,22 +932,38 @@ const MessageInputCustom = props => {
   }, [previewOpen]);
   // A drop made before this composer existed is not for it.
   const handledDrop = useRef(dropRequest?.id);
-  const [inputMessage, setInputMessage] = useTicketDraft(ticketId);
+  const [inputMessage, setInputMessage, sendingText, sendDraft] =
+    useTicketDraft(ticketId);
   const [showEmoji, setShowEmoji] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [busy, setLoading] = useState(false);
+  const loading = busy || sendingText;
   const [recording, setRecording] = useState(false);
   const [percentLoading, setPercentLoading] = useState(0);
   // Zap Komunick: one send of files at a time, and no state change after the
   // composer is gone.
   const sendingMedias = useRef(false);
   const composerMounted = useRef(true);
-  useEffect(
+  useLayoutEffect(
     () => () => {
       composerMounted.current = false;
     },
     []
   );
   const assistantComposer = useRef(null);
+  const capture = useRef(null);
+  const blocked = ticketStatus === "closed" || ticketStatus === "paused";
+  const disableOption = blocked || loading || recording;
+  useLayoutEffect(() => {
+    if (blocked && !sendingMedias.current) {
+      setRecording(false);
+      setLoading(false);
+    }
+    return () => {
+      const session = capture.current;
+      capture.current = null;
+      if (session?.started) session.recorder.stop();
+    };
+  }, [blocked]);
   const prefilledEdit = useRef(null);
 
   const inputRef = useRef();
@@ -967,6 +985,7 @@ const MessageInputCustom = props => {
 
   const useAssistantDraft = (text, sourceTicketId) => {
     if (
+      !composerMounted.current ||
       Number(assistantComposer.current.ticketId) !== Number(sourceTicketId) ||
       assistantComposer.current.blocked
     )
@@ -1008,7 +1027,7 @@ const MessageInputCustom = props => {
       setSocket(socket);
     }
     return () => {
-      socket.disconnect();
+      socket?.disconnect();
     };
   }, [socketManager]);
 
@@ -1032,15 +1051,13 @@ const MessageInputCustom = props => {
     }
 
     if (replyingMessage || editingMessage) {
-      inputRef.current.focus();
+      inputRef.current?.focus();
     }
   }, [replyingMessage, editingMessage, signMessage, user.name]);
 
   useEffect(() => {
-    inputRef.current.focus();
+    inputRef.current?.focus();
     return () => {
-      setShowEmoji(false);
-      setMedias([]);
       setReplyingMessage(null);
       setEditingMessage(null);
     };
@@ -1061,6 +1078,7 @@ const MessageInputCustom = props => {
 
   // Zap Komunick: button, paste and drag and drop share selectAttachments.
   const acceptMedias = fileList => {
+    if (disableOption || sendingMedias.current) return;
     const { files, skipped } = selectAttachments(fileList);
     if (skipped.length) {
       toast.warn(
@@ -1070,8 +1088,7 @@ const MessageInputCustom = props => {
       );
     }
     if (files.length) {
-      setSelectedMedia(0);
-      setMedias(files);
+      setMedias(previous => [...previous, ...files]);
     }
   };
 
@@ -1095,21 +1112,27 @@ const MessageInputCustom = props => {
   // Zap Komunick: one file at a time, in the order chosen, each one after its
   // own compression (helpers/mediaUpload.js). It used to post everything
   // after a fixed 2 seconds, leaving out the images still being compressed.
-  const handleUploadMedia = async e => {
+  const handleUploadMedia = e => {
     e.preventDefault();
+    if (!disableOption) return sendFiles(medias);
+  };
+  const sendFiles = async files => {
     if (sendingMedias.current) return;
     sendingMedias.current = true;
     setLoading(true);
 
-    const total = medias.length;
+    const total = files.length;
     const { sent, pending, error } = await sendMediasInOrder(
-      medias,
+      files,
       (formData, onProgress) =>
         api.post(`/messages/${ticketId}`, formData, {
           onUploadProgress: event =>
             onProgress(event.total ? event.loaded / event.total : 0)
         }),
-      fraction => setPercentLoading(Math.round(fraction * 100))
+      fraction => {
+        if (composerMounted.current)
+          setPercentLoading(Math.round(fraction * 100));
+      }
     );
 
     sendingMedias.current = false;
@@ -1185,9 +1208,7 @@ const MessageInputCustom = props => {
   };
 
   const handleSendMessage = async () => {
-    if (inputMessage.trim() === "") return;
-    //if (disableOption) return
-    setLoading(true);
+    if (disableOption || inputMessage.trim() === "") return;
 
     const message = {
       read: 1,
@@ -1206,75 +1227,93 @@ const MessageInputCustom = props => {
       editingMessage !== null
         ? `/messages/edit/${editingMessage.id}`
         : `/messages/${ticketId}`;
-    api.post(url, message).catch(err => {
+    try {
+      const sent = await sendDraft(() => api.post(url, message));
+      if (!sent || !composerMounted.current) return;
+      setShowEmoji(false);
+      setReplyingMessage(null);
+      setEditingMessage(null);
+      inputRef.current?.focus();
+    } catch (err) {
       toastError(err);
-    });
-
-    setInputMessage("");
-    setShowEmoji(false);
-    setLoading(false);
-    setReplyingMessage(null);
-    setEditingMessage(null);
-    inputRef.current.focus();
+    }
   };
 
   const handleStartRecording = async () => {
-    if (disableOption) return;
+    if (disableOption || capture.current) return;
+    // MicRecorder.start obtains its own stream. Its permission prompt may
+    // finish after this composer was closed, paused or replaced.
+    const session = {
+      recorder: new MicRecorder({ bitRate: 128 }),
+      started: false
+    };
+    capture.current = session;
     setLoading(true);
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
-      await Mp3Recorder.start();
+      await session.recorder.start();
+      if (capture.current !== session) {
+        session.recorder.stop();
+        return;
+      }
+      session.started = true;
       setRecording(true);
       setLoading(false);
       handlePresenceUpdate("recording");
     } catch (err) {
+      const { context, activeStream } = session.recorder;
+      activeStream?.getAudioTracks().forEach(track => track.stop());
+      if (context && context.state !== "closed")
+        await context.close().catch(() => {});
+      if (capture.current !== session) return;
+      capture.current = null;
       toastError(err);
       setLoading(false);
     }
   };
 
   const handleUploadAudio = async () => {
+    const session = capture.current;
+    if (loading || blocked || !session?.started) return;
+    session.started = false;
     setLoading(true);
     handlePresenceUpdate(null);
     try {
-      const [, blob] = await Mp3Recorder.stop().getMp3();
+      const [, blob] = await session.recorder.stop().getMp3();
+      if (capture.current !== session) return;
       if (blob.size < 10000) {
-        setLoading(false);
-        setRecording(false);
+        toast.warn(i18n.t("messagesInput.audioTooShort"));
         return;
       }
-
-      const formData = new FormData();
-      const filename = `audio-record-site-${new Date().getTime()}.mp3`;
-      formData.append("medias", blob, filename);
-      formData.append("body", filename);
-      formData.append("fromMe", true);
-
-      await api.post(`/messages/${ticketId}`, formData);
+      const filename = `audio-record-site-${Date.now()}.mp3`;
+      const audio = new File([blob], filename, { type: "audio/mpeg" });
+      await sendFiles([audio]);
     } catch (err) {
-      toastError(err);
+      if (err.message === "No buffer to send")
+        toast.warn(i18n.t("messagesInput.audioTooShort"));
+      else toastError(err);
+    } finally {
+      if (capture.current === session) {
+        capture.current = null;
+        setRecording(false);
+        setLoading(false);
+      }
     }
-
-    setRecording(false);
-    setLoading(false);
   };
 
-  const handleCancelAudio = async () => {
+  const handleCancelAudio = () => {
+    const session = capture.current;
+    if (!session?.started || loading) return;
+    capture.current = null;
     handlePresenceUpdate(null);
+    setRecording(false);
     try {
-      await Mp3Recorder.stop().getMp3();
-      setRecording(false);
+      session.recorder.stop();
     } catch (err) {
       toastError(err);
     }
   };
 
   const isGroup = showTabGroups && ticket.isGroup;
-  const disableOption =
-    (!isGroup && loading) ||
-    recording ||
-    ticketStatus === "closed" ||
-    ticketStatus === "paused";
 
   // Zap Komunick: files dropped on the conversation or on this field follow
   // the attach button, including when it is disabled.
@@ -1358,8 +1397,11 @@ const MessageInputCustom = props => {
           <IconButton
             aria-label="cancel-upload"
             component="span"
-            disabled={disableOption || loading}
-            onClick={e => setMedias([])}
+            disabled={loading}
+            onClick={() => {
+              setSelectedMedia(0);
+              setMedias([]);
+            }}
           >
             <CancelIcon className={classes.viewMediaIcons} />
           </IconButton>
@@ -1370,7 +1412,10 @@ const MessageInputCustom = props => {
               <LinearWithValueLabel progress={percentLoading} />
             </div>
           ) : (
-            <span className={classes.viewMediaName}>
+            <span
+              className={classes.viewMediaName}
+              title={medias[selectedMedia]?.name}
+            >
               {medias[selectedMedia]?.name}
               {medias.length > 1 &&
                 ` ${i18n.t("messagesInput.moreFiles", {
@@ -1450,7 +1495,7 @@ const MessageInputCustom = props => {
             loading={loading}
             recording={recording}
             ticketStatus={ticketStatus}
-            disabeleOption={disableOption}
+            disableOption={disableOption}
             handleSendMessage={handleSendMessage}
             handleCancelAudio={handleCancelAudio}
             handleUploadAudio={handleUploadAudio}
@@ -1466,7 +1511,7 @@ const MessageInputCustom = props => {
 const ScopedMessageInput = props => {
   const id = Number(props.ticket?.id);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
-  return <MessageInputCustom {...props} />;
+  return <MessageInputCustom key={id} {...props} />;
 };
 
 export default withWidth()(ScopedMessageInput);

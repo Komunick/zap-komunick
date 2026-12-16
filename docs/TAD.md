@@ -764,6 +764,13 @@ Configuração e limites estão em DEPLOY, seção 12. Nenhuma mudança de crede
 
 ### Envio de vários anexos no atendimento
 
+O campo de resposta fica vinculado ao ID da conversa. `useTicketDraft` associa a requisição em curso ao mesmo ID
+até receber a resposta da API, inclusive se a conversa for reaberta. A seleção de arquivos cresce até começar
+o envio. Cada gravação possui uma instância de `MicRecorder`, que solicita a única captura. A troca de conversa
+invalida até permissões em espera. O MP3 pronto passa pelo mesmo envio sequencial dos anexos.
+O servidor verifica a situação com `assertTicketCanSend` no envio manual e na edição, retornando 409 em
+`paused` ou `closed`. Cada `ManagedSocket` remove seus ouvintes de conexão e de prontidão ao desconectar.
+
 O campo de mensagem do atendimento (`components/MessageInputCustom`) envia os arquivos escolhidos por
 `helpers/mediaUpload.js`: um `POST /messages/:ticketId` por arquivo, em sequência e na ordem escolhida. A imagem é
 reduzida (`compressorjs`, qualidade 0,7) logo antes do seu pedido; se a redução falhar, vai o arquivo original. A

@@ -127,6 +127,42 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+test("disposed views cannot subscribe again during reconnect or retain handlers", async () => {
+  select("fixture-A", { id: 101, companyId: 10 });
+  const live = socketManager.GetSocket();
+  const raw = sockets[0];
+  await raw.deliver("ready");
+  const baseline = (await raw.deliver("connect")).length;
+  raw.io.opts.query.r = 1;
+  for (let i = 0; i < 100; i += 1) {
+    const view = socketManager.GetSocket();
+    view.emit("joinChatBox", i);
+    view.disconnect();
+  }
+  live.emit("joinChatBox", "active");
+  const last = socketManager.GetSocket();
+  last.emit("joinChatBox", "last");
+  await raw.deliver("connect");
+  last.disconnect();
+  expect(await raw.deliver("connect")).toHaveLength(baseline);
+  raw.emit.mockClear();
+  expect(await raw.deliver("ready")).toHaveLength(1);
+  expect(raw.emit).toHaveBeenCalledTimes(1);
+  expect(raw.emit).toHaveBeenCalledWith("joinChatBox", "active");
+  expect(await raw.deliver("ready")).toHaveLength(0);
+});
+
+test("leaving before the initial handshake cancels the view's ready callback", async () => {
+  select("fixture-A", { id: 101, companyId: 10 });
+  const view = socketManager.GetSocket();
+  const callback = jest.fn();
+  view.on("ready", callback);
+  view.disconnect();
+  await sockets[0].deliver("ready");
+  expect(callback).not.toHaveBeenCalled();
+  expect(socketManager.socketReady).toBe(true);
+});
+
 test("the handshake tells the server which frontend is running", () => {
   select("fixture-A", { id: 101, companyId: 10 });
   socketManager.GetSocket();

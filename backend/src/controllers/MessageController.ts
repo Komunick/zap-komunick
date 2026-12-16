@@ -3,6 +3,7 @@ import AppError from "../errors/AppError";
 
 import SetTicketMessagesAsRead from "../helpers/SetTicketMessagesAsRead";
 import BindDefaultWhatsapp from "../helpers/BindDefaultWhatsapp";
+import assertTicketCanSend from "../helpers/AssertTicketCanSend";
 import { assertNotImportedMessage } from "../helpers/ImportedMessage";
 import { sanitizeMessageQuotePayload } from "../helpers/MessageQuotePrivacy";
 import { isMessageSignatureRequired } from "../helpers/MessageSignature";
@@ -187,6 +188,7 @@ const storeMessage = async (req: Request, res: Response): Promise<Response> => {
       )
     : undefined;
   const ticket = await ShowTicketService(ticketId, companyId);
+  assertTicketCanSend(ticket);
   const { channel } = ticket;
   if (channel === "whatsapp") {
     // Zap Komunick: answering a ticket without connection uses the default
@@ -202,6 +204,7 @@ const storeMessage = async (req: Request, res: Response): Promise<Response> => {
           companyId
         );
         await ticket.reload();
+        assertTicketCanSend(ticket);
       }
     }
   }

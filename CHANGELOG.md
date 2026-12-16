@@ -108,6 +108,11 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Em conversa pausada ou encerrada, o envio e a edição ficam bloqueados inclusive pelo teclado. Falhas de envio
+  preservam o rascunho e a citação. Voltar à conversa durante o envio não libera outro envio do mesmo texto.
+- Anexos soltos em etapas se somam antes do envio. Muitas etiquetas passam a rolar sem encobrir os botões.
+  O gravador libera o microfone ao sair, avisa quando o áudio é curto e permite reenviar uma gravação que falhou.
+- Sair da conversa remove os ouvintes de reconexão, mesmo se a conexão ainda não estiver pronta.
 - Conversa iniciada pelo próprio atendente podia não aparecer na lista dele: o aviso em tempo real só chegava aos
   administradores. Enquanto nenhuma mensagem fosse enviada ou recebida, sair da conversa obrigava a pesquisar o cliente
   de novo. Agora ela entra na lista do responsável assim que é aberta (RF-028).
