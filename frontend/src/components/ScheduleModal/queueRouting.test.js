@@ -282,3 +282,61 @@ it("opens and saves the same civil time and calendar zone across browser zones",
     )
   );
 });
+
+function openFailed(deliveryStage) {
+  api.get.mockResolvedValueOnce({
+    data: {
+      id: 23,
+      ticketId: 34,
+      queueId: fiscal.id,
+      contactId: contact.id,
+      contact,
+      body: "Falha de teste",
+      sentAt: null,
+      status: "ERRO",
+      deliveryStage,
+      sendAt: "2027-01-11T13:30:00Z",
+      recurrence: "daily",
+      saveMessage: true
+    }
+  });
+  renderModal({ scheduleId: 23 });
+}
+it("offers an explicit one-off retry only before dispatch", async () => {
+  openFailed("ready");
+  const retry = await screen.findByRole("button", {
+    name: "Reagendar uma vez"
+  });
+  fireEvent.change(document.querySelector('input[name="sendAt"]'), {
+    target: { value: "2099-01-01T10:00" }
+  });
+  fireEvent.click(retry);
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith(
+      "/schedules/23",
+      expect.objectContaining({
+        reschedule: true,
+        saveMessage: true,
+        sendAt: "2099-01-01T10:00",
+        recurrence: "none"
+      })
+    )
+  );
+});
+it.each(["accepted", "partial", "sending", null])(
+  "does not repeat a %s delivery from the UI",
+  async stage => {
+    openFailed(stage);
+    await screen.findByDisplayValue("Falha de teste");
+    expect(
+      screen.queryByRole("button", { name: "Reagendar uma vez" })
+    ).toBeNull();
+    expect(
+      await screen.findByText(/Confira o histórico da conversa/)
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.submit(getBody().form);
+    });
+    expect(api.put).not.toHaveBeenCalled();
+  }
+);

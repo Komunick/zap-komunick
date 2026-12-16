@@ -109,7 +109,8 @@ const stored = {
   sendAt: new Date(payload.sendAt),
   recurrence: "daily",
   recurrenceAnchorAt: new Date(payload.sendAt),
-  update: jest.fn(),
+  status: "PENDENTE",
+  updatedAt: new Date(payload.sendAt),
   reload: jest.fn()
 };
 
@@ -176,6 +177,7 @@ describe("schedule route persistence through the HTTP controller", () => {
     });
     (Schedule.findAll as jest.Mock).mockImplementation(async () => inserted);
     (ShowService as jest.Mock).mockResolvedValue({ ...stored });
+    (Schedule.update as jest.Mock).mockResolvedValue([1]);
   });
 
   it("stores a civil send time and end date with their calendar zone", async () => {
@@ -309,13 +311,16 @@ describe("schedule route persistence through the HTTP controller", () => {
   it("allows a body edit while preserving the linked sender", async () => {
     await update({ body: "Texto novo de teste", ticketId: "61" }, res);
 
-    expect(stored.update).toHaveBeenCalledWith(
+    expect(Schedule.update).toHaveBeenCalledWith(
       expect.objectContaining({
         body: "Texto novo de teste",
         contactId: 101,
         queueId: 31,
         routingMode: "ticket_queue",
         recurrenceAnchorAt: stored.recurrenceAnchorAt
+      }),
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 1, status: "PENDENTE" })
       })
     );
   });
@@ -329,14 +334,14 @@ describe("schedule route persistence through the HTTP controller", () => {
     await expect(update(data, res)).rejects.toMatchObject({
       message: "ERR_SCHEDULE_TICKET_CONTEXT"
     });
-    expect(stored.update).not.toHaveBeenCalled();
+    expect(Schedule.update).not.toHaveBeenCalled();
   });
 
   it("rejects a legacy cross-company owner before updating", async () => {
     await expect(update({ userId: 21 }, res)).rejects.toMatchObject({
       statusCode: 403
     });
-    expect(stored.update).not.toHaveBeenCalled();
+    expect(Schedule.update).not.toHaveBeenCalled();
   });
 
   it("keeps a deleted ticket distinguishable from a standalone schedule", async () => {
@@ -347,7 +352,7 @@ describe("schedule route persistence through the HTTP controller", () => {
     await expect(update({ body: "Texto novo" }, res)).rejects.toMatchObject({
       message: "ERR_SCHEDULE_TICKET_CONTEXT"
     });
-    expect(stored.update).not.toHaveBeenCalled();
+    expect(Schedule.update).not.toHaveBeenCalled();
   });
 
   it("requires current admin authorization for edits", async () => {
@@ -367,11 +372,74 @@ describe("schedule route persistence through the HTTP controller", () => {
     await expect(update({ body: "Texto novo" }, res)).rejects.toMatchObject({
       message: "ERR_SCHEDULE_QUEUE_REQUIRED"
     });
-    expect(stored.update).not.toHaveBeenCalled();
+    expect(Schedule.update).not.toHaveBeenCalled();
     await update({ queueId: 32 }, res);
-    expect(stored.update).toHaveBeenCalledWith(
-      expect.objectContaining({ queueId: 32, routingMode: "queue" })
+    expect(Schedule.update).toHaveBeenCalledWith(
+      expect.objectContaining({ queueId: 32, routingMode: "queue" }),
+      expect.anything()
     );
+  });
+
+  it("enables saving to history on a pending occurrence", async () => {
+    await update({ saveMessage: true }, res);
+    expect(Schedule.update).toHaveBeenCalledWith(
+      expect.objectContaining({ saveMessage: true }),
+      expect.anything()
+    );
+  });
+  it("reschedules only confirmed pre-dispatch errors as a single occurrence", async () => {
+    const failed = { ...stored, status: "ERRO", deliveryStage: "ready" };
+    (ShowService as jest.Mock).mockResolvedValue(failed);
+    const data = { sendAt: "2099-01-01T10:00:00Z", saveMessage: false };
+    await expect(update(data, res)).rejects.toMatchObject({ statusCode: 409 });
+    await update({ ...data, reschedule: true }, res);
+    expect(Schedule.update).toHaveBeenCalledTimes(1);
+    expect(Schedule.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "PENDENTE",
+        saveMessage: false,
+        sendAt: new Date(data.sendAt),
+        recurrence: "none",
+        recurrenceAnchorAt: null
+      }),
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: "ERRO",
+          sentAt: null,
+          deliveryStage: "ready",
+          recurrencePending: false
+        })
+      })
+    );
+    (Schedule.update as jest.Mock).mockResolvedValueOnce([0]);
+    await expect(
+      update({ ...data, reschedule: true }, res)
+    ).rejects.toMatchObject({ statusCode: 409 });
+  });
+  it.each([null, "partial", "sending", "accepted"])(
+    "blocks retry of %s delivery",
+    async deliveryStage => {
+      (ShowService as jest.Mock).mockResolvedValue({
+        ...stored,
+        status: "ERRO",
+        deliveryStage
+      });
+      await expect(
+        update({ reschedule: true, sendAt: "2099-01-01T10:00:00Z" }, res)
+      ).rejects.toMatchObject({ statusCode: 409 });
+      expect(Schedule.update).not.toHaveBeenCalled();
+    }
+  );
+  it("rejects an overdue retry", async () => {
+    (ShowService as jest.Mock).mockResolvedValue({
+      ...stored,
+      status: "ERRO",
+      deliveryStage: "ready"
+    });
+    await expect(
+      update({ reschedule: true, sendAt: "2001-01-01T10:00:00Z" }, res)
+    ).rejects.toMatchObject({ message: "ERR_SCHEDULE_FUTURE" });
+    expect(Schedule.update).not.toHaveBeenCalled();
   });
 
   it("carries both references and the route mode into the next occurrence", async () => {

@@ -205,7 +205,8 @@ const ScheduleModal = ({
             : (data?.queueId ?? defaultQueueId),
           ...(data && {
             sendAt: localFields(data.sendAt, zone),
-            recurrence: data.recurrence || "none",
+            recurrence:
+              data.status === "ERRO" ? "none" : data.recurrence || "none",
             recurrenceEndAt: data.recurrenceEndAt
               ? localFields(data.recurrenceEndAt, zone).slice(0, 10)
               : ""
@@ -246,8 +247,16 @@ const ScheduleModal = ({
   const queueRequired = schedule?.routingMode === "queue" || queues.length > 0;
   const findQueue = id => queues.find(queue => queue.id === id);
 
+  const failed = schedule?.status === "ERRO";
+  const canSubmit =
+    !scheduleId ||
+    (!schedule?.sentAt &&
+      !schedule?.recurrencePending &&
+      (failed
+        ? schedule.deliveryStage === "ready"
+        : ["PENDENTE", "AGENDADA"].includes(schedule?.status)));
   const handleSaveSchedule = async values => {
-    if (uploadBlockedRef.current) return;
+    if (uploadBlockedRef.current || !canSubmit) return;
     // The server resolves the civil time in the selected calendar zone.
     const recurrenceEndAt =
       values.recurrence !== "none" && values.recurrenceEndAt
@@ -261,6 +270,7 @@ const ScheduleModal = ({
         : { contactIds, tagId: tagId || null };
     const scheduleData = {
       ...recipients,
+      ...(failed && { reschedule: true }),
       body: values.body,
       saveMessage: values.saveMessage,
       sendAt: values.sendAt,
@@ -315,6 +325,15 @@ const ScheduleModal = ({
           {({ touched, errors, isSubmitting, values, setFieldValue }) => (
             <Form>
               <DialogContent dividers>
+                {failed && (
+                  <p role="status">
+                    {i18n.t(
+                      canSubmit
+                        ? "scheduleExtras.retryHelp"
+                        : "scheduleExtras.verifyDelivery"
+                    )}
+                  </p>
+                )}
                 {/* Zap Komunick: a new schedule can go to several contacts or a tag */}
                 {ticketLinked ? (
                   <TextField
@@ -472,6 +491,7 @@ const ScheduleModal = ({
                     margin="dense"
                     label={i18n.t("recurrence.label")}
                     name="recurrence"
+                    disabled={failed}
                     fullWidth
                   >
                     {["none", "daily", "weekly", "monthly", "yearly"].map(
@@ -543,7 +563,7 @@ const ScheduleModal = ({
                   onBlockedChange={blockUpload}
                   mediaPath={values.mediaPath}
                   mediaName={values.mediaName}
-                  disabled={Boolean(schedule.sentAt)}
+                  disabled={!canSubmit || isSubmitting}
                   onChange={({ mediaPath, mediaName }) => {
                     setFieldValue("mediaPath", mediaPath);
                     setFieldValue("mediaName", mediaName);
@@ -559,7 +579,7 @@ const ScheduleModal = ({
                 >
                   {i18n.t("scheduleModal.buttons.cancel")}
                 </Button>
-                {(schedule.sentAt === null || schedule.sentAt === "") && (
+                {canSubmit && (
                   <Button
                     type="submit"
                     color="primary"
@@ -574,9 +594,11 @@ const ScheduleModal = ({
                     variant="contained"
                     className={classes.btnWrapper}
                   >
-                    {scheduleId
-                      ? `${i18n.t("scheduleModal.buttons.okEdit")}`
-                      : `${i18n.t("scheduleModal.buttons.okAdd")}`}
+                    {failed
+                      ? i18n.t("scheduleExtras.retry")
+                      : scheduleId
+                        ? `${i18n.t("scheduleModal.buttons.okEdit")}`
+                        : `${i18n.t("scheduleModal.buttons.okAdd")}`}
                     {isSubmitting && (
                       <CircularProgress
                         size={24}

@@ -13,7 +13,18 @@ const DeleteService = async (
     throw new AppError("ERR_NO_SCHEDULE_FOUND", 404);
   }
 
-  await schedule.destroy();
+  // Never remove the only durable record of an in-flight dispatch.
+  if (schedule.status === "ENVIANDO" || schedule.recurrencePending)
+    throw new AppError("ERR_SCHEDULE_CHANGED", 409);
+  const count = await Schedule.destroy({
+    where: {
+      id: schedule.id,
+      companyId,
+      status: schedule.status,
+      updatedAt: schedule.updatedAt
+    }
+  });
+  if (!count) throw new AppError("ERR_SCHEDULE_CHANGED", 409);
 };
 
 export default DeleteService;
