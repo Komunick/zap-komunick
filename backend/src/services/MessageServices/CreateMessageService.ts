@@ -1,4 +1,5 @@
 import { checkCompanyCompliant } from "../../helpers/CheckCompanyCompliant";
+import sequelize from "../../database";
 import { getIO } from "../../libs/socket";
 import Contact from "../../models/Contact";
 import Message from "../../models/Message";
@@ -21,15 +22,18 @@ interface MessageData {
   ack?: number;
   queueId?: number;
   channel?: string;
+  isEdited?: boolean;
 }
 interface Request {
   messageData: MessageData;
   companyId: number;
   skipWebsocket?: boolean;
+  lastMessage?: string;
 }
 
 export const websocketCreateMessage = async (
-  message: Message
+  message: Message,
+  action: "create" | "update" = "create"
 ): Promise<void> => {
   const io = getIO();
   await emitTicketContext(
@@ -37,7 +41,7 @@ export const websocketCreateMessage = async (
     message.ticketId,
     `company-${message.companyId}-appMessage`,
     {
-      action: "create",
+      action,
       message,
       ticket: message.ticket,
       contact: message.ticket.contact
@@ -74,14 +78,36 @@ const updateUnansweredSince = async (message: Message) => {
 const CreateMessageService = async ({
   messageData,
   companyId,
-  skipWebsocket
-}: Request): Promise<Message> => {
-  const isNewMessage = !(await Message.findOne({
-    where: { id: messageData.id, ticketId: messageData.ticketId },
-    attributes: ["id"]
-  }));
-
-  await Message.upsert({ ...messageData, companyId });
+  skipWebsocket,
+  lastMessage
+}: Request): Promise<Message | null> => {
+  const { id, ticketId } = messageData;
+  const edit = messageData.isEdited === true;
+  // The database key (id, ticketId) arbitrates concurrent deliveries,
+  // including workers in different processes. A replay cannot replace ACK,
+  // read state or edited content, increment the badge, or send a new event.
+  const changed = await sequelize.transaction(async transaction => {
+    if (edit) {
+      const [updated] = await Message.update(
+        { body: messageData.body, isEdited: true },
+        { where: { id, ticketId, companyId }, transaction }
+      );
+      return updated > 0;
+    }
+    const [, created] = await Message.findOrCreate({
+      where: { id, ticketId },
+      defaults: { ...messageData, companyId },
+      transaction
+    });
+    if (!created) return false;
+    const options = { where: { id: ticketId, companyId }, transaction };
+    if (!messageData.fromMe && !messageData.read)
+      await Ticket.increment("unreadMessages", options);
+    if (lastMessage !== undefined)
+      await Ticket.update({ lastMessage }, options);
+    return true;
+  });
+  if (!changed) return null;
 
   const message = await Message.findOne({
     where: {
@@ -129,6 +155,7 @@ const CreateMessageService = async ({
     ]
   });
 
+  if (!message) throw new Error("ERR_CREATING_MESSAGE");
   await message.ticket.contact.update({ presence: "available" });
   await message.ticket.contact.reload();
 
@@ -136,12 +163,8 @@ const CreateMessageService = async ({
     await message.update({ queueId: message.ticket.queueId });
   }
 
-  if (isNewMessage) {
+  if (!edit) {
     await updateUnansweredSince(message);
-  }
-
-  if (!message) {
-    throw new Error("ERR_CREATING_MESSAGE");
   }
 
   if (!(await checkCompanyCompliant(companyId))) {
@@ -151,7 +174,7 @@ const CreateMessageService = async ({
   const io = getIO();
 
   if (!skipWebsocket) {
-    await websocketCreateMessage(message);
+    await websocketCreateMessage(message, edit ? "update" : "create");
   }
 
   io.to(`company-${companyId}-mainchannel`).emit(

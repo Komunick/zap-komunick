@@ -49,9 +49,12 @@ jest.mock("../../models/Contact", () => ({ findOne: jest.fn() }));
 jest.mock("../../models/Message", () => ({
   findOne: jest.fn(),
   findAll: jest.fn(),
-  upsert: jest.fn()
+  update: jest.fn(),
+  findOrCreate: jest.fn()
 }));
 jest.mock("../../models/Ticket", () => ({
+  increment: jest.fn(),
+  update: jest.fn(),
   findOne: jest.fn(),
   create: jest.fn()
 }));
@@ -298,10 +301,24 @@ beforeEach(() => {
     tickets.push(ticket);
     return ticket;
   });
-  (Message.upsert as jest.Mock).mockImplementation(async data => {
-    const ticket = tickets.find(candidate => candidate.id === data.ticketId);
-    messages.set(data.id, row({ queueId: null, ...data, ticket }));
-  });
+  (Ticket.increment as jest.Mock).mockImplementation(async (name, { where }) =>
+    tickets
+      .find(t => t.id === where.id && t.companyId === where.companyId)
+      .increment(name)
+  );
+  (Ticket.update as jest.Mock).mockImplementation(async (patch, { where }) =>
+    tickets
+      .find(t => t.id === where.id && t.companyId === where.companyId)
+      .update(patch)
+  );
+  (Message.findOrCreate as jest.Mock).mockImplementation(
+    async ({ defaults: data }) => {
+      if (messages.has(data.id)) return [messages.get(data.id), false];
+      const ticket = tickets.find(candidate => candidate.id === data.ticketId);
+      messages.set(data.id, row({ queueId: null, ...data, ticket }));
+      return [messages.get(data.id), true];
+    }
+  );
   (Message.findOne as jest.Mock).mockImplementation(async ({ where }) => {
     const ids =
       typeof where.id === "string" ? [where.id] : where.id?.[Op.or] || [];
@@ -835,3 +852,40 @@ describe("campaign replies", () => {
     expect(campaignQueue.add).not.toHaveBeenCalled();
   });
 });
+
+it.each([true, false])(
+  "counts and emits a WhatsApp id once, concurrent=%s",
+  async concurrent => {
+    Object.assign(tickets[0], {
+      queueId: incomingQueueId,
+      userId: newOwnerId,
+      chatbot: false,
+      queueOptionId: null,
+      unreadMessages: 0
+    });
+    if (concurrent) await Promise.all([receive(), receive()]);
+    else {
+      await receive();
+      Object.assign(messages.get("inbound-fixture"), {
+        ack: 4,
+        read: true,
+        body: "edited"
+      });
+      await receive();
+      expect(messages.get("inbound-fixture")).toMatchObject({
+        ack: 4,
+        read: true,
+        body: "edited"
+      });
+    }
+    expect(tickets[0].unreadMessages).toBe(1);
+    expect(Ticket.increment).toHaveBeenCalledTimes(1);
+    expect(
+      newSubscriber.emit.mock.calls.filter(
+        ([, payload]) =>
+          payload.message?.id === "inbound-fixture" &&
+          payload.action === "create"
+      )
+    ).toHaveLength(1);
+  }
+);

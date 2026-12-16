@@ -817,16 +817,14 @@ export const verifyMediaMessage = async (
     dataJson: JSON.stringify(msg)
   };
 
-  await ticket.update({
-    lastMessage: body || filename ? `📎 ${filename}` : ""
-  });
-
   const newMessage = await CreateMessageService({
+    lastMessage: `📎 ${filename}`.slice(0, 255),
     messageData,
     companyId: ticket.companyId,
     skipWebsocket
   });
 
+  if (newMessage === null) return null;
   if (!msg.key.fromMe && ticket.status === "closed") {
     await updateTicket(ticket, { status: "pending" });
     await ticket.reload({
@@ -896,16 +894,14 @@ export const verifyMessage = async (
     isEdited: false
   };
 
-  await ticket.update({
-    lastMessage: body.substring(0, 255).replace(/\n/g, " ")
-  });
-
   const newMessage = await CreateMessageService({
+    lastMessage: (body || "").substring(0, 255).replace(/\n/g, " "),
     messageData,
     companyId: ticket.companyId,
     skipWebsocket
   });
 
+  if (newMessage === null) return null;
   if (!msg.key.fromMe && ticket.status === "closed") {
     await updateTicket(ticket, { status: "pending" });
     await ticket.reload({
@@ -963,7 +959,10 @@ export const verifyEditedMessage = async (
 
   if (!editedText) return;
 
-  const editedMsg = await Message.findByPk(msgId);
+  const editedMsg = await Message.findOne({
+    where: { id: msgId, ticketId: ticket.id, companyId: ticket.companyId }
+  });
+  if (!editedMsg || editedMsg.body === editedText) return;
   const messageData = {
     id: editedMsg.id,
     ticketId: editedMsg.ticketId,
@@ -1010,7 +1009,9 @@ export const verifyEditedMessage = async (
 };
 
 const markEditedMessageWithError = async (ticket: Ticket, msgId: string) => {
-  const editedMsg = await Message.findByPk(msgId);
+  const editedMsg = await Message.findOne({
+    where: { id: msgId, ticketId: ticket.id, companyId: ticket.companyId }
+  });
   if (!editedMsg) {
     return;
   }
@@ -2004,7 +2005,8 @@ const handleMessage = async (
       startInboundQueue
     } = await FindOrCreateTicketService(contact, wbot.id!, companyId, {
       groupContact,
-      incrementUnread: !msg.key.fromMe,
+      // Unread state is updated atomically with the first message insert.
+      incrementUnread: false,
       findOnly,
       inboundQueueIds: msg.key.fromMe
         ? undefined
@@ -2150,6 +2152,7 @@ const handleMessage = async (
       });
     }
 
+    if (newMessage === null) return;
     const publishInboundChange = async () => {
       try {
         if (queueRepaired) {
