@@ -679,6 +679,9 @@ const pt = {
     }
   },
   scheduleExtras: {
+    discardFailed: "Continuar sem anexo",
+    uploadFailed:
+      "O anexo não foi enviado. Selecione o arquivo novamente ou continue sem anexo.",
     contacts: "Contatos",
     queueHelper: "Selecione a fila que deve enviar a mensagem.",
     queueUnavailable: "Fila indisponível",
@@ -1432,6 +1435,9 @@ const en = {
     }
   },
   scheduleExtras: {
+    discardFailed: "Continue without attachment",
+    uploadFailed:
+      "Upload failed. Select the file again or continue without it.",
     contacts: "Contacts",
     queueHelper: "Choose the queue that should send the message.",
     queueUnavailable: "Queue unavailable",
@@ -2189,6 +2195,9 @@ const es = {
     }
   },
   scheduleExtras: {
+    discardFailed: "Continuar sin archivo",
+    uploadFailed:
+      "No se pudo subir el archivo. Selecciónelo de nuevo o continúe sin él.",
     contacts: "Contactos",
     queueHelper: "Selecciona la cola que debe enviar el mensaje.",
     queueUnavailable: "Cola no disponible",

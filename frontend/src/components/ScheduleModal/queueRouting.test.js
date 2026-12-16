@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -180,4 +181,69 @@ it("lets the server resolve the queue when editing a legacy ticket schedule", as
     )
   );
   expect(api.put.mock.calls[0][1]).not.toHaveProperty("queueId");
+});
+
+async function composeWithFile() {
+  const modal = renderModal({
+    ticketId: 34,
+    ticketQueueId: fiscal.id,
+    ticketQueueName: fiscal.name,
+    contactId: contact.id,
+    contactName: contact.name
+  });
+  await screen.findByLabelText("Fila");
+  fireEvent.change(getBody(), { target: { value: "Segue o documento" } });
+  fireEvent.change(document.querySelector('input[type="file"]'), {
+    target: {
+      files: [new File(["pdf"], "boleto.pdf", { type: "application/pdf" })]
+    }
+  });
+  return {
+    ...modal,
+    submit: screen.getByRole("button", { name: "Adicionar" })
+  };
+}
+
+it("blocks both buttons and native submission until the upload is complete", async () => {
+  let finish;
+  api.post.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve;
+      })
+  );
+  const { submit, onClose } = await composeWithFile();
+  expect(submit).toBeDisabled();
+  await act(async () => {
+    fireEvent.submit(submit.form);
+  });
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
+  const file = {
+    mediaPath: "media-persistant/8/a/boleto.pdf",
+    mediaName: "boleto.pdf"
+  };
+  await act(async () => {
+    finish({ data: file });
+  });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(
+      "/schedules",
+      expect.objectContaining(file)
+    )
+  );
+});
+
+it("keeps a failed upload blocked until the user explicitly drops it or selects another file", async () => {
+  api.post.mockRejectedValueOnce(new Error("upload"));
+  const { submit } = await composeWithFile();
+  const discard = await screen.findByRole("button", {
+    name: "Continuar sem anexo"
+  });
+  expect(submit).toBeDisabled();
+  expect(getBody()).toHaveValue("Segue o documento");
+  fireEvent.click(discard);
+  expect(submit).toBeEnabled();
 });

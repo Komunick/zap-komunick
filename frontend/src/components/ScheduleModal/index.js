@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 
 import * as Yup from "yup";
 import { Formik, Form, Field } from "formik";
@@ -118,6 +118,12 @@ const ScheduleModal = ({
   const [schedule, setSchedule] = useState(null);
   const [contacts, setContacts] = useState([]);
   const [queues, setQueues] = useState([]);
+  const [uploadBlocked, setUploadBlocked] = useState(false);
+  const uploadBlockedRef = useRef(false);
+  const blockUpload = value => {
+    uploadBlockedRef.current = value;
+    setUploadBlocked(value);
+  };
   const [loadFailed, setLoadFailed] = useState(false);
   const [timezone, setTimezone] = useState(
     Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -129,6 +135,7 @@ const ScheduleModal = ({
     let active = true;
     setSchedule(null);
     setLoadFailed(false);
+    blockUpload(false);
 
     const load = async () => {
       try {
@@ -215,6 +222,7 @@ const ScheduleModal = ({
   const findQueue = id => queues.find(queue => queue.id === id);
 
   const handleSaveSchedule = async values => {
+    if (uploadBlockedRef.current) return;
     const [datePart, timePart] = values.sendAt.split("T");
     const [year, month, day] = datePart.split("-");
     const [hour, minute] = timePart.split(":");
@@ -566,6 +574,7 @@ const ScheduleModal = ({
                   />
                 </div>
                 <ScheduleAttachment
+                  onBlockedChange={blockUpload}
                   mediaPath={values.mediaPath}
                   mediaName={values.mediaName}
                   disabled={Boolean(schedule.sentAt)}
@@ -589,6 +598,7 @@ const ScheduleModal = ({
                     type="submit"
                     color="primary"
                     disabled={
+                      uploadBlocked ||
                       isSubmitting ||
                       (ticketLinked
                         ? !schedule.ticketId
