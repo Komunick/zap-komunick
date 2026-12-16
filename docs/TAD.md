@@ -36,7 +36,7 @@ do upstream para facilitar a mesclagem de novas versões.
 
 **Percurso principal:**
 - SLA: `MessageServices/CreateMessageService` marca `Tickets.unansweredSince` na primeira mensagem nova do cliente e
-  limpa na mensagem da empresa quando o atendimento está `open`; `UpdateTicketService` e o fechamento em massa da
+  limpa em conversa individual quando o SuperChat confirma uma resposta manual em `open`. O serviço de atualização e o fechamento em massa da
   conexão limpam ao fechar. `GET /sla` lê os atendimentos `open`/`pending` com o início do ciclo atual
   (`TicketTraking` sem `finishedAt`) e monta o painel com `buildSlaPanel`. A lista de atendimentos recebe
   `unansweredSince` em todo payload de ticket (REST e socket) e calcula o selo no navegador com o prazo lido da
@@ -170,8 +170,11 @@ Stitch entra como tokens: `sidebar*` (menu preto, igual nos dois temas), `accent
   hoje; até 366; 400 com `ERR_METRICS_*`), preenche os dias vazios e monta o mapa 7×24. `MetricsService` faz consultas
   SQL com parâmetros sobre `TicketTraking` (um ciclo por linha; `waitTime` e `serviceTime` são colunas geradas) junto de
   `Tickets` (sem grupos; fila do atendimento), contando abertos por `createdAt`, finalizados por `finishedAt`, espera e
-  "no prazo" por `startedAt` (`waitTime` até `slaMinutes`), dias e horas no fuso `TZ` do backend; novos contatos em
+  aceite no prazo por `startedAt` (`waitTime` até `slaMinutes`), dias e horas no fuso `TZ` do backend, novos contatos em
   `Contacts` e notas em `UserRatings`. Sem tabela nova.
+- A migração `20261216143000` adiciona `firstInboundAt` e `firstHumanResponseAt` a `TicketTraking`. O relatório
+  mede o intervalo entre elas nos ciclos com primeira entrada no período. Considera o ciclo na taxa após resposta,
+  término ou vencimento do prazo aplicável. Não estima resposta a partir de aceite ou de `fromMe` histórico.
 - `GET /queue` (RF-019): `AuthorizeQueueListService` recarrega o ator por id e empresa, selecionando somente
   `id/companyId/profile/super`, e recusa vínculo, perfil ou privilégio divergentes da sessão. `QueueScopeRules`
   valida `companyId` como uma única string decimal canônica de inteiro positivo seguro. Sem parâmetro, a listagem
@@ -205,8 +208,11 @@ Stitch entra como tokens: `sidebar*` (menu preto, igual nos dois temas), `accent
   A contagem usa contatos distintos para que a associação com várias etiquetas não gere páginas extras.
 
 **Integridade:**
-- `unansweredSince` só muda com mensagem nova: `CreateMessageService` confere se a mensagem já existia antes do
-  `upsert`, então edições e reações de mensagens antigas não reiniciam a espera.
+- Edições, reações e reapresentações de mensagens antigas não reiniciam a espera. Só a primeira entrada do ciclo
+  registra `firstInboundAt`. Texto, anexo ou encaminhamento manual confirmado pode marcar a primeira resposta.
+- Os prazos de automação são inteiros de 0 a 525600 minutos. A triagem mantém a faixa própria. Valores antigos
+  inválidos são ignorados com aviso. O serviço valida a versão, o estado e o destino da conversa sob bloqueio
+  antes de gravar a mudança automática e o acompanhamento. Os efeitos externos ocorrem após a confirmação.
 - O responsável da carteira é validado na mesma empresa e só pela rota de administrador; a edição comum de contato não
   grava `walletUserId`.
 - `SyncTagsService` busca atendimento e contato com `companyId` e só associa etiquetas da mesma empresa; ids enviados
@@ -428,7 +434,8 @@ antes um índice em `Messages (ticketId, queueId, createdAt)`.
 `PUT /tickets/:id` aceita `transferNote` e
 `transferMessageIds`: se a fila ou o atendente mudou, `CreateTransferNoteService` grava uma `Message` com
 `mediaType` = `transferNote` (id `ZKNOTE…`, `fromMe`, `read`), texto e cópia das mensagens citadas em `dataJson`
-(só do atendimento transferido, `helpers/TransferNote` limita tamanho e quantidade), e emite o `appMessage` normal. Ela não passa
+(só do atendimento transferido, `helpers/TransferNote` limita tamanho e quantidade) na mesma transação da mudança de
+responsável. O evento `appMessage` e a saudação opcional ocorrem após a confirmação. A nota não passa
 pelo `CreateMessageService` (não mexe em `unansweredSince`) nem pelo envio do WhatsApp, e não altera
 `Ticket.lastMessage`. O frontend desenha `transferNote` como cartão interno, sem menu de ações.
 

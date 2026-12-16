@@ -95,9 +95,9 @@ pessoa, destacando o que passou do prazo. Inspiração: "Módulo SLA" do ZapCont
 **Regras importantes:**
 - O prazo é definido pela empresa em Configurações ("Prazo de SLA", em minutos). Vale 0 (desligado) até o gestor
   definir; com 0 nada aparece como estourado.
-- A espera começa na primeira mensagem do cliente ainda não respondida. Mensagem enviada pela empresa só conta como
-  resposta quando um atendente está com o atendimento (status "em atendimento"); mensagens do chatbot e da fila não
-  param o relógio. Fechar o atendimento zera a espera. Enquanto o chatbot conduz a conversa, o atendimento não conta
+- A espera começa na primeira mensagem do cliente ainda não respondida. Em conversa individual, o primeiro envio
+  manual confirmado pelo SuperChat em atendimento aberto conta como resposta. Aceitar, transferir e enviar mensagens
+  automáticas não param o relógio. Fechar o atendimento zera a espera. Enquanto o chatbot conduz a conversa, o atendimento não conta
   como "aguardando resposta".
 - Estourado: espera maior que o prazo (exatamente no prazo ainda está no prazo).
 - Antigo: atendimento aberto há mais horas do que o limite configurado ("Alerta de antigos", em horas). O padrão é
@@ -424,6 +424,9 @@ regras de quando se trata um por um.
   (motivo e observação valem para todos; o motivo é exigido quando há motivos cadastrados; o cliente não recebe a
   pesquisa de avaliação).
 - A ação adicional **Etiquetar** segue as regras do RF-019.
+- O destinatário precisa ter acesso à fila no momento da transferência. A escolha de uma pessoa remove uma fila
+  incompatível no formulário. A transferência direta abre o pendente para ela. A transferência só para a fila
+  mantém o atendimento aguardando.
 - Até 100 atendimentos por vez. Cada um passa pelas mesmas permissões e regras do atendimento individual; o que não
   puder ser alterado (situação mudou, sem permissão, falta de motivo) é contado à parte e os demais seguem.
 - Trocar de visão ou concluir a ação sai da seleção.
@@ -501,8 +504,10 @@ sem montar planilha.
 
 - Página "Métricas" (menu Gerência, só administradores), com período em botões (7, 30, 90 dias ou personalizado, até
   366 dias) e filtros de fila e de atendente.
-- Indicadores: atendimentos abertos no período, finalizados, tempo médio de espera, tempo médio de atendimento,
-  respondidos no prazo do SLA (desligado quando o prazo está desligado), novos contatos e nota média das avaliações.
+- Indicadores de abertura, finalização, espera, atendimento, novos contatos e nota média. Painel e CSV separam
+  aceite no prazo da primeira resposta humana no prazo e exibem o tempo até essa resposta. O cálculo de resposta
+  considera a primeira entrada do ciclo e ignora históricos sem marcação confiável. Sem prazo de SLA, os percentuais
+  de cumprimento ficam desativados.
 - Atendimentos por dia (abertos e finalizados), tabela por fila e por atendente (atendimentos, finalizados, espera e
   atendimento médios, no prazo, nota), motivos de finalização com a porcentagem e mapa dos horários de maior
   movimento (dia da semana por hora, no fuso de São Paulo).
@@ -906,8 +911,8 @@ não é dessa fila os atendimentos e as mensagens de outras filas.
     enviada pelo atendimento que a pessoa tem aberto. Reagir, editar, apagar, encaminhar e ver o histórico de edição
     continuam dependendo do atendimento da mensagem e são recusados; por isso o menu dessas mensagens mostra só
     **Responder**, com o aviso "Atendimento fora do seu setor: dá para ler e responder citando".
-  - A nota de transferência ("Contexto para o setor") é gravada depois da transferência, com o setor que recebe:
-    fica com ele, e quem transferiu não a lê de volta no histórico.
+  - A nota de transferência ("Contexto para o setor") é gravada na mesma transação, com o setor que recebe.
+    Ela fica com o setor de destino e quem transferiu não a lê de volta no histórico.
   - No histórico, um atendimento do cliente que ainda não foi resolvido aparece como "Atendimento em andamento #N"
     em vez de "Atendimento anterior". A divisória de um atendimento que saiu do setor da pessoa, aberto ou já
     resolvido, mostra a fila, o canal e o atendente atuais dele, como em RF-026 (a regra por setor esconde mensagens,
