@@ -16,7 +16,6 @@ import {
 } from "../helpers/BulkTicketActions";
 import { parseTicketFilters } from "../helpers/TicketFilters";
 import { parseTransferNote } from "../helpers/TransferNote";
-import CreateTransferNoteService from "../services/MessageServices/CreateTransferNoteService";
 import SyncTagService from "../services/TagServices/SyncTagsService";
 import Tag from "../models/Tag";
 import { GetCompanySetting } from "../helpers/CheckSettings";
@@ -285,41 +284,22 @@ export const update = async (
 ): Promise<Response> => {
   const { ticketId } = req.params;
 
-  const { before, ticket } = await updateMutex.runExclusive(async () => {
+  const { ticket } = await updateMutex.runExclusive(async () => {
     await AuthorizeTicketContextService(ticketId, {
       userId: req.user.id,
       companyId: req.user.companyId
     });
 
-    // Zap Komunick: where the ticket was before, for the transfer note (RF-017)
-    const before = await Ticket.findByPk(ticketId, {
-      attributes: ["id", "queueId", "userId", "companyId"]
-    });
-
-    const { ticket } = await UpdateTicketService({
+    return UpdateTicketService({
       ticketData: req.body,
       ticketId: Number.parseInt(ticketId, 10),
-      reqUserId: Number(req.user.id)
+      reqUserId: Number(req.user.id),
+      transferNote: parseTransferNote({
+        note: req.body?.transferNote,
+        messageIds: req.body?.transferMessageIds
+      })
     });
-    return { before, ticket };
   });
-
-  const parsedNote = parseTransferNote({
-    note: req.body?.transferNote,
-    messageIds: req.body?.transferMessageIds
-  });
-  const moved =
-    before &&
-    (before.queueId !== ticket.queueId || before.userId !== ticket.userId);
-  if (parsedNote && moved && before.companyId === req.user.companyId) {
-    await CreateTransferNoteService({
-      ticket,
-      parsed: parsedNote,
-      userId: Number(req.user.id),
-      fromQueueId: before.queueId,
-      fromUserId: before.userId
-    });
-  }
 
   return res.status(200).json(ticket);
 };
@@ -368,7 +348,16 @@ export const bulk = async (req: Request, res: Response): Promise<Response> => {
     if (parsed.action !== "tag") {
       await updateMutex.runExclusive(() =>
         UpdateTicketService({
-          ticketData: { ...parsed.data },
+          expectedStatus: statusById.get(ticketId),
+          ticketData: {
+            ...parsed.data,
+            ...(parsed.action === "transfer" &&
+              parsed.data.userId &&
+              statusById.get(ticketId) === "pending" && {
+                status: "open",
+                onlyIfPending: true
+              })
+          },
           ticketId,
           reqUserId
         })

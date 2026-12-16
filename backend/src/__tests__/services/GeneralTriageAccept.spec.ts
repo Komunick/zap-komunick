@@ -12,6 +12,12 @@ import {
 } from "../../helpers/GeneralTriage";
 import { removeTicketFromQueueLists } from "../../services/SocketServices/TicketContextSocketService";
 
+jest.mock("../../services/MessageServices/CreateTransferNoteService", () =>
+  jest.fn()
+);
+jest.mock("../../services/MessageServices/CreateMessageService", () => ({
+  websocketCreateMessage: jest.fn()
+}));
 jest.mock("../../helpers/CheckContactOpenTickets", () => jest.fn());
 jest.mock("../../helpers/SetTicketMessagesAsRead", () => jest.fn());
 jest.mock("../../libs/socket", () => ({

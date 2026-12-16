@@ -1,4 +1,4 @@
-import { Op } from "sequelize";
+import { Op, Transaction } from "sequelize";
 import { randomBytes } from "crypto";
 import Contact from "../../models/Contact";
 import Message from "../../models/Message";
@@ -12,7 +12,6 @@ import {
   quoteMessages,
   TRANSFER_NOTE_TYPE
 } from "../../helpers/TransferNote";
-import { websocketCreateMessage } from "./CreateMessageService";
 
 // Zap Komunick: internal note that goes with a transfer (docs/PRD.md, RF-017).
 // It is a Message row that only lives in the system: it never goes through
@@ -25,6 +24,7 @@ interface Request {
   userId: number;
   fromQueueId: number | null;
   fromUserId: number | null;
+  transaction: Transaction;
 }
 
 const CreateTransferNoteService = async ({
@@ -32,7 +32,8 @@ const CreateTransferNoteService = async ({
   parsed,
   userId,
   fromQueueId,
-  fromUserId
+  fromUserId,
+  transaction
 }: Request): Promise<Message> => {
   // Only messages of THIS ticket, in this company. The ids come from the
   // request: the window of the transfer offers the last messages of the open
@@ -41,6 +42,7 @@ const CreateTransferNoteService = async ({
   // read (docs/PRD.md, RF-027), and the note would copy its text.
   const sources = parsed.messageIds.length
     ? await Message.findAll({
+        transaction,
         where: {
           id: { [Op.in]: parsed.messageIds },
           ticketId: ticket.id,
@@ -63,52 +65,65 @@ const CreateTransferNoteService = async ({
   );
 
   const [author, fromQueue, toQueue, fromUser, toUser] = await Promise.all([
-    User.findByPk(userId, { attributes: ["id", "name"] }),
+    User.findByPk(userId, { attributes: ["id", "name"], transaction }),
     fromQueueId
-      ? Queue.findByPk(fromQueueId, { attributes: ["id", "name"] })
+      ? Queue.findByPk(fromQueueId, { attributes: ["id", "name"], transaction })
       : null,
     ticket.queueId
-      ? Queue.findByPk(ticket.queueId, { attributes: ["id", "name"] })
+      ? Queue.findByPk(ticket.queueId, {
+          attributes: ["id", "name"],
+          transaction
+        })
       : null,
     fromUserId
-      ? User.findByPk(fromUserId, { attributes: ["id", "name"] })
+      ? User.findByPk(fromUserId, { attributes: ["id", "name"], transaction })
       : null,
     ticket.userId
-      ? User.findByPk(ticket.userId, { attributes: ["id", "name"] })
+      ? User.findByPk(ticket.userId, {
+          attributes: ["id", "name"],
+          transaction
+        })
       : null
   ]);
 
   const id = `ZKNOTE${randomBytes(12).toString("hex").toUpperCase()}`;
-  await Message.create({
-    id,
-    ticketId: ticket.id,
-    contactId: ticket.contactId,
-    companyId: ticket.companyId,
-    queueId: ticket.queueId,
-    fromMe: true,
-    read: true,
-    ack: 0,
-    channel: ticket.channel || "whatsapp",
-    mediaType: TRANSFER_NOTE_TYPE,
-    body: noteBody(parsed.note, quotes),
-    dataJson: JSON.stringify({
-      transferNote: {
-        note: parsed.note,
-        quotes,
-        author: author ? { id: author.id, name: author.name } : null,
-        from: {
-          queue: fromQueue ? { id: fromQueue.id, name: fromQueue.name } : null,
-          user: fromUser ? { id: fromUser.id, name: fromUser.name } : null
-        },
-        to: {
-          queue: toQueue ? { id: toQueue.id, name: toQueue.name } : null,
-          user: toUser ? { id: toUser.id, name: toUser.name } : null
+  await Message.create(
+    {
+      id,
+      ticketId: ticket.id,
+      contactId: ticket.contactId,
+      companyId: ticket.companyId,
+      queueId: ticket.queueId,
+      fromMe: true,
+      read: true,
+      ack: 0,
+      channel: ticket.channel || "whatsapp",
+      mediaType: TRANSFER_NOTE_TYPE,
+      body: noteBody(parsed.note, quotes),
+      dataJson: JSON.stringify({
+        transferNote: {
+          note: parsed.note,
+          quotes,
+          author: author ? { id: author.id, name: author.name } : null,
+          from: {
+            queue: fromQueue
+              ? { id: fromQueue.id, name: fromQueue.name }
+              : null,
+            user: fromUser ? { id: fromUser.id, name: fromUser.name } : null
+          },
+          to: {
+            queue: toQueue ? { id: toQueue.id, name: toQueue.name } : null,
+            user: toUser ? { id: toUser.id, name: toUser.name } : null
+          }
         }
-      }
-    })
-  } as never);
+      })
+    } as never,
+    { transaction }
+  );
 
-  const message = await Message.findByPk(id, {
+  const message = await Message.findOne({
+    where: { id, ticketId: ticket.id, companyId: ticket.companyId },
+    transaction,
     include: [
       "contact",
       {
@@ -125,7 +140,7 @@ const CreateTransferNoteService = async ({
     ]
   });
 
-  websocketCreateMessage(message);
+  if (!message) throw new Error("Transfer note was not saved");
   return message;
 };
 

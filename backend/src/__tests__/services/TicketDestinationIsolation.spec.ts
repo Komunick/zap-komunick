@@ -1,3 +1,5 @@
+import CreateTransferNoteService from "../../services/MessageServices/CreateTransferNoteService";
+import { websocketCreateMessage } from "../../services/MessageServices/CreateMessageService";
 import UserQueue from "../../models/UserQueue";
 import Ticket from "../../models/Ticket";
 import { emitTicketContext } from "../../services/SocketServices/TicketContextSocketService";
@@ -13,6 +15,12 @@ import FindOrCreateATicketTrakingService from "../../services/TicketServices/Fin
 import SendWhatsAppMessage from "../../services/WbotServices/SendWhatsAppMessage";
 import { startQueue } from "../../services/WbotServices/wbotMessageListener";
 
+jest.mock("../../services/MessageServices/CreateTransferNoteService", () =>
+  jest.fn()
+);
+jest.mock("../../services/MessageServices/CreateMessageService", () => ({
+  websocketCreateMessage: jest.fn()
+}));
 jest.mock("../../helpers/CheckContactOpenTickets", () => jest.fn());
 jest.mock("../../helpers/SetTicketMessagesAsRead", () => jest.fn());
 jest.mock("../../libs/socket", () => ({
@@ -47,7 +55,9 @@ jest.mock("../../helpers/CheckSettings", () => ({
   GetCompanySetting: jest.fn().mockResolvedValue("disabled")
 }));
 jest.mock("../../helpers/Mustache", () => jest.fn());
-jest.mock("../../utils/logger", () => ({ logger: { error: jest.fn() } }));
+jest.mock("../../utils/logger", () => ({
+  logger: { error: jest.fn(), warn: jest.fn() }
+}));
 jest.mock("../../services/SocketServices/TicketContextSocketService", () => ({
   emitTicketContext: jest.fn(),
   revokeTicketContextRooms: jest.fn()
@@ -254,6 +264,96 @@ describe("destination user belongs to the ticket office", () => {
       expect(FindOrCreateATicketTrakingService).not.toHaveBeenCalled();
     }
   );
+
+  it("publishes a pending transfer and note even if the acceptance text fails, once", async () => {
+    const ticket = await ShowTicketService(301, 10);
+    Object.assign(ticket, {
+      status: "pending",
+      userId: null,
+      channel: "whatsapp",
+      whatsappId: 501,
+      contact: { disableBot: false },
+      whatsapp: { status: "CONNECTED" }
+    });
+    const tracking = { startedAt: null, userId: null, save: jest.fn() };
+    (FindOrCreateATicketTrakingService as jest.Mock).mockResolvedValue(
+      tracking
+    );
+    (User.findOne as jest.Mock).mockResolvedValue({ id: 102, profile: "user" });
+    (Whatsapp.findOne as jest.Mock).mockResolvedValue({ id: 501 });
+    (GetCompanySetting as jest.Mock).mockImplementation(async (_, key) =>
+      key === "ticketAcceptedMessage" ? "Welcome" : "disabled"
+    );
+    const sendMessage = jest
+      .fn()
+      .mockRejectedValue(new Error("WhatsApp unavailable"));
+    (GetTicketWbot as jest.Mock).mockResolvedValue({ sendMessage });
+    update.mockImplementationOnce(async changes =>
+      Object.assign(ticket, changes)
+    );
+    const note = { id: "note" };
+    (CreateTransferNoteService as jest.Mock).mockResolvedValueOnce(note);
+    const request = {
+      ticketId: 301,
+      reqUserId: 101,
+      ticketData: {
+        queueId: 401,
+        userId: 102,
+        status: "open",
+        onlyIfPending: true
+      },
+      transferNote: { note: "context", messageIds: [] }
+    };
+    await expect(UpdateTicketService(request)).resolves.toMatchObject({
+      ticket: { status: "open", userId: 102 }
+    });
+    const { transaction } = update.mock.calls[0][1];
+    expect(tracking.save).toHaveBeenCalledWith({ transaction });
+    expect(tracking.startedAt).toEqual(expect.any(Date));
+    expect(tracking.userId).toBe(102);
+    expect(CreateTransferNoteService).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transaction,
+        fromQueueId: 401,
+        fromUserId: null
+      })
+    );
+    expect(websocketCreateMessage).toHaveBeenCalledWith(note);
+    expect(
+      (emitTicketContext as jest.Mock).mock.invocationCallOrder[0]
+    ).toBeLessThan(sendMessage.mock.invocationCallOrder[0]);
+    expect(
+      (websocketCreateMessage as jest.Mock).mock.invocationCallOrder[0]
+    ).toBeLessThan(sendMessage.mock.invocationCallOrder[0]);
+    await expect(UpdateTicketService(request)).rejects.toMatchObject({
+      statusCode: 409
+    });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(CreateTransferNoteService).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a failed note inside the write transaction, before publication", async () => {
+    (User.findOne as jest.Mock).mockResolvedValue({ id: 102, profile: "user" });
+    (CreateTransferNoteService as jest.Mock).mockRejectedValueOnce(
+      new Error("note failed")
+    );
+    await expect(
+      UpdateTicketService({
+        ticketId: 301,
+        reqUserId: 101,
+        ticketData: { userId: 102 },
+        transferNote: { note: "context", messageIds: [] }
+      })
+    ).rejects.toMatchObject({ statusCode: 500 });
+    expect(CreateTransferNoteService).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transaction: update.mock.calls[0][1].transaction
+      })
+    );
+    expect(emitTicketContext).not.toHaveBeenCalled();
+    expect(websocketCreateMessage).not.toHaveBeenCalled();
+    expect(GetTicketWbot).not.toHaveBeenCalled();
+  });
 
   // Zap Komunick: RF-035
   it("refuses a disabled destination user before updating", async () => {

@@ -1,3 +1,7 @@
+import CreateTransferNoteService from "../MessageServices/CreateTransferNoteService";
+import { websocketCreateMessage } from "../MessageServices/CreateMessageService";
+import type Message from "../../models/Message";
+import type { ParsedNote } from "../../helpers/TransferNote";
 import UserQueue from "../../models/UserQueue";
 import moment from "moment";
 import CheckContactOpenTickets from "../../helpers/CheckContactOpenTickets";
@@ -60,6 +64,8 @@ interface Request {
   dontRunChatbot?: boolean;
   // Worker snapshot, never taken from req.body.
   timeoutCandidate?: Ticket;
+  transferNote?: ParsedNote;
+  expectedStatus?: string;
 }
 
 interface Response {
@@ -146,13 +152,106 @@ export async function websocketUpdateTicket(
   );
 }
 
+// The transition is already durable and visible. Only its winning writer
+// may run these optional actions. Do not automatically retry a WhatsApp
+// send whose acknowledgement may have been lost.
+async function notifyTransfer(
+  ticket: Ticket,
+  oldUserId: number | undefined,
+  oldQueueId: number | null,
+  dontRunChatbot: boolean,
+  isGroup: boolean,
+  fromChatbot: boolean
+) {
+  const { companyId } = ticket;
+  if (
+    ticket.status === "closed" ||
+    (oldQueueId === ticket.queueId &&
+      (oldUserId ?? null) === (ticket.userId ?? null))
+  )
+    return;
+  try {
+    if (
+      !dontRunChatbot &&
+      !ticket.userId &&
+      ticket.queueId &&
+      ticket.queueId !== oldQueueId
+    ) {
+      const wbot = await GetTicketWbot(ticket);
+      if (wbot) {
+        await startQueue(wbot, ticket);
+        await ticket.reload();
+        await websocketUpdateTicket(ticket);
+      }
+    }
+
+    if (
+      !isGroup &&
+      !ticket.chatbot &&
+      !ticket.contact.disableBot &&
+      !fromChatbot &&
+      !dontRunChatbot
+    ) {
+      let accepted = false;
+      if (
+        ticket.userId &&
+        ticket.status === "open" &&
+        ticket.userId !== oldUserId
+      ) {
+        const acceptedMessage = await GetCompanySetting(
+          companyId,
+          "ticketAcceptedMessage",
+          ""
+        );
+
+        if (
+          acceptedMessage &&
+          ticket.whatsapp?.status === "CONNECTED" &&
+          (await canNotifyOnQueue(ticket))
+        ) {
+          const acceptUser = await User.findByPk(ticket.userId);
+          await sendFormattedMessage(acceptedMessage, ticket, acceptUser);
+          accepted = true;
+        }
+      }
+
+      if (
+        !accepted &&
+        oldQueueId &&
+        ticket.queueId &&
+        oldQueueId !== ticket.queueId &&
+        ticket.whatsapp?.status === "CONNECTED"
+      ) {
+        const systemTransferMessage = await GetCompanySetting(
+          companyId,
+          "transferMessage",
+          ""
+        );
+        const transferMessage =
+          ticket.whatsapp.transferMessage || systemTransferMessage;
+
+        if (transferMessage && (await canNotifyOnQueue(ticket))) {
+          await sendFormattedMessage(transferMessage, ticket);
+        }
+      }
+    }
+  } catch (error) {
+    logger.warn(
+      { ticketId: ticket.id, companyId, message: error?.message },
+      "Transfer saved but automatic notification failed"
+    );
+  }
+}
+
 const UpdateTicketService = async ({
   ticketData,
   ticketId,
   reqUserId,
   companyId,
   dontRunChatbot,
-  timeoutCandidate
+  timeoutCandidate,
+  transferNote,
+  expectedStatus
 }: Request): Promise<Response> => {
   try {
     if (!companyId && !reqUserId) {
@@ -214,6 +313,8 @@ const UpdateTicketService = async ({
     if (ticketData.onlyIfPending === true && ticket.status !== "pending") {
       throw new AppError("ERR_TICKET_NOT_PENDING", 409);
     }
+    if (expectedStatus && ticket.status !== expectedStatus)
+      throw new AppError("ERR_BULK_WRONG_STATUS", 409);
     const isGroup = ticket.contact?.isGroup || ticket.isGroup;
 
     // Zap Komunick (RF-033): see takeIntoGeneralQueue. An accept is decided by
@@ -319,7 +420,13 @@ const UpdateTicketService = async ({
     const oldQueueId = ticket.queueId;
 
     // only admin can accept pending tickets that have no queue
-    if (!oldQueueId && userId && oldStatus === "pending" && status === "open") {
+    if (
+      !oldQueueId &&
+      !queueId &&
+      userId &&
+      oldStatus === "pending" &&
+      status === "open"
+    ) {
       const acceptUser = await User.findByPk(userId);
       if (acceptUser.profile !== "admin") {
         throw new AppError("ERR_NO_PERMISSION", 403);
@@ -389,6 +496,7 @@ const UpdateTicketService = async ({
       (await GetCompanySetting(companyId, "keepUserAndQueue", "enabled"));
     let completionBody: string | undefined;
     let requestingRating = false;
+    let note: Message | null = null;
 
     // Lock the ticket alone, not the nullable associations of ShowTicketService.
     // Keep network I/O out of the transaction. No message, counter, event or
@@ -558,7 +666,18 @@ const UpdateTicketService = async ({
           ticketTraking.userId = userId ?? ticket.userId;
         }
       }
+      if (acceptsPending && userId) ticketTraking.userId = userId;
       await ticketTraking.save({ transaction });
+      if (transferNote && assigning && reqUserId && !closing) {
+        note = await CreateTransferNoteService({
+          ticket,
+          parsed: transferNote,
+          userId: reqUserId,
+          fromQueueId: oldQueueId,
+          fromUserId: oldUserId ?? null,
+          transaction
+        });
+      }
     });
 
     if (ticket.channel === "whatsapp" && status === "open") {
@@ -632,70 +751,6 @@ const UpdateTicketService = async ({
       );
     }
 
-    if (
-      !dontRunChatbot &&
-      !ticket.userId &&
-      ticket.queueId &&
-      ticket.queueId !== oldQueueId
-    ) {
-      const wbot = await GetTicketWbot(ticket);
-      if (wbot) {
-        await startQueue(wbot, ticket);
-        await ticket.reload();
-      }
-    }
-
-    if (
-      !isGroup &&
-      !ticket.chatbot &&
-      !ticket.contact.disableBot &&
-      !fromChatbot &&
-      !dontRunChatbot
-    ) {
-      let accepted = false;
-      if (
-        ticket.userId &&
-        ticket.status === "open" &&
-        ticket.userId !== oldUserId
-      ) {
-        const acceptedMessage = await GetCompanySetting(
-          companyId,
-          "ticketAcceptedMessage",
-          ""
-        );
-
-        if (
-          acceptedMessage &&
-          ticket.whatsapp?.status === "CONNECTED" &&
-          (await canNotifyOnQueue(ticket))
-        ) {
-          const acceptUser = await User.findByPk(userId);
-          await sendFormattedMessage(acceptedMessage, ticket, acceptUser);
-          accepted = true;
-        }
-      }
-
-      if (
-        !accepted &&
-        oldQueueId &&
-        ticket.queueId &&
-        oldQueueId !== ticket.queueId &&
-        ticket.whatsapp?.status === "CONNECTED"
-      ) {
-        const systemTransferMessage = await GetCompanySetting(
-          companyId,
-          "transferMessage",
-          ""
-        );
-        const transferMessage =
-          ticket.whatsapp.transferMessage || systemTransferMessage;
-
-        if (transferMessage && (await canNotifyOnQueue(ticket))) {
-          await sendFormattedMessage(transferMessage, ticket);
-        }
-      }
-    }
-
     if (justClose && status === "closed") {
       io.to(`company-${companyId}-mainchannel`).emit(
         `company-${companyId}-ticket`,
@@ -715,6 +770,25 @@ const UpdateTicketService = async ({
     }
 
     await websocketUpdateTicket(ticket, [`user-${oldUserId}`]);
+
+    if (note) {
+      try {
+        await websocketCreateMessage(note);
+      } catch (error) {
+        logger.warn(
+          { ticketId, message: error?.message },
+          "Could not publish the saved transfer note"
+        );
+      }
+    }
+    await notifyTransfer(
+      ticket,
+      oldUserId,
+      oldQueueId,
+      !!dontRunChatbot,
+      !!isGroup,
+      fromChatbot
+    );
 
     if (completionBody) {
       // SendWhatsAppMessage persists the sent message itself.

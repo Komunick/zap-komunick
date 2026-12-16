@@ -81,6 +81,33 @@ describe("ticket mutations cannot bypass context authorization", () => {
     expect(DeleteTicketService).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      "pending",
+      102,
+      { queueId: 402, userId: 102, status: "open", onlyIfPending: true }
+    ],
+    ["pending", null, { queueId: 402, userId: null, status: "pending" }],
+    ["paused", 102, { queueId: 402, userId: 102 }]
+  ] as const)(
+    "transfers a %s ticket to %s while guarding its original status",
+    async (status, userId, ticketData) => {
+      (AuthorizeTicketContextService as jest.Mock).mockResolvedValueOnce({});
+      (Ticket.findAll as jest.Mock).mockResolvedValueOnce([
+        { id: 301, status }
+      ]);
+      req.body = { action: "transfer", ticketIds: [301], queueId: 402, userId };
+      await TicketController.bulk(req, res);
+      expect(UpdateTicketService).toHaveBeenCalledWith({
+        ticketId: 301,
+        reqUserId: 101,
+        expectedStatus: status,
+        ticketData
+      });
+      expect(res.json).toHaveBeenCalledWith({ done: [301], failed: [] });
+    }
+  );
+
   it("reports a denied bulk item without running its mutation", async () => {
     req.body = { action: "accept", ticketIds: [301] };
     (Ticket.findAll as jest.Mock).mockResolvedValue([
