@@ -978,14 +978,14 @@ const MessageInputCustom = props => {
     useContext(ReplyMessageContext);
   const { setEditingMessage, editingMessage: activeEdit } =
     useContext(EditMessageContext);
-  const useRestored = !activeReply && !activeEdit && !!restored;
-  const replyingMessage = useRestored ? restored.replyingMessage : activeReply;
-  const editingMessage = useRestored ? restored.editingMessage : activeEdit;
+  const restoring = !activeReply && !activeEdit && !!restored;
+  const replyingMessage = restoring ? restored.replyingMessage : activeReply;
+  const editingMessage = restoring ? restored.editingMessage : activeEdit;
   const currentContext = useRef(null);
   currentContext.current = { replyingMessage, editingMessage };
   useEffect(() => {
     if (restored && (activeReply || activeEdit)) forgetAttempt();
-  }, [activeReply, activeEdit, restored]);
+  }, [activeReply, activeEdit, restored, forgetAttempt]);
   assistantComposer.current = {
     ticketId,
     blocked:
@@ -1047,7 +1047,7 @@ const MessageInputCustom = props => {
   }, [socketManager]);
 
   useEffect(() => {
-    if (editingMessage && !useRestored) {
+    if (editingMessage && !restoring) {
       const prefix = `*${user.name}:*\n`;
       const body =
         signMessage && editingMessage.body.startsWith(prefix)
@@ -1068,7 +1068,14 @@ const MessageInputCustom = props => {
     if (replyingMessage || editingMessage) {
       inputRef.current?.focus();
     }
-  }, [replyingMessage, editingMessage, signMessage, user.name]);
+  }, [
+    replyingMessage,
+    editingMessage,
+    signMessage,
+    user.name,
+    restoring,
+    setInputMessage
+  ]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -1076,7 +1083,7 @@ const MessageInputCustom = props => {
       setReplyingMessage(null);
       setEditingMessage(null);
     };
-  }, [ticketId]);
+  }, [ticketId, setReplyingMessage, setEditingMessage]);
 
   // const handleChangeInput = e => {
   // 	if (isObject(e) && has(e, 'value')) {

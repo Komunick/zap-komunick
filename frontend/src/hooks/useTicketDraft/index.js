@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const validId = id => Number.isSafeInteger(Number(id)) && Number(id) > 0;
 // A request can outlive the composer. A return to this ticket must wait for
@@ -35,18 +35,21 @@ export default function useTicketDraft(ticketId, actor = "") {
     );
   }, [ticketId]);
 
-  const setInputMessage = value => {
-    if (!validId(ticketId) || activeTicket.current !== ticketId) return;
-    setDraft(previous => {
-      if (activeTicket.current !== ticketId) return previous;
-      const text =
-        previous.ticketId === ticketId ? previous.text : read(ticketId);
-      return {
-        ticketId,
-        text: typeof value === "function" ? value(text) : value
-      };
-    });
-  };
+  const setInputMessage = useCallback(
+    value => {
+      if (!validId(ticketId) || activeTicket.current !== ticketId) return;
+      setDraft(previous => {
+        if (activeTicket.current !== ticketId) return previous;
+        const text =
+          previous.ticketId === ticketId ? previous.text : read(ticketId);
+        return {
+          ticketId,
+          text: typeof value === "function" ? value(text) : value
+        };
+      });
+    },
+    [ticketId]
+  );
   const id = Number(ticketId);
   const key = `${actor}:${id}`;
   const [request, setRequest] = useState(() => pending.get(key));
@@ -54,10 +57,10 @@ export default function useTicketDraft(ticketId, actor = "") {
     const attempt = attempts.get(key);
     return attempt && attempt.text === draft.text ? attempt.context : null;
   });
-  const forgetAttempt = () => {
+  const forgetAttempt = useCallback(() => {
     attempts.delete(key);
     setRestored(null);
-  };
+  }, [key]);
   useEffect(() => {
     if (!request) return;
     let active = true;
@@ -72,7 +75,7 @@ export default function useTicketDraft(ticketId, actor = "") {
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [request, setInputMessage]);
 
   const sendDraft = async (post, context) => {
     if (!validId(id) || pending.has(key)) return false;

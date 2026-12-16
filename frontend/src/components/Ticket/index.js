@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useContext, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useContext,
+  useRef
+} from "react";
 import { useParams, useHistory } from "react-router-dom";
 
 import { toast } from "react-toastify";
@@ -240,12 +246,17 @@ const Ticket = () => {
     });
   }, []);
 
+  // Discard the previous header and actions before the browser can paint
+  // the next route, including when its request later fails.
+  useLayoutEffect(() => {
+    setTicket({});
+    setContact({});
+  }, [ticketId]);
+
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
     setLoading(true);
-    setTicket(previous => (previous.uuid === ticketId ? previous : {}));
-    if (ticket.uuid !== ticketId) setContact({});
     const fetchTicket = async () => {
       try {
         const { data } = await api.get("/tickets/u/" + ticketId, {
