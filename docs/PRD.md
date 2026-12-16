@@ -997,7 +997,7 @@ a equipe ver o que o cliente falou antes. Primeira etapa: só texto, de todo o h
   atendente. A regra "Histórico do cliente para atendentes" (RF-027) vale para eles como para os demais. Nome que duas
   filas ou dois usuários do SuperChat compartilham não é escolhido ao acaso: aparece na simulação como ambíguo, para
   ser resolvido com um mapa de nomes.
-- Anexos entram como texto com o nome do arquivo (📎 nome). Os arquivos ficam para uma segunda etapa. Respostas e
+- Anexos entram como texto com o nome do arquivo (📎 nome). Os arquivos vêm na segunda etapa, abaixo. Respostas e
   mensagens com link continuam como texto comum.
 - Mensagem importada é só para consulta: não dá para responder citando, encaminhar, editar, apagar nem reagir. O menu
   da mensagem avisa, e abrir ou tentar uma dessas ações não muda o atendimento importado. Reabrir um atendimento
@@ -1015,6 +1015,18 @@ a equipe ver o que o cliente falou antes. Primeira etapa: só texto, de todo o h
 Dado uma cliente que conversou com a JB pelo ZapContábil em outubro,
 quando a importação roda e a atendente abre o atendimento atual dela no SuperChat,
 então vê as mensagens de outubro acima, no atendimento anterior, na data em que foram trocadas.
+
+**Segunda etapa: os arquivos (pedido de 16/12/2026).** A equipe relatou imagens, áudios e PDFs que aparecem só com o
+nome e obrigam a abrir o WhatsApp no celular. São os anexos importados como texto. O ZapContábil ainda guarda os
+arquivos, com o mesmo nome que ficou na mensagem.
+
+- O anexo importado recebe o arquivo e passa a aparecer como os demais: imagem, player ou cartão do PDF. A data, o
+  atendimento e a legenda não mudam, e a mensagem continua só para consulta.
+- Só mensagem importada e ainda sem arquivo é alterada. Rodar de novo não duplica nada e continua de onde parou.
+- Mensagem importada sem o nome do arquivo ("📎 audio") e arquivo que não existe mais no ZapContábil ficam como estão
+  e são contados.
+- Roda primeiro em simulação, que só conta e mostra o espaço necessário. O relatório não traz nome nem conteúdo.
+- A lista de nomes e os arquivos baixados são dados de clientes: ficam fora do repositório e são apagados no fim.
 
 ### RF-033 — Conversa sem setor visível na hora para a fila geral
 
