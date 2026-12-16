@@ -18,6 +18,13 @@ import ShowTicketService from "../../services/TicketServices/ShowTicketService";
 import Message from "../../models/Message";
 import OldMessage from "../../models/OldMessage";
 
+import { recordHumanResponse } from "../../services/MessageServices/FirstHumanResponse";
+jest.mock("../../services/MessageServices/FirstHumanResponse", () => ({
+  recordHumanResponse: jest.fn()
+}));
+jest.mock("../../services/TicketServices/UpdateTicketService", () => ({
+  websocketUpdateTicket: jest.fn()
+}));
 jest.mock("../../helpers/SetTicketMessagesAsRead", () => jest.fn());
 jest.mock("../../helpers/BindDefaultWhatsapp", () => jest.fn());
 jest.mock("../../helpers/MessageSignature", () => ({
@@ -94,6 +101,7 @@ describe("message authorization before side effects", () => {
     await expect(MessageController.store(req, res)).rejects.toBe(denied);
     expect(SendWhatsAppMessage).not.toHaveBeenCalled();
     expect(SetTicketMessagesAsRead).not.toHaveBeenCalled();
+    expect(recordHumanResponse).not.toHaveBeenCalled();
     expect(isMessageSignatureRequired).not.toHaveBeenCalled();
   });
 
@@ -203,6 +211,12 @@ describe("message authorization before side effects", () => {
     // Zap Komunick: a ticket without connection takes the default one when
     // it is answered (RF-029)
     expect(BindDefaultWhatsapp).toHaveBeenCalledWith(ticket);
+    expect(recordHumanResponse).toHaveBeenCalledWith(ticket);
+    expect(
+      (recordHumanResponse as jest.Mock).mock.invocationCallOrder[0]
+    ).toBeGreaterThan(
+      (SendWhatsAppMessage as jest.Mock).mock.invocationCallOrder[0]
+    );
     expect(isMessageSignatureRequired).toHaveBeenCalledWith(10);
     expect(SendWhatsAppMessage).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -52,8 +52,17 @@ const MetricsService = async (companyId: number, params: MetricsParams) => {
   const inPeriod = (column: string) => `tt."${column}" BETWEEN :start AND :end`;
   const touched = `AND (${inPeriod("createdAt")} OR ${inPeriod(
     "startedAt"
-  )} OR ${inPeriod("finishedAt")})`;
+  )} OR ${inPeriod("finishedAt")} OR ${inPeriod("firstInboundAt")})`;
 
+  // Cohort by first incoming message. Completed or overdue waits count as
+  // missed even when accepted immediately. An ongoing wait within its SLA,
+  // an active bot and a legacy cycle with no observed start are not misses.
+  const incoming = inPeriod("firstInboundAt");
+  const responseSeconds =
+    'EXTRACT(EPOCH FROM (tt."firstHumanResponseAt" - tt."firstInboundAt"))';
+  const resolved = `(tt."firstHumanResponseAt" IS NOT NULL OR tt."finishedAt" IS NOT NULL
+    OR (t.chatbot IS NOT TRUE AND t.status IN ('open', 'pending')
+        AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - tt."firstInboundAt")) > :slaSeconds))`;
   const aggregates = `
     COUNT(*) FILTER (WHERE ${inPeriod("createdAt")}) AS created,
     COUNT(*) FILTER (WHERE ${inPeriod("finishedAt")}) AS finished,
@@ -63,10 +72,13 @@ const MetricsService = async (companyId: number, params: MetricsParams) => {
     )}) AS "avgService",
     COUNT(*) FILTER (WHERE ${inPeriod(
       "startedAt"
-    )} AND tt."waitTime" IS NOT NULL) AS answered,
+    )} AND tt."waitTime" IS NOT NULL) AS accepted,
     COUNT(*) FILTER (WHERE ${inPeriod(
       "startedAt"
-    )} AND tt."waitTime" <= :slaSeconds) AS "answeredInTime"`;
+    )} AND tt."waitTime" <= :slaSeconds) AS "acceptedInTime",
+    AVG(${responseSeconds}) FILTER (WHERE ${incoming}) AS "avgFirstResponse",
+    COUNT(*) FILTER (WHERE ${incoming} AND ${resolved}) AS "responseBase",
+    COUNT(*) FILTER (WHERE ${incoming} AND ${responseSeconds} <= :slaSeconds) AS "answeredInTime"`;
 
   const select = (sql: string) =>
     sequelize.query(sql, {
@@ -145,9 +157,17 @@ const MetricsService = async (companyId: number, params: MetricsParams) => {
     finished: Number(row.finished) || 0,
     avgWait: seconds(row.avgWait),
     avgService: seconds(row.avgService),
+    avgFirstResponse: seconds(row.avgFirstResponse),
+    acceptancePercent:
+      slaMinutes > 0
+        ? percent(Number(row.acceptedInTime) || 0, Number(row.accepted) || 0)
+        : null,
     slaPercent:
       slaMinutes > 0
-        ? percent(Number(row.answeredInTime) || 0, Number(row.answered) || 0)
+        ? percent(
+            Number(row.answeredInTime) || 0,
+            Number(row.responseBase) || 0
+          )
         : null
   });
 

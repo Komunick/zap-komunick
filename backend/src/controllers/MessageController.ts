@@ -37,6 +37,22 @@ import AuthorizeTicketContextService from "../services/TicketServices/AuthorizeT
 import AuthorizeMessageContextService from "../services/MessageServices/AuthorizeMessageContextService";
 import { emitTicketContext } from "../services/SocketServices/TicketContextSocketService";
 
+import { recordHumanResponse } from "../services/MessageServices/FirstHumanResponse";
+import { websocketUpdateTicket } from "../services/TicketServices/UpdateTicketService";
+
+async function confirmManualReply(ticket: Ticket) {
+  if (!(await recordHumanResponse(ticket))) return;
+  try {
+    await ticket.reload();
+    await websocketUpdateTicket(ticket);
+  } catch (error) {
+    logger.warn(
+      { ticketId: ticket.id, message: error?.message },
+      "Could not publish the updated SLA"
+    );
+  }
+}
+
 type IndexQuery = {
   nextId?: string;
   markAsRead: string;
@@ -205,7 +221,10 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
   if (medias?.length) {
     // Zap Komunick: in the order chosen, one at a time (it was all at once)
     await sendUploadsInOrder(medias, async media => {
-      if (channel === "whatsapp") await SendWhatsAppMedia({ media, ticket });
+      if (channel === "whatsapp") {
+        await SendWhatsAppMedia({ media, ticket });
+        await confirmManualReply(ticket);
+      }
     });
   } else if (channel === "whatsapp") {
     await SendWhatsAppMessage({
@@ -215,6 +234,7 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
       quotedMsg: authorizedQuote,
       forceSignature: await isMessageSignatureRequired(companyId)
     });
+    await confirmManualReply(ticket);
   }
 
   return res.send();
@@ -395,7 +415,8 @@ export const forward = async (
     throw new AppError("ERR_ACCESS_DENIED", 403);
   }
 
-  await ForwardMessageService(user, message, contact, queue);
+  const sent = await ForwardMessageService(user, message, contact, queue);
+  if (sent?.ticket) await confirmManualReply(sent.ticket);
 
   return res.send();
 };

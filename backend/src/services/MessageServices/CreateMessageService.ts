@@ -8,6 +8,8 @@ import Whatsapp from "../../models/Whatsapp";
 import { logger } from "../../utils/logger";
 import { emitTicketContext } from "../SocketServices/TicketContextSocketService";
 
+import { recordIncomingWait as updateUnansweredSince } from "./FirstHumanResponse";
+
 interface MessageData {
   id: string;
   ticketId: number;
@@ -50,25 +52,6 @@ export const websocketCreateMessage = async (
       `queue-${message.ticket.queueId}-notification`
     ]
   );
-};
-
-/**
- * SLA panel: keeps since when the client is waiting for a human reply. A
- * message sent by the company only counts as a reply when an attendant has
- * the ticket (status open); chatbot and queue messages do not stop the clock.
- */
-const updateUnansweredSince = async (message: Message) => {
-  const { ticket } = message;
-
-  if (!message.fromMe && !ticket.unansweredSince) {
-    await ticket.update({ unansweredSince: message.createdAt || new Date() });
-  } else if (
-    message.fromMe &&
-    ticket.unansweredSince &&
-    ticket.status === "open"
-  ) {
-    await ticket.update({ unansweredSince: null });
-  }
 };
 
 const CreateMessageService = async ({

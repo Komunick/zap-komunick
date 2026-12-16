@@ -482,7 +482,9 @@ const pt = {
     kpi: {
       created: "Atendimentos",
       finished: "Finalizados",
-      avgWait: "Tempo médio de espera",
+      avgWait: "Tempo médio até o aceite",
+      acceptance: "Aceitos no prazo",
+      avgFirstResponse: "Tempo médio até a primeira resposta humana",
       avgService: "Tempo médio de atendimento",
       sla: "Respondidos no prazo",
       slaHint: "Prazo de {{minutes}} min",
@@ -496,9 +498,11 @@ const pt = {
       user: "Atendente",
       created: "Atendimentos",
       finished: "Finalizados",
-      avgWait: "Espera média",
+      avgWait: "Até o aceite",
+      acceptance: "Aceitos no prazo",
+      avgFirstResponse: "Até a resposta humana",
       avgService: "Atendimento médio",
-      sla: "No prazo",
+      sla: "Respondidos no prazo",
       rating: "Nota",
       count: "Quantidade"
     }
@@ -1234,7 +1238,9 @@ const en = {
     kpi: {
       created: "Tickets",
       finished: "Closed",
-      avgWait: "Average wait",
+      avgWait: "Average time to acceptance",
+      acceptance: "Accepted in time",
+      avgFirstResponse: "Average time to first human reply",
       avgService: "Average service",
       sla: "Answered in time",
       slaHint: "{{minutes}} min deadline",
@@ -1248,9 +1254,11 @@ const en = {
       user: "Attendant",
       created: "Tickets",
       finished: "Closed",
-      avgWait: "Avg wait",
+      avgWait: "To acceptance",
+      acceptance: "Accepted in time",
+      avgFirstResponse: "To human reply",
       avgService: "Avg service",
-      sla: "In time",
+      sla: "Answered in time",
       rating: "Rating",
       count: "Count"
     }
@@ -1989,7 +1997,9 @@ const es = {
     kpi: {
       created: "Atenciones",
       finished: "Finalizadas",
-      avgWait: "Espera media",
+      avgWait: "Tiempo medio hasta la aceptación",
+      acceptance: "Aceptadas a tiempo",
+      avgFirstResponse: "Tiempo medio hasta la primera respuesta humana",
       avgService: "Atención media",
       sla: "Respondidas en plazo",
       slaHint: "Plazo de {{minutes}} min",
@@ -2003,9 +2013,11 @@ const es = {
       user: "Atendente",
       created: "Atenciones",
       finished: "Finalizadas",
-      avgWait: "Espera media",
+      avgWait: "Hasta la aceptación",
+      acceptance: "Aceptadas a tiempo",
+      avgFirstResponse: "Hasta la respuesta humana",
       avgService: "Atención media",
-      sla: "En plazo",
+      sla: "Respondidas en plazo",
       rating: "Nota",
       count: "Cantidad"
     }
