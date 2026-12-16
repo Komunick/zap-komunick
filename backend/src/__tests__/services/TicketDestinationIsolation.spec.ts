@@ -1,3 +1,4 @@
+import UserQueue from "../../models/UserQueue";
 import Ticket from "../../models/Ticket";
 import { emitTicketContext } from "../../services/SocketServices/TicketContextSocketService";
 import UpdateTicketService from "../../services/TicketServices/UpdateTicketService";
@@ -18,9 +19,13 @@ jest.mock("../../libs/socket", () => ({
   getIO: () => ({ to: jest.fn().mockReturnThis(), emit: jest.fn() })
 }));
 jest.mock("../../models/Ticket", () => ({
-  sequelize: { transaction: async run => run({ LOCK: { UPDATE: "UPDATE" } }) },
+  sequelize: {
+    transaction: async run =>
+      run({ LOCK: { UPDATE: "UPDATE", SHARE: "SHARE" } })
+  },
   findOne: jest.fn().mockResolvedValue({ id: 301 })
 }));
+jest.mock("../../models/UserQueue", () => ({ findOne: jest.fn() }));
 jest.mock("../../models/User", () => ({
   findByPk: jest.fn(),
   findOne: jest.fn()
@@ -87,6 +92,7 @@ describe("destination user belongs to the ticket office", () => {
       save: jest.fn()
     });
     (User.findOne as jest.Mock).mockResolvedValue(null);
+    (UserQueue.findOne as jest.Mock).mockResolvedValue({ queueId: 401 });
   });
 
   it.each([
@@ -209,13 +215,45 @@ describe("destination user belongs to the ticket office", () => {
     });
     expect(User.findOne).toHaveBeenCalledWith({
       where: { id: 102, companyId: 10 },
-      attributes: ["id", "disabledAt"]
+      attributes: ["id", "disabledAt", "profile"],
+      transaction: expect.anything(),
+      lock: "SHARE"
     });
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 102 }),
       { transaction: expect.anything() }
     );
   });
+
+  it.each([{ userId: 102 }, { userId: 102, queueId: 401 }, { queueId: 402 }])(
+    "rejects a missing destination membership, including a queue-only transfer %p",
+    async ticketData => {
+      (User.findOne as jest.Mock).mockResolvedValue({
+        id: ticketData.userId || 101,
+        profile: "user"
+      });
+      (Queue.findByPk as jest.Mock).mockResolvedValue({
+        id: 402,
+        companyId: 10
+      });
+      (UserQueue.findOne as jest.Mock).mockResolvedValue(null);
+      await expect(
+        UpdateTicketService({ ticketId: 301, reqUserId: 101, ticketData })
+      ).rejects.toMatchObject({ statusCode: 403 });
+      expect(UserQueue.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            queueId: ticketData.queueId || 401,
+            userId: ticketData.userId || 101
+          },
+          lock: "SHARE",
+          transaction: expect.anything()
+        })
+      );
+      expect(update).not.toHaveBeenCalled();
+      expect(FindOrCreateATicketTrakingService).not.toHaveBeenCalled();
+    }
+  );
 
   // Zap Komunick: RF-035
   it("refuses a disabled destination user before updating", async () => {
@@ -259,6 +297,10 @@ describe("destination user belongs to the ticket office", () => {
     ticket.whatsappId = 501;
     (Queue.findByPk as jest.Mock).mockResolvedValue({ id: 402, companyId: 10 });
     (Whatsapp.findOne as jest.Mock).mockResolvedValue({ id: 501 });
+    (User.findOne as jest.Mock).mockResolvedValue({
+      id: 101,
+      profile: "admin"
+    });
 
     await UpdateTicketService({
       ticketId: 301,

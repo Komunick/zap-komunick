@@ -1,3 +1,4 @@
+import UserQueue from "../../models/UserQueue";
 import moment from "moment";
 import CheckContactOpenTickets from "../../helpers/CheckContactOpenTickets";
 import SetTicketMessagesAsRead from "../../helpers/SetTicketMessagesAsRead";
@@ -286,18 +287,7 @@ const UpdateTicketService = async ({
       if (!Number.isSafeInteger(Number(userId)) || Number(userId) <= 0) {
         throw new AppError("ERR_NO_PERMISSION", 403);
       }
-      const destinationUser = await User.findOne({
-        where: { id: userId, companyId: ticket.companyId },
-        attributes: ["id", "disabledAt"]
-      });
-      if (!destinationUser) throw new AppError("ERR_NO_PERMISSION", 403);
-      // Zap Komunick: nobody hands a ticket to a disabled account (RF-035)
-      if (
-        isUserDisabled(destinationUser) &&
-        Number(userId) !== Number(ticket.userId)
-      ) {
-        throw new AppError("ERR_USER_DISABLED", 400);
-      }
+      userId = Number(userId);
     }
 
     if (user && ticket.status !== "pending") {
@@ -430,6 +420,39 @@ const UpdateTicketService = async ({
             : "ERR_TICKET_NOT_PENDING",
           409
         );
+      }
+      // Validate the final pair under the same lock as the write. A queue can
+      // change without a user field, and a membership may have been removed
+      // while a transfer dialog was open.
+      const destinationId = userId === undefined ? ticket.userId : userId;
+      const destinationQueue = queueId === undefined ? oldQueueId : queueId;
+      const assigning =
+        destinationId !== ticket.userId || destinationQueue !== oldQueueId;
+      if (destinationId != null && (assigning || userId != null)) {
+        const destination = await User.findOne({
+          where: { id: destinationId, companyId },
+          attributes: ["id", "disabledAt", "profile"],
+          transaction,
+          lock: transaction.LOCK.SHARE
+        });
+        if (!destination) throw new AppError("ERR_NO_PERMISSION", 403);
+        if (isUserDisabled(destination) && destinationId !== ticket.userId)
+          throw new AppError("ERR_USER_DISABLED", 400);
+        if (
+          !closing &&
+          (assigning || acceptsPending) &&
+          destination.profile !== "admin"
+        ) {
+          const membership =
+            destinationQueue &&
+            (await UserQueue.findOne({
+              attributes: ["queueId"],
+              where: { userId: destinationId, queueId: destinationQueue },
+              transaction,
+              lock: transaction.LOCK.SHARE
+            }));
+          if (!membership) throw new AppError("ERR_NO_PERMISSION", 403);
+        }
       }
       const ticketTraking = await FindOrCreateATicketTrakingService({
         ticketId,

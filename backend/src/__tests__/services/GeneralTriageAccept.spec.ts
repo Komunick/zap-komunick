@@ -1,3 +1,4 @@
+import UserQueue from "../../models/UserQueue";
 import UpdateTicketService from "../../services/TicketServices/UpdateTicketService";
 import ShowTicketService from "../../services/TicketServices/ShowTicketService";
 import User from "../../models/User";
@@ -17,9 +18,13 @@ jest.mock("../../libs/socket", () => ({
   getIO: () => ({ to: jest.fn().mockReturnThis(), emit: jest.fn() })
 }));
 jest.mock("../../models/Ticket", () => ({
-  sequelize: { transaction: async run => run({ LOCK: { UPDATE: "UPDATE" } }) },
+  sequelize: {
+    transaction: async run =>
+      run({ LOCK: { UPDATE: "UPDATE", SHARE: "SHARE" } })
+  },
   findOne: jest.fn().mockResolvedValue({ id: 301 })
 }));
+jest.mock("../../models/UserQueue", () => ({ findOne: jest.fn() }));
 jest.mock("../../models/User", () => ({
   findByPk: jest.fn(),
   findOne: jest.fn()
@@ -108,7 +113,10 @@ const actingAs = (profile: string, queueIds: number[]) => {
     companyId: 10,
     profile
   });
-  (User.findOne as jest.Mock).mockResolvedValue({ id: 101 });
+  (User.findOne as jest.Mock).mockResolvedValue({ id: 101, profile });
+  (UserQueue.findOne as jest.Mock).mockImplementation(async ({ where }) =>
+    queueIds.includes(where.queueId) ? where : null
+  );
   (loadTicketViewer as jest.Mock).mockResolvedValue({
     companyId: 10,
     isAdmin: profile === "admin",
