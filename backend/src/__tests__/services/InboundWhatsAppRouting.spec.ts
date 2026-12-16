@@ -1,3 +1,5 @@
+import { downloadContentFromMessage } from "libzapitu-rf";
+import SendWhatsAppMessage from "../../services/WbotServices/SendWhatsAppMessage";
 import { Op } from "sequelize";
 import { getIO } from "../../libs/socket";
 import { Session } from "../../libs/wbot";
@@ -32,6 +34,7 @@ import { verifyContact } from "../../services/WbotServices/verifyContact";
 import ShowWhatsAppService from "../../services/WhatsappService/ShowWhatsAppService";
 
 jest.mock("libzapitu-rf", () => ({
+  downloadContentFromMessage: jest.fn(),
   WAMessageStubType: {
     REVOKE: 1,
     E2E_DEVICE_CHANGED: 2,
@@ -62,7 +65,10 @@ jest.mock("../../models/User", () => ({
   findOne: jest.fn(),
   findByPk: jest.fn()
 }));
-jest.mock("../../models/Whatsapp", () => ({ findOne: jest.fn() }));
+jest.mock("../../models/Whatsapp", () => ({
+  findOne: jest.fn(),
+  findByPk: jest.fn()
+}));
 jest.mock("../../helpers/CheckSettings", () => ({
   GetCompanySetting: jest.fn()
 }));
@@ -106,7 +112,9 @@ jest.mock("../../services/WbotServices/GeneralTriageRouting", () => ({
   claimGeneralTriageMenu: jest.fn(),
   startGeneralTriageWait: jest.fn()
 }));
-jest.mock("../../services/WbotServices/SendWhatsAppMessage", () => jest.fn());
+jest.mock("../../helpers/WhatsAppProxyAgent", () => ({
+  getWhatsAppMediaDownloadOptions: () => ({})
+}));
 jest.mock("../../services/WbotServices/getJidOf", () => ({
   getJidOf: () => "000@s.whatsapp.net"
 }));
@@ -889,3 +897,75 @@ it.each([true, false])(
     ).toHaveLength(1);
   }
 );
+
+describe("optional link previews", () => {
+  const text = "Pedido https://example.invalid";
+  const content = {
+    extendedTextMessage: {
+      text,
+      thumbnailDirectPath: "/preview",
+      mediaKey: new Uint8Array(32)
+    }
+  };
+  beforeEach(() => {
+    Object.assign(tickets[0], {
+      queueId: incomingQueueId,
+      userId: newOwnerId,
+      chatbot: false,
+      queueOptionId: null,
+      unreadMessages: 0,
+      contact
+    });
+    (downloadContentFromMessage as jest.Mock).mockRejectedValue(
+      new Error("preview failed")
+    );
+  });
+  it("keeps inbound text and one unread even if the preview fails and the id repeats", async () => {
+    const message = {
+      key: {
+        id: "test-preview",
+        remoteJid: "000@s.whatsapp.net",
+        fromMe: false
+      },
+      message: content
+    };
+    await handleMessage(message, socket, companyId);
+    await handleMessage(message, socket, companyId);
+    expect(messages.get("test-preview")).toMatchObject({
+      body: text,
+      fromMe: false
+    });
+    expect(tickets[0].unreadMessages).toBe(1);
+    expect(downloadContentFromMessage).toHaveBeenCalledTimes(1);
+  });
+  it("accepts one successful send and saves the external id before trying the preview", async () => {
+    (Whatsapp.findByPk as jest.Mock).mockResolvedValue({
+      id: whatsappId,
+      status: "CONNECTED"
+    });
+    Object.assign(socket, { cacheMessage: jest.fn() });
+    const outgoing = {
+      key: { id: "external", remoteJid: "000@s.whatsapp.net", fromMe: true },
+      message: content
+    };
+    (socket.sendMessage as jest.Mock).mockResolvedValueOnce(outgoing);
+    await expect(
+      SendWhatsAppMessage({
+        body: text,
+        ticket: tickets[0] as unknown as Ticket
+      })
+    ).resolves.toEqual(outgoing);
+    expect(socket.sendMessage).toHaveBeenCalledTimes(1);
+    expect(socket.cacheMessage).toHaveBeenCalledWith(outgoing);
+    expect(messages.get("external")).toMatchObject({
+      body: text,
+      fromMe: true
+    });
+    expect(downloadContentFromMessage).toHaveBeenCalledTimes(1);
+    expect(
+      (downloadContentFromMessage as jest.Mock).mock.invocationCallOrder[0]
+    ).toBeGreaterThan(
+      (Message.findOrCreate as jest.Mock).mock.invocationCallOrder[0]
+    );
+  });
+});

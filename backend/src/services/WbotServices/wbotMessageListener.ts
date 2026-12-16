@@ -867,6 +867,27 @@ export const verifyMediaMessage = async (
   return newMessage;
 };
 
+// A URL preview is optional. Persist the WhatsApp id and the text first,
+// then enrich only the saved row; a failed preview must not trigger a resend.
+const saveLinkPreview = async (
+  preview: ThumbnailMessage,
+  message: Message,
+  ticket: Ticket
+) => {
+  const image = await downloadThumbnail(preview);
+  if (!image) return;
+  const thumbnailUrl = await saveMediaToFile(image, { destination: ticket });
+  await message.update({ thumbnailUrl });
+  await message.reload();
+  await emitTicketContext(
+    getIO(),
+    ticket.id,
+    `company-${ticket.companyId}-appMessage`,
+    { action: "update", message },
+    [ticket.id.toString()]
+  );
+};
+
 export const verifyMessage = async (
   msg: proto.IWebMessageInfo,
   ticket: Ticket,
@@ -941,6 +962,15 @@ export const verifyMessage = async (
     );
   }
 
+  const preview = msg.message?.extendedTextMessage;
+  if (preview?.thumbnailDirectPath && newMessage) {
+    void saveLinkPreview(preview, newMessage, ticket).catch(() =>
+      logger.warn(
+        { ticketId: ticket.id },
+        "Link preview unavailable; message saved"
+      )
+    );
+  }
   return newMessage;
 };
 
@@ -2067,10 +2097,7 @@ const handleMessage = async (
       justCreated || queueRepaired || awaitingConfiguredMenu;
     let newMessage: Message;
 
-    if (
-      messageMedia ||
-      msg?.message?.extendedTextMessage?.thumbnailDirectPath
-    ) {
+    if (messageMedia) {
       newMessage = await verifyMediaMessage(msg, ticket, contact, {
         wbot,
         messageMedia,
