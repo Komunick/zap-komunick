@@ -72,6 +72,7 @@ const routeExpiredGeneralTriageTickets = async ({
       const channels = await findLinkedChannels(tenant, queueId);
       if (!channels.length) continue;
       const timeout = await readGeneralTriageTimeout(tenant);
+      if (timeout === null) continue;
       const deadline = new Date(now.getTime() - timeout * 60_000);
       const tickets = await Ticket.findAll({
         attributes: ["id", "companyId", "whatsappId"],

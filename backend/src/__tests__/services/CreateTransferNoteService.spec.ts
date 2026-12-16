@@ -5,7 +5,7 @@ import CreateTransferNoteService from "../../services/MessageServices/CreateTran
 
 jest.mock("../../models/Message", () => ({
   findAll: jest.fn(),
-  findByPk: jest.fn(),
+  findOne: jest.fn(),
   create: jest.fn()
 }));
 jest.mock("../../models/Ticket", () => ({ findAll: jest.fn() }));
@@ -84,15 +84,17 @@ beforeEach(() => {
     })
   );
   (Message.create as jest.Mock).mockResolvedValue(undefined);
-  (Message.findByPk as jest.Mock).mockResolvedValue({ id: "note" });
+  (Message.findOne as jest.Mock).mockResolvedValue({ id: "note" });
 });
 
+const transaction = { id: 1 } as never;
 const createNote = (messageIds: string[]) =>
   CreateTransferNoteService({
     ticket,
     parsed: { note: "quer a guia do DAS", messageIds },
     userId: 5,
     fromQueueId: 401,
+    transaction,
     fromUserId: 5
   });
 
@@ -101,6 +103,12 @@ const written = () => (Message.create as jest.Mock).mock.calls[0][0];
 describe("what a transfer note may quote", () => {
   it("quotes the messages of the ticket being transferred", async () => {
     await createNote(["of-this-ticket"]);
+    expect(Message.create).toHaveBeenCalledWith(expect.anything(), {
+      transaction
+    });
+    expect(Message.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ transaction })
+    );
     const note = JSON.parse(written().dataJson).transferNote;
     expect(note.quotes.map((quote: { id: string }) => quote.id)).toEqual([
       "of-this-ticket"

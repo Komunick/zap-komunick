@@ -6,6 +6,7 @@ import Grid from "@material-ui/core/Grid";
 import MenuItem from "@material-ui/core/MenuItem";
 import Paper from "@material-ui/core/Paper";
 import Table from "@material-ui/core/Table";
+import TableContainer from "@material-ui/core/TableContainer";
 import TableBody from "@material-ui/core/TableBody";
 import TableCell from "@material-ui/core/TableCell";
 import TableHead from "@material-ui/core/TableHead";
@@ -245,6 +246,8 @@ const Metrics = () => {
     add([t("kpi.created"), data.totals.created]);
     add([t("kpi.finished"), data.totals.finished]);
     add([t("kpi.avgWait"), duration(data.totals.avgWait)]);
+    add([t("kpi.acceptance"), pct(data.totals.acceptancePercent)]);
+    add([t("kpi.avgFirstResponse"), duration(data.totals.avgFirstResponse)]);
     add([t("kpi.avgService"), duration(data.totals.avgService)]);
     add([t("kpi.sla"), pct(data.totals.slaPercent)]);
     add([t("kpi.newContacts"), data.totals.newContacts]);
@@ -258,6 +261,8 @@ const Metrics = () => {
       t("cols.created"),
       t("cols.finished"),
       t("cols.avgWait"),
+      t("cols.acceptance"),
+      t("cols.avgFirstResponse"),
       t("cols.avgService"),
       t("cols.sla")
     ]);
@@ -267,6 +272,8 @@ const Metrics = () => {
         q.created,
         q.finished,
         duration(q.avgWait),
+        pct(q.acceptancePercent),
+        duration(q.avgFirstResponse),
         duration(q.avgService),
         pct(q.slaPercent)
       ])
@@ -277,6 +284,8 @@ const Metrics = () => {
       t("cols.finished"),
       t("cols.created"),
       t("cols.avgWait"),
+      t("cols.acceptance"),
+      t("cols.avgFirstResponse"),
       t("cols.avgService"),
       t("cols.sla"),
       t("cols.rating")
@@ -287,6 +296,8 @@ const Metrics = () => {
         u.finished,
         u.created,
         duration(u.avgWait),
+        pct(u.acceptancePercent),
+        duration(u.avgFirstResponse),
         duration(u.avgService),
         pct(u.slaPercent),
         u.rating ?? "-"
@@ -314,6 +325,8 @@ const Metrics = () => {
         { key: "created", value: totals.created },
         { key: "finished", value: totals.finished },
         { key: "avgWait", value: duration(totals.avgWait) },
+        { key: "acceptance", value: pct(totals.acceptancePercent) },
+        { key: "avgFirstResponse", value: duration(totals.avgFirstResponse) },
         { key: "avgService", value: duration(totals.avgService) },
         {
           key: "sla",
@@ -428,7 +441,7 @@ const Metrics = () => {
 
       <Grid container spacing={2}>
         {kpis.map(kpi => (
-          <Grid key={kpi.key} item xs={6} sm={4} md={true}>
+          <Grid key={kpi.key} item xs={6} sm={4} md={3}>
             <Paper elevation={0} className={classes.card} data-kpi={kpi.key}>
               <div className={classes.label}>{t(`kpi.${kpi.key}`)}</div>
               <div className={classes.value}>{kpi.value}</div>
@@ -536,36 +549,46 @@ const Metrics = () => {
                 {data.byQueue.length === 0 ? (
                   <div className={classes.empty}>{t("nothing")}</div>
                 ) : (
-                  <Table size="small" className={classes.table}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>{t("cols.queue")}</TableCell>
-                        <TableCell>{t("cols.created")}</TableCell>
-                        <TableCell>{t("cols.finished")}</TableCell>
-                        <TableCell>{t("cols.avgWait")}</TableCell>
-                        <TableCell>{t("cols.avgService")}</TableCell>
-                        <TableCell>{t("cols.sla")}</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {data.byQueue.map(q => (
-                        <TableRow key={q.queueId || "none"}>
-                          <TableCell>
-                            <span
-                              className={classes.dot}
-                              style={{ backgroundColor: q.color || "#B8C2BC" }}
-                            />
-                            {q.name || t("noQueue")}
-                          </TableCell>
-                          <TableCell>{q.created}</TableCell>
-                          <TableCell>{q.finished}</TableCell>
-                          <TableCell>{duration(q.avgWait)}</TableCell>
-                          <TableCell>{duration(q.avgService)}</TableCell>
-                          <TableCell>{pct(q.slaPercent)}</TableCell>
+                  <TableContainer>
+                    <Table size="small" className={classes.table}>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>{t("cols.queue")}</TableCell>
+                          <TableCell>{t("cols.created")}</TableCell>
+                          <TableCell>{t("cols.finished")}</TableCell>
+                          <TableCell>{t("cols.avgWait")}</TableCell>
+                          <TableCell>{t("cols.acceptance")}</TableCell>
+                          <TableCell>{t("cols.avgFirstResponse")}</TableCell>
+                          <TableCell>{t("cols.avgService")}</TableCell>
+                          <TableCell>{t("cols.sla")}</TableCell>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHead>
+                      <TableBody>
+                        {data.byQueue.map(q => (
+                          <TableRow key={q.queueId || "none"}>
+                            <TableCell>
+                              <span
+                                className={classes.dot}
+                                style={{
+                                  backgroundColor: q.color || "#B8C2BC"
+                                }}
+                              />
+                              {q.name || t("noQueue")}
+                            </TableCell>
+                            <TableCell>{q.created}</TableCell>
+                            <TableCell>{q.finished}</TableCell>
+                            <TableCell>{duration(q.avgWait)}</TableCell>
+                            <TableCell>{pct(q.acceptancePercent)}</TableCell>
+                            <TableCell>
+                              {duration(q.avgFirstResponse)}
+                            </TableCell>
+                            <TableCell>{duration(q.avgService)}</TableCell>
+                            <TableCell>{pct(q.slaPercent)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
                 )}
               </Paper>
             </Grid>
@@ -604,32 +627,40 @@ const Metrics = () => {
                 {data.byUser.length === 0 ? (
                   <div className={classes.empty}>{t("nothing")}</div>
                 ) : (
-                  <Table size="small" className={classes.table}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>{t("cols.user")}</TableCell>
-                        <TableCell>{t("cols.finished")}</TableCell>
-                        <TableCell>{t("cols.created")}</TableCell>
-                        <TableCell>{t("cols.avgWait")}</TableCell>
-                        <TableCell>{t("cols.avgService")}</TableCell>
-                        <TableCell>{t("cols.sla")}</TableCell>
-                        <TableCell>{t("cols.rating")}</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {data.byUser.map(u => (
-                        <TableRow key={u.userId || "none"}>
-                          <TableCell>{u.name || t("noUser")}</TableCell>
-                          <TableCell>{u.finished}</TableCell>
-                          <TableCell>{u.created}</TableCell>
-                          <TableCell>{duration(u.avgWait)}</TableCell>
-                          <TableCell>{duration(u.avgService)}</TableCell>
-                          <TableCell>{pct(u.slaPercent)}</TableCell>
-                          <TableCell>{u.rating ?? "-"}</TableCell>
+                  <TableContainer>
+                    <Table size="small" className={classes.table}>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>{t("cols.user")}</TableCell>
+                          <TableCell>{t("cols.finished")}</TableCell>
+                          <TableCell>{t("cols.created")}</TableCell>
+                          <TableCell>{t("cols.avgWait")}</TableCell>
+                          <TableCell>{t("cols.acceptance")}</TableCell>
+                          <TableCell>{t("cols.avgFirstResponse")}</TableCell>
+                          <TableCell>{t("cols.avgService")}</TableCell>
+                          <TableCell>{t("cols.sla")}</TableCell>
+                          <TableCell>{t("cols.rating")}</TableCell>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHead>
+                      <TableBody>
+                        {data.byUser.map(u => (
+                          <TableRow key={u.userId || "none"}>
+                            <TableCell>{u.name || t("noUser")}</TableCell>
+                            <TableCell>{u.finished}</TableCell>
+                            <TableCell>{u.created}</TableCell>
+                            <TableCell>{duration(u.avgWait)}</TableCell>
+                            <TableCell>{pct(u.acceptancePercent)}</TableCell>
+                            <TableCell>
+                              {duration(u.avgFirstResponse)}
+                            </TableCell>
+                            <TableCell>{duration(u.avgService)}</TableCell>
+                            <TableCell>{pct(u.slaPercent)}</TableCell>
+                            <TableCell>{u.rating ?? "-"}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
                 )}
               </Paper>
             </Grid>

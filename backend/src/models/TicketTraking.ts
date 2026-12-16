@@ -80,6 +80,13 @@ class TicketTraking extends Model {
   @Column
   ratingAt: Date;
 
+  // The first observed client request and confirmed manual reply in this cycle.
+  @Column
+  firstInboundAt: Date;
+
+  @Column
+  firstHumanResponseAt: Date;
+
   @Column
   waitTime: number;
 

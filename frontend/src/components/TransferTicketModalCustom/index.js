@@ -76,12 +76,14 @@ const TransferTicketModalCustom = ({
 }) => {
   const history = useHistory();
   const [options, setOptions] = useState([]);
-  const [queues, setQueues] = useState([]);
   const [allQueues, setAllQueues] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchParam, setSearchParam] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
   const [selectedQueue, setSelectedQueue] = useState("");
+  const queues = selectedUser ? selectedUser.queues || [] : allQueues;
+  const canTransfer =
+    !loading && queues.some(queue => queue.id === selectedQueue);
   // Zap Komunick: context for the sector that receives (RF-017)
   const [note, setNote] = useState("");
   const [recentMessages, setRecentMessages] = useState([]);
@@ -101,7 +103,6 @@ const TransferTicketModalCustom = ({
       const loadQueues = async () => {
         const list = await findAllQueues();
         setAllQueues(list);
-        setQueues(list);
       };
       loadQueues();
     }
@@ -137,6 +138,8 @@ const TransferTicketModalCustom = ({
     onClose();
     setSearchParam("");
     setSelectedUser(null);
+    setSelectedQueue("");
+    setOptions([]);
     setNote("");
     setPickedIds([]);
   };
@@ -168,24 +171,12 @@ const TransferTicketModalCustom = ({
 
   const handleSaveTicket = async e => {
     e.preventDefault();
-    if (!ticketid) return;
-    if (!selectedQueue || selectedQueue === "") return;
+    if (!ticketid || !canTransfer) return;
     setLoading(true);
     try {
-      let data = {};
-
-      if (selectedUser) {
-        data.userId = selectedUser.id;
-      }
-
-      if (selectedQueue && selectedQueue !== null) {
-        data.queueId = selectedQueue;
-
-        if (!selectedUser) {
-          data.status = "pending";
-          data.userId = null;
-        }
-      }
+      const data = selectedUser
+        ? { queueId: selectedQueue, userId: selectedUser.id }
+        : { queueId: selectedQueue, userId: null, status: "pending" };
 
       if (note.trim() || pickedIds.length) {
         data.transferNote = note.trim();
@@ -193,7 +184,6 @@ const TransferTicketModalCustom = ({
       }
 
       await api.put(`/tickets/${ticketid}`, data);
-      console.log(data);
 
       history.push(`/tickets`);
     } catch (err) {
@@ -215,16 +205,14 @@ const TransferTicketModalCustom = ({
               getOptionLabel={option => `${option.name}`}
               onChange={(e, newValue) => {
                 setSelectedUser(newValue);
-                if (newValue != null && Array.isArray(newValue.queues)) {
-                  setQueues(newValue.queues);
-                } else {
-                  setQueues(allQueues);
+                if (
+                  !newValue?.queues?.some(queue => queue.id === selectedQueue)
+                ) {
                   setSelectedQueue("");
                 }
               }}
               options={options}
               filterOptions={filterOptions}
-              freeSolo
               autoHighlight
               noOptionsText={i18n.t("transferTicketModal.noOptions")}
               loading={loading}
@@ -320,6 +308,7 @@ const TransferTicketModalCustom = ({
           <ButtonWithSpinner
             variant="contained"
             type="submit"
+            disabled={!canTransfer}
             color="primary"
             loading={loading}
           >

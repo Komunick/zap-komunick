@@ -73,7 +73,11 @@ export function parseBulkRequest(
   }
 
   if (action === "accept") {
-    return { action, ticketIds, data: { status: "open", userId: reqUserId } };
+    return {
+      action,
+      ticketIds,
+      data: { status: "open", userId: reqUserId, onlyIfPending: true }
+    };
   }
 
   if (action === "transfer") {

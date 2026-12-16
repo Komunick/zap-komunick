@@ -271,3 +271,12 @@ describe("leaving the wait", () => {
     expect(websocketUpdateTicket).toHaveBeenCalledWith(routed);
   });
 });
+
+it("skips the scan for an invalid legacy triage timeout", async () => {
+  (Ticket.findAll as jest.Mock).mockClear();
+  (readGeneralTriageTimeout as jest.Mock).mockResolvedValueOnce(null);
+  await expect(
+    routeExpiredGeneralTriageTickets({ companyId: ticket.companyId, now })
+  ).resolves.toBe(0);
+  expect(Ticket.findAll).not.toHaveBeenCalled();
+});

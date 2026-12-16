@@ -1,3 +1,4 @@
+import { logger } from "../utils/logger";
 import { Op, Transaction, WhereOptions } from "sequelize";
 import { GetCompanySetting } from "./CheckSettings";
 import Queue from "../models/Queue";
@@ -34,11 +35,19 @@ export const readGeneralTriageQueueId = async (
     : null;
 };
 
-export const readGeneralTriageTimeout = async (companyId: number) =>
-  parseGeneralTriageInteger(
-    await GetCompanySetting(companyId, GENERAL_TRIAGE_TIMEOUT, "15"),
+export const readGeneralTriageTimeout = async (companyId: number) => {
+  const minutes = parseGeneralTriageInteger(
+    await GetCompanySetting(
+      companyId,
+      GENERAL_TRIAGE_TIMEOUT,
+      String(DEFAULT_GENERAL_TRIAGE_MINUTES)
+    ),
     1440
-  ) ?? DEFAULT_GENERAL_TRIAGE_MINUTES;
+  );
+  if (minutes === null)
+    logger.warn({ companyId }, "Invalid general triage timeout ignored");
+  return minutes;
+};
 
 // Zap Komunick: WHO SEES A CONVERSATION THAT IS WAITING FOR A SECTOR
 // (docs/PRD.md, RF-033).

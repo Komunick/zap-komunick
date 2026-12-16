@@ -13,7 +13,7 @@ import FindOrCreateTicketService from "../../services/TicketServices/FindOrCreat
 // for that client.
 jest.mock("../../database", () => ({
   __esModule: true,
-  default: { transaction: (callback: () => Promise<unknown>) => callback() }
+  default: { transaction: callback => callback({ id: "reopen" }) }
 }));
 jest.mock("../../models/Ticket", () => ({
   findOne: jest.fn(),
@@ -145,6 +145,57 @@ describe("outgoing message to a client without an active ticket", () => {
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ status: "pending", unreadMessages: 1 })
+    );
+  });
+});
+
+describe("automatic reopen", () => {
+  it.each(["open", "pending", "paused"])(
+    "leaves a concurrently %s ticket with its owner",
+    async status => {
+      setting.mockResolvedValue("10");
+      const recent = {
+        id: 481,
+        status,
+        userId: 31,
+        update: jest.fn(),
+        increment: jest.fn()
+      };
+      findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(recent);
+      const result = await FindOrCreateTicketService(contact, 2, 2, {
+        incrementUnread: true
+      });
+      expect(findOne).toHaveBeenLastCalledWith(
+        expect.objectContaining({ lock: true, transaction: { id: "reopen" } })
+      );
+      expect(result.ticket.id).toBe(481);
+      expect(recent.update).not.toHaveBeenCalled();
+      expect(recent.increment).toHaveBeenCalledWith("unreadMessages", {
+        transaction: { id: "reopen" }
+      });
+      expect(traking).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    }
+  );
+  it("writes the reopened ticket and its tracking cycle under the same lock", async () => {
+    setting.mockResolvedValue("10");
+    const recent = {
+      id: 481,
+      status: "closed",
+      unreadMessages: 0,
+      update: jest.fn()
+    };
+    findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(recent);
+    await FindOrCreateTicketService(contact, 2, 2, { incrementUnread: true });
+    const { transaction, lock } = findOne.mock.calls[1][0];
+    expect(transaction).toBeDefined();
+    expect(lock).toBe(true);
+    expect(recent.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "pending", unreadMessages: 1 }),
+      { transaction }
+    );
+    expect(traking).toHaveBeenCalledWith(
+      expect.objectContaining({ ticketId: 481, transaction })
     );
   });
 });

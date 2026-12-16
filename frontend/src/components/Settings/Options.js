@@ -474,23 +474,24 @@ export default function Options(props) {
     i18nToast.success("settings.success");
   }
 
-  async function handleRatingsTimeout(value) {
-    setRatingsTimeout(value);
-    await update({
-      key: "ratingsTimeout",
-      value
-    });
-    i18nToast.success("settings.success");
-  }
-
-  async function handleAutoReopenTimeout(value) {
-    setAutoReopenTimeout(value);
-    await update({
-      key: "autoReopenTimeout",
-      value
-    });
-    i18nToast.success("settings.success");
-  }
+  const timeoutProps = (key, value) => {
+    const invalid = !/^\d+$/.test(String(value)) || Number(value) > 525600;
+    return {
+      inputProps: { min: 0, max: 525600, step: 1 },
+      error: invalid,
+      helperText: invalid
+        ? i18n.t("backendErrors.ERR_INVALID_TICKET_TIMEOUT")
+        : "",
+      onBlur: async () => {
+        if (invalid) return;
+        try {
+          await handleSetting(key, value);
+        } catch (error) {
+          toastError(error);
+        }
+      }
+    };
+  };
 
   async function handleSetting(key, value, setter = null) {
     if (setter) {
@@ -778,9 +779,7 @@ export default function Options(props) {
               onChange={e => {
                 setRatingsTimeout(e.target.value);
               }}
-              onBlur={async _ => {
-                await handleRatingsTimeout(ratingsTimeout);
-              }}
+              {...timeoutProps("ratingsTimeout", ratingsTimeout)}
             />
           </FormControl>
         </Grid>
@@ -797,9 +796,7 @@ export default function Options(props) {
               onChange={e => {
                 setAutoReopenTimeout(e.target.value);
               }}
-              onBlur={async _ => {
-                await handleAutoReopenTimeout(autoReopenTimeout);
-              }}
+              {...timeoutProps("autoReopenTimeout", autoReopenTimeout)}
             />
           </FormControl>
         </Grid>
@@ -816,9 +813,7 @@ export default function Options(props) {
               onChange={e => {
                 setNoQueueTimeout(e.target.value);
               }}
-              onBlur={async _ => {
-                await handleSetting("noQueueTimeout", noQueueTimeout);
-              }}
+              {...timeoutProps("noQueueTimeout", noQueueTimeout)}
             />
           </FormControl>
         </Grid>
@@ -861,9 +856,7 @@ export default function Options(props) {
               onChange={e => {
                 setOpenTicketTimeout(e.target.value);
               }}
-              onBlur={async _ => {
-                await handleSetting("openTicketTimeout", openTicketTimeout);
-              }}
+              {...timeoutProps("openTicketTimeout", openTicketTimeout)}
             />
           </FormControl>
         </Grid>
@@ -902,12 +895,7 @@ export default function Options(props) {
               onChange={e => {
                 setChatbotTicketTimeout(e.target.value);
               }}
-              onBlur={async _ => {
-                await handleSetting(
-                  "chatbotTicketTimeout",
-                  chatbotTicketTimeout
-                );
-              }}
+              {...timeoutProps("chatbotTicketTimeout", chatbotTicketTimeout)}
             />
           </FormControl>
         </Grid>
@@ -950,12 +938,7 @@ export default function Options(props) {
               onChange={e => {
                 setPendingTicketTimeout(e.target.value);
               }}
-              onBlur={async _ => {
-                await handleSetting(
-                  "pendingTicketTimeout",
-                  pendingTicketTimeout
-                );
-              }}
+              {...timeoutProps("pendingTicketTimeout", pendingTicketTimeout)}
             />
           </FormControl>
         </Grid>

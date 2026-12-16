@@ -39,7 +39,7 @@ describe("parseBulkRequest", () => {
   it("accepts for the user who asked", () => {
     expect(
       parseBulkRequest({ action: "accept", ticketIds: [1] }, 7).data
-    ).toEqual({ status: "open", userId: 7 });
+    ).toEqual({ status: "open", userId: 7, onlyIfPending: true });
   });
 
   it("transfers to a queue, waiting, or straight to a person", () => {

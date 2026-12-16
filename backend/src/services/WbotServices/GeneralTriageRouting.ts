@@ -62,7 +62,7 @@ export const claimGeneralTriageMenu = async (
     return await cacheLayer.setIfAbsent(
       generalTriageMenuKey(ticket),
       "1",
-      Math.max(60, minutes * 60)
+      Math.max(60, (minutes ?? 1) * 60)
     );
   } catch (err) {
     logger.warn(

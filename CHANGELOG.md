@@ -185,6 +185,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 - A imagem do `frontend/Dockerfile` publica em `/config.json` só as chaves que o frontend lê, em vez de todas as
   variáveis do contêiner, e deixa de copiar a interface do Socket.IO Admin. A publicação da ARM04 já usava uma
   lista fechada e não muda.
+- Fechamentos e mudanças automáticas conferem de novo o atendimento antes de agir. Um aceite, transferência
+  ou mensagem mais recente invalida a ação antiga. A configuração rejeita prazos negativos e fracionários.
+- A transferência valida se o destinatário atende na fila e grava o contexto junto com a mudança de responsável.
+  Uma falha na mensagem automática não desfaz a transferência. Transferir um pendente em lote para uma pessoa
+  já o coloca em atendimento.
+- Métricas e CSV distinguem o tempo de aceite do tempo de primeira resposta humana. A automação não interrompe
+  a espera do cliente e o histórico sem marcação confiável não recebe uma resposta presumida.
 - O menu de setores do robô sai uma vez por espera. Antes ele era reenviado a cada mensagem que o cliente
   mandava sem escolher o setor, às vezes duas vezes no mesmo segundo. Se o cliente não escolher, o atendimento
   segue para a fila geral no tempo configurado, como antes.

@@ -1,3 +1,4 @@
+import UserQueue from "../../models/UserQueue";
 import UpdateTicketService from "../../services/TicketServices/UpdateTicketService";
 import ShowTicketService from "../../services/TicketServices/ShowTicketService";
 import User from "../../models/User";
@@ -11,12 +12,25 @@ import {
 } from "../../helpers/GeneralTriage";
 import { removeTicketFromQueueLists } from "../../services/SocketServices/TicketContextSocketService";
 
+jest.mock("../../services/MessageServices/CreateTransferNoteService", () =>
+  jest.fn()
+);
+jest.mock("../../services/MessageServices/CreateMessageService", () => ({
+  websocketCreateMessage: jest.fn()
+}));
 jest.mock("../../helpers/CheckContactOpenTickets", () => jest.fn());
 jest.mock("../../helpers/SetTicketMessagesAsRead", () => jest.fn());
 jest.mock("../../libs/socket", () => ({
   getIO: () => ({ to: jest.fn().mockReturnThis(), emit: jest.fn() })
 }));
-jest.mock("../../models/Ticket", () => ({}));
+jest.mock("../../models/Ticket", () => ({
+  sequelize: {
+    transaction: async run =>
+      run({ LOCK: { UPDATE: "UPDATE", SHARE: "SHARE" } })
+  },
+  findOne: jest.fn().mockResolvedValue({ id: 301 })
+}));
+jest.mock("../../models/UserQueue", () => ({ findOne: jest.fn() }));
 jest.mock("../../models/User", () => ({
   findByPk: jest.fn(),
   findOne: jest.fn()
@@ -105,7 +119,10 @@ const actingAs = (profile: string, queueIds: number[]) => {
     companyId: 10,
     profile
   });
-  (User.findOne as jest.Mock).mockResolvedValue({ id: 101 });
+  (User.findOne as jest.Mock).mockResolvedValue({ id: 101, profile });
+  (UserQueue.findOne as jest.Mock).mockImplementation(async ({ where }) =>
+    queueIds.includes(where.queueId) ? where : null
+  );
   (loadTicketViewer as jest.Mock).mockResolvedValue({
     companyId: 10,
     isAdmin: profile === "admin",
@@ -166,7 +183,8 @@ describe("an attendant of the general queue accepts a conversation waiting for a
     );
     expect(reload).toHaveBeenCalled();
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "open", userId: 101 })
+      expect.objectContaining({ status: "open", userId: 101 }),
+      { transaction: expect.anything() }
     );
     // the ticket ends in the general queue, with the attendant, out of the wait
     expect(row).toMatchObject({
