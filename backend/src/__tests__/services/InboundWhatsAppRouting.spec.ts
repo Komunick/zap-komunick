@@ -38,6 +38,7 @@ import ShowWhatsAppService from "../../services/WhatsappService/ShowWhatsAppServ
 
 jest.mock("libzapitu-rf", () => ({
   downloadContentFromMessage: jest.fn(),
+  WAMessageStatus: { ERROR: 0 },
   WAMessageStubType: {
     REVOKE: 1,
     E2E_DEVICE_CHANGED: 2,
@@ -1054,5 +1055,74 @@ describe("pending rating", () => {
     expect(tracking.ratingAt).toBeNull();
     expect(tickets[0].status).toBe("open");
     expect(UserRating.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("delivery progress", () => {
+  const receipt = (status: number) =>
+    listeners["messages.update"]([
+      { key: { id: "outbound", fromMe: true }, update: { status } }
+    ]);
+  let persisted: number;
+  beforeEach(async () => {
+    persisted = 1;
+    Object.assign(socket, {
+      ev: {
+        on: (type: string, cb: (e: unknown) => Promise<void>) => {
+          listeners[type] = cb;
+        }
+      }
+    });
+    await wbotMessageListener(socket, companyId);
+    (Message.findOne as jest.Mock).mockImplementation(async () =>
+      row({ id: "outbound", ticketId: 301, companyId, ack: persisted })
+    );
+    (Message.update as jest.Mock).mockImplementation(
+      async ({ ack }, { where }) => {
+        const matches =
+          where.ack[Op.in]?.includes(persisted) ?? persisted < where.ack[Op.lt];
+        if (matches) persisted = ack;
+        return [matches ? 1 : 0];
+      }
+    );
+  });
+  it("waits for the first write before handling the next receipt", async () => {
+    let release: () => void;
+    const waiting = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    (Message.update as jest.Mock).mockImplementationOnce(async () => {
+      await waiting;
+      persisted = 2;
+      return [1];
+    });
+    const both = Promise.all([receipt(2), receipt(4)]);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(Message.update).toHaveBeenCalledTimes(1);
+    release();
+    await both;
+    expect(persisted).toBe(4);
+  });
+  it("does not overwrite a higher database value read by another worker", async () => {
+    persisted = 4;
+    (Message.findOne as jest.Mock).mockResolvedValueOnce(
+      row({ id: "outbound", ticketId: 301, companyId, ack: 1 })
+    );
+    await receipt(2);
+    expect(persisted).toBe(4);
+    await receipt(0);
+    expect(persisted).toBe(4);
+  });
+  it("records a send error and clears it on a later positive receipt", async () => {
+    await receipt(0);
+    expect(persisted).toBe(-1);
+    await receipt(3);
+    expect(persisted).toBe(3);
+    expect(Message.update).toHaveBeenLastCalledWith(
+      { ack: 3, error: null },
+      expect.objectContaining({
+        where: expect.objectContaining({ ticketId: 301, companyId })
+      })
+    );
   });
 });

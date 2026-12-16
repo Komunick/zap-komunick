@@ -2347,7 +2347,13 @@ const handleMsgAck = async (
   whatsappId: number,
   update: { status?: number; messageStubParameters?: string[] }
 ) => {
-  if (!update) return;
+  if (
+    !id ||
+    !Number.isInteger(update?.status) ||
+    update.status < 0 ||
+    update.status > 5
+  )
+    return;
 
   const io = getIO();
 
@@ -2392,7 +2398,21 @@ const handleMsgAck = async (
       };
     }
 
-    await messageToUpdate.update({ ack: error ? -1 : update.status, error });
+    // Another process can receive a newer ACK after findOne. The database
+    // enforces monotonic progress even if the two writes arrive out of order.
+    const [changed] = await Message.update(
+      { ack: error ? -1 : update.status, error: error ?? null },
+      {
+        where: {
+          id,
+          ticketId: messageToUpdate.ticketId,
+          companyId: messageToUpdate.companyId,
+          ack: error ? { [Op.in]: [0, 1, 2] } : { [Op.lt]: update.status }
+        }
+      }
+    );
+    if (!changed) return;
+    await messageToUpdate.reload();
     await emitTicketContext(
       io,
       messageToUpdate.ticketId,
@@ -2613,24 +2633,31 @@ const wbotMessageListener = async (
           "wbotMessageListener: message-receipt.update"
         );
         if (messageReceipt.length === 0) return;
-        messageReceipt.forEach(async receipt => {
-          await ackMutex.runExclusive(async () => {
-            handleMsgAck(receipt.key.id, wbot.id, { status: 2 });
-          });
-        });
+        await Promise.all(
+          messageReceipt.map(receipt =>
+            ackMutex.runExclusive(() =>
+              handleMsgAck(receipt.key.id, wbot.id, { status: 2 })
+            )
+          )
+        );
       }
     );
 
-    wbot.ev.on("messages.update", (messageUpdate: WAMessageUpdate[]) => {
+    wbot.ev.on("messages.update", async (messageUpdate: WAMessageUpdate[]) => {
       logger.trace({ messageUpdate }, "wbotMessageListener: messages.update");
       if (messageUpdate.length === 0) return;
-      messageUpdate.forEach(async (message: WAMessageUpdate) => {
-        (wbot as WASocket)!.readMessages([message.key]);
-
-        await ackMutex.runExclusive(async () => {
-          handleMsgAck(message.key.id, wbot.id, message.update);
-        });
-      });
+      await Promise.all(
+        messageUpdate.map(message => {
+          if (!message.key.fromMe) {
+            void wbot
+              .readMessages([message.key])
+              .catch(() => logger.warn("Could not acknowledge read status"));
+          }
+          return ackMutex.runExclusive(() =>
+            handleMsgAck(message.key.id, wbot.id, message.update)
+          );
+        })
+      );
     });
   } catch (error) {
     Sentry.captureException(error);
