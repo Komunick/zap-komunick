@@ -11,9 +11,11 @@ export const CREDENTIAL_KEYS = [
 export type CredentialKey = (typeof CREDENTIAL_KEYS)[number];
 
 // Zap Komunick: a secret that belongs to one record, not to the company vault
-// (RF-037: the key of the external robot of a connection). The record id is
-// part of the name, so a ciphertext copied to another record does not open.
-export type ScopedCredentialKey = `externalBot:${number}`;
+// (RF-037: the key of the external robot of a connection; RF-036: the Meta
+// token of an official channel). The record id is part of the name, so a
+// ciphertext copied to another record does not open.
+export type ScopedCredentialKey =
+  `externalBot:${number}` | `whatsappOfficial:${number}`;
 
 export const isCredentialKey = (key: string): key is CredentialKey =>
   (CREDENTIAL_KEYS as readonly string[]).includes(key);

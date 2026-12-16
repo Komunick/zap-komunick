@@ -1236,6 +1236,12 @@ Hoje o SuperChat só conecta WhatsApp pelo Baileys (QR code). Comportamento, con
 - Depois de entrar, a conversa segue o fluxo de sempre: setores, triagem geral, SLA, carteira e histórico.
 - Texto livre só até 24 horas depois da última mensagem do cliente; fora disso, o envio é recusado com aviso. Modelos
   (templates) ficam para depois.
+- Ao salvar a conta, o sistema a inscreve para receber as mensagens da Meta. Se a Meta recusar, nada é gravado.
+- Mensagem que a Meta não entregou continua marcada como falha, mesmo que chegue depois um aviso antigo de envio.
+- Em 15/12/2026 o responsável liberou a fase 1: conversa real na homologação, com o número de teste da Meta.
+- Implementado em 03/12/2026, à espera da conferência na homologação. O que a implementação decidiu (tipo marcado em
+  conexão WhatsApp, formatos convertidos em documento, texto do aviso da janela) está na especificação, em "Como o
+  canal oficial ficou na implementação".
 
 ### RF-037 — Robô externo antes do setor
 

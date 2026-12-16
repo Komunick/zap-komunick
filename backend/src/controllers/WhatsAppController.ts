@@ -28,6 +28,7 @@ interface WhatsappData {
   status?: string;
   isDefault?: boolean;
   token?: string;
+  official?: boolean;
 }
 
 export const index = async (req: Request, res: Response): Promise<Response> => {
@@ -61,7 +62,8 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
     ratingMessage,
     transferMessage,
     queueIds,
-    token
+    token,
+    official
   }: WhatsappData = req.body;
   const { companyId } = req.user;
 
@@ -76,7 +78,9 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
     transferMessage,
     queueIds,
     companyId,
-    token
+    token,
+    // Zap Komunick: channel through the official Meta API (RF-036)
+    official: official === true
   });
 
   sendWhatsappUpdate(whatsapp);

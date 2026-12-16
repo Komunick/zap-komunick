@@ -273,6 +273,21 @@ describe("externalBotIncoming", () => {
       optionId: null
     });
   });
+
+  it("takes the button or list row picked on the official channel by its id", () => {
+    expect(
+      externalBotIncoming("extendedTextMessage", "2", options, "area:advocacia")
+    ).toEqual({ type: "opcao", text: "Advocacia", optionId: "area:advocacia" });
+    // a button of an older message: the text is read as usual
+    expect(
+      externalBotIncoming(
+        "extendedTextMessage",
+        "Outro assunto",
+        options,
+        "area:antiga"
+      )
+    ).toEqual({ type: "texto", text: "Outro assunto", optionId: null });
+  });
 });
 
 describe("parseExternalBotReply", () => {

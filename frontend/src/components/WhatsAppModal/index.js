@@ -22,7 +22,8 @@ import {
   Tooltip,
   Paper,
   Grid,
-  Checkbox
+  Checkbox,
+  MenuItem
 } from "@material-ui/core";
 
 import api from "../../services/api";
@@ -31,6 +32,7 @@ import toastError from "../../errors/toastError";
 import QueueSelect from "../QueueSelect";
 import QueueOrderList from "./QueueOrderList";
 import ExternalBotSettings from "../ExternalBotSettings";
+import OfficialChannelSettings from "../OfficialChannelSettings";
 import HelpOutlineOutlinedIcon from "@material-ui/icons/HelpOutlineOutlined";
 
 import { SelectLanguage } from "../SelectLanguage";
@@ -81,7 +83,8 @@ const WhatsAppModal = ({ open, onClose, whatsAppId }) => {
     isDefault: false,
     token: "",
     provider: "beta",
-    language: localStorage.getItem("language") || ""
+    language: localStorage.getItem("language") || "",
+    official: false
   };
   const [whatsApp, setWhatsApp] = useState(initialState);
   const [selectedQueueIds, setSelectedQueueIds] = useState([]);
@@ -152,7 +155,7 @@ const WhatsAppModal = ({ open, onClose, whatsAppId }) => {
             }, 400);
           }}
         >
-          {({ values, touched, errors, isSubmitting }) => (
+          {({ values, touched, errors, isSubmitting, setFieldValue }) => (
             <Form>
               <DialogContent dividers>
                 <div className={classes.multFieldLine}>
@@ -185,6 +188,30 @@ const WhatsAppModal = ({ open, onClose, whatsAppId }) => {
                     </Grid>
                   </Grid>
                 </div>
+                {/* Zap Komunick: QR code or official Meta API, chosen once (RF-036) */}
+                {!whatsAppId && (
+                  <div>
+                    <TextField
+                      select
+                      label={i18n.t("officialChannel.type")}
+                      helperText={i18n.t("officialChannel.typeHelp")}
+                      value={values.official ? "official" : "qr"}
+                      onChange={e =>
+                        setFieldValue("official", e.target.value === "official")
+                      }
+                      variant="outlined"
+                      margin="dense"
+                      fullWidth
+                    >
+                      <MenuItem value="qr">
+                        {i18n.t("officialChannel.typeQr")}
+                      </MenuItem>
+                      <MenuItem value="official">
+                        {i18n.t("officialChannel.typeOfficial")}
+                      </MenuItem>
+                    </TextField>
+                  </div>
+                )}
                 <div>
                   <Field
                     as={TextField}
@@ -326,6 +353,10 @@ const WhatsAppModal = ({ open, onClose, whatsAppId }) => {
                     margin="dense"
                   />
                 </div>
+                {/* Zap Komunick: Meta account of the official API (RF-036) */}
+                {values.official && (
+                  <OfficialChannelSettings whatsAppId={whatsAppId} />
+                )}
                 {/* Zap Komunick: external robot of the connection (RF-037) */}
                 <ExternalBotSettings whatsAppId={whatsAppId} />
               </DialogContent>

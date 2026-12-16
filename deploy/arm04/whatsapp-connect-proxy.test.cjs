@@ -59,6 +59,19 @@ test("accepts only DNS-label WhatsApp domains on 443", () => {
   }
 });
 
+test("accepts only the two exact hosts of Meta's official API", () => {
+  assert.equal(allowedHost("graph.facebook.com:443"), "graph.facebook.com");
+  assert.equal(allowedHost("Lookaside.FbSbx.com:443"), "lookaside.fbsbx.com");
+  for (const invalid of [
+    "facebook.com:443", "www.facebook.com:443", "business.facebook.com:443",
+    "a.graph.facebook.com:443", "evilgraph.facebook.com:443",
+    "graph.facebook.com.evil.example:443", "graph.facebook.com:80",
+    "fbsbx.com:443", "cdn.fbsbx.com:443", "x.lookaside.fbsbx.com:443"
+  ]) {
+    assert.equal(allowedHost(invalid), null, invalid);
+  }
+});
+
 test("rejects nonpublic, IPv6, and reserved resolved addresses", () => {
   for (const ip of [
     "0.4.3.2", "10.0.0.3", "100.64.1.2", "100.127.1.2", "127.0.0.1",

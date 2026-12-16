@@ -85,7 +85,9 @@ const ShowTicketService = async (
           "ratingMessage",
           "transferMessage",
           "complationMessage",
-          "language"
+          "language",
+          // Zap Komunick: closes the reply field after 24 hours (RF-036)
+          "official"
         ]
       },
       {

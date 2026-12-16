@@ -46,7 +46,9 @@ app.use((err: AppError, _req: Request, res: Response, _next: NextFunction) => {
 
 const sessionUrl = "/whatsappsession/73";
 const qrUrl = `${sessionUrl}/qr`;
-const channel = { id: 73, companyId: 21, channel: "whatsapp" };
+// Zap Komunick: a channel of the official Meta API has no QR code and stays
+// out of this scope (RF-036)
+const channel = { id: 73, companyId: 21, channel: "whatsapp", official: false };
 const token = sign(
   { id: "105", companyId: channel.companyId, profile: "admin" },
   "fictional-qr-signing-key"

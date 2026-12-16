@@ -116,14 +116,17 @@ const useSettings = (values: Record<string, string>) =>
     async (_companyId, key, fallback) => values[key] ?? fallback ?? "disabled"
   );
 
-const receive = async (ticket: Ticket) => {
+const receive = async (
+  ticket: Ticket,
+  msg: Parameters<typeof handleMessage>[0] = inbound
+) => {
   (verifyContact as jest.Mock).mockResolvedValue(ticket.contact);
   (FindOrCreateTicketService as jest.Mock).mockResolvedValue({ ticket });
   (UpdateTicketService as jest.Mock).mockImplementation(
     async ({ ticketData }) => ({ ticket: { ...ticket, ...ticketData } })
   );
   const wbot = makeSocket();
-  await handleMessage(inbound, wbot, 10);
+  await handleMessage(msg, wbot, 10);
   return wbot;
 };
 
@@ -205,5 +208,38 @@ describe("hours per sector", () => {
 
     expect(HandleExternalBotMessage).toHaveBeenCalledTimes(1);
     expect(wbot.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("official channel (RF-036)", () => {
+  it("tells the robot which button or list row the client picked", async () => {
+    useSettings({ scheduleType: "queue", outOfHoursAction: "pending" });
+    (VerifyCurrentSchedule as jest.Mock).mockResolvedValue({
+      inActivity: true
+    });
+    const picked = {
+      key: { id: "wamid.fixture", remoteJid: "000@s.whatsapp.net" },
+      // the library is a fake that only reads plain text here
+      message: { conversation: "Advocacia" },
+      officialSelectedId: "area:advocacia"
+    };
+
+    await receive(
+      makeTicket(),
+      picked as unknown as Parameters<typeof handleMessage>[0]
+    );
+    await receive(makeTicket());
+
+    expect(HandleExternalBotMessage).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        body: "Advocacia",
+        selectedOptionId: "area:advocacia"
+      })
+    );
+    expect(HandleExternalBotMessage).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ selectedOptionId: null })
+    );
   });
 });

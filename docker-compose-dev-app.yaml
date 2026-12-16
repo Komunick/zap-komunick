@@ -65,6 +65,9 @@ services:
       # Backend-only master keys; leave empty to refuse new credential writes.
       - CREDENTIALS_MASTER_KEY=${CREDENTIALS_MASTER_KEY:-}
       - CREDENTIALS_PREVIOUS_MASTER_KEY=${CREDENTIALS_PREVIOUS_MASTER_KEY:-}
+      # Official Meta API (RF-036): empty keeps the webhook closed (503)
+      - META_APP_SECRET=${META_APP_SECRET:-}
+      - META_WEBHOOK_VERIFY_TOKEN=${META_WEBHOOK_VERIFY_TOKEN:-}
       # P1 pilot: only disabled or the local simulated provider, never a real API.
       - AI_ASSISTANT_MODE=${AI_ASSISTANT_MODE:-disabled}
       # P2 only offers a local mock; no supplier API is connected.

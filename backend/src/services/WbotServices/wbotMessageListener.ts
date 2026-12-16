@@ -75,6 +75,7 @@ import { verifyContact } from "./verifyContact";
 import { decryptMessageEdit } from "./decryptMessageEdit";
 import GetTicketWbot from "../../helpers/GetTicketWbot";
 import HandleExternalBotMessage from "../ExternalBotServices/HandleExternalBotMessage";
+import { officialSelectedId } from "../../helpers/WhatsappOfficialRules";
 import { setExternalBotFallback } from "../ExternalBotServices/ExternalBotEvents";
 import IsWhatsAppQueueLinked from "../../helpers/IsWhatsAppQueueLinked";
 import { readGeneralTriageQueueId } from "../../helpers/GeneralTriage";
@@ -523,6 +524,11 @@ const downloadMedia = async (
       await verifyMessage(sendMsg, ticket, ticket.contact);
     }
     throw new Error("ERR_FILESIZE_OVER_LIMIT");
+  }
+
+  // Zap Komunick: the official channel downloads through the Graph API (RF-036)
+  if (wbot?.downloadOfficialMedia) {
+    return wbot.downloadOfficialMedia(message, fileLimit * 1024 * 1024);
   }
 
   const messageType = msg?.documentMessage
@@ -2310,7 +2316,8 @@ const handleMessage = async (
         fromMe: !!msg.key.fromMe,
         messageId: msg.key.id,
         msgType,
-        body: bodyMessage
+        body: bodyMessage,
+        selectedOptionId: officialSelectedId(msg)
       }).catch(err => {
         logger.error(
           { ticketId: ticket.id, message: err?.message },

@@ -29,6 +29,10 @@ import {
   getExternalBotQueue,
   startExternalBotQueue
 } from "./services/ExternalBotServices/ExternalBotEvents";
+import {
+  getOfficialQueue,
+  startOfficialQueue
+} from "./services/WhatsappOfficialServices/OfficialEvents";
 import { clearRepeatableJobsFromQueues } from "./queues/repeatableJobs";
 import OutOfTicketMessage from "./models/OutOfTicketMessages";
 import SendScheduledMessageService from "./services/ScheduleServices/SendScheduledMessageService";
@@ -764,6 +768,8 @@ export async function startQueueProcess() {
   );
   // Zap Komunick: events to the external robot of a connection (RF-037)
   startExternalBotQueue();
+  // Zap Komunick: webhook of the official WhatsApp channel (RF-036)
+  startOfficialQueue();
 
   scheduleMonitor.add(
     "Verify",
@@ -816,7 +822,8 @@ export async function closeAllQueues(): Promise<void> {
     scheduleMonitor,
     sendScheduledMessages,
     ticketMonitor,
-    getExternalBotQueue()
+    getExternalBotQueue(),
+    getOfficialQueue()
   ];
 
   logger.info(`Closing ${queues.length} queue(s)...`);

@@ -12,6 +12,7 @@ import { verifyMediaMessage, verifyMessage } from "./wbotMessageListener";
 import User from "../../models/User";
 import { getJidOf } from "./getJidOf";
 import Whatsapp from "../../models/Whatsapp";
+import { isOfficialChannelError } from "../../helpers/WhatsappOfficialRules";
 
 interface Request {
   body: string;
@@ -92,6 +93,8 @@ const SendWhatsAppMessage = async ({
     }
     return sentMessage;
   } catch (err) {
+    // Zap Komunick: e.g. the 24-hour window of the official channel (RF-036)
+    if (isOfficialChannelError(err)) throw err;
     Sentry.captureException(err);
     console.log(err);
     throw new AppError("ERR_SENDING_WAPP_MSG");

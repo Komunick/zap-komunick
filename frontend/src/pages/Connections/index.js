@@ -83,6 +83,17 @@ const useStyles = makeStyles(theme => ({
   },
   buttonProgress: {
     color: green[500]
+  },
+  // Zap Komunick: connection through the official Meta API (RF-036)
+  officialBadge: {
+    marginLeft: 8,
+    padding: "2px 8px",
+    borderRadius: 7,
+    fontSize: 11,
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+    color: theme.komunick.accent,
+    backgroundColor: theme.komunick.tagBackground
   }
 }));
 
@@ -276,6 +287,22 @@ const Connections = () => {
   };
 
   const renderActionButtons = whatsApp => {
+    // Zap Komunick: the official channel has no QR code nor session to
+    // disconnect; "retry" reads the Meta account again (RF-036)
+    if (whatsApp.official) {
+      return (
+        whatsApp.status === "DISCONNECTED" && (
+          <Tooltip title={i18n.t("connections.toolTips.retry")}>
+            <IconButton
+              size="small"
+              onClick={() => handleStartWhatsAppSession(whatsApp.id)}
+            >
+              <Replay />
+            </IconButton>
+          </Tooltip>
+        )
+      );
+    }
     return (
       <>
         {whatsApp.status === "qrcode" && (
@@ -364,7 +391,11 @@ const Connections = () => {
         {whatsApp.status === "DISCONNECTED" && (
           <CustomToolTip
             title={i18n.t("connections.toolTips.disconnected.title")}
-            content={i18n.t("connections.toolTips.disconnected.content")}
+            content={
+              whatsApp.official
+                ? i18n.t("officialChannel.disconnected")
+                : i18n.t("connections.toolTips.disconnected.content")
+            }
           >
             <SignalCellularConnectedNoInternet0Bar color="secondary" />
           </CustomToolTip>
@@ -499,7 +530,14 @@ const Connections = () => {
                 {whatsApps?.length > 0 &&
                   whatsApps.map(whatsApp => (
                     <TableRow key={whatsApp.id}>
-                      <TableCell align="center">{whatsApp.name}</TableCell>
+                      <TableCell align="center">
+                        {whatsApp.name}
+                        {whatsApp.official && (
+                          <span className={classes.officialBadge}>
+                            {i18n.t("officialChannel.badge")}
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell align="center">
                         {renderStatusToolTips(whatsApp)}
                       </TableCell>
@@ -524,16 +562,20 @@ const Connections = () => {
                           <Edit />
                         </IconButton>
 
-                        {whatsApp.status === "CONNECTED" && (
-                          <IconButton
-                            size="small"
-                            onClick={() => handleOpenPrivacyWhatsApp(whatsApp)}
-                          >
-                            <Lock />
-                          </IconButton>
-                        )}
+                        {whatsApp.status === "CONNECTED" &&
+                          !whatsApp.official && (
+                            <IconButton
+                              size="small"
+                              onClick={() =>
+                                handleOpenPrivacyWhatsApp(whatsApp)
+                              }
+                            >
+                              <Lock />
+                            </IconButton>
+                          )}
 
                         {whatsApp.channel === "whatsapp" &&
+                          !whatsApp.official &&
                           wavoipAvailable() && (
                             <IconButton
                               size="small"
