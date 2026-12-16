@@ -16,7 +16,10 @@ jest.mock("../../helpers/SetTicketMessagesAsRead", () => jest.fn());
 jest.mock("../../libs/socket", () => ({
   getIO: () => ({ to: jest.fn().mockReturnThis(), emit: jest.fn() })
 }));
-jest.mock("../../models/Ticket", () => ({}));
+jest.mock("../../models/Ticket", () => ({
+  sequelize: { transaction: async run => run({ LOCK: { UPDATE: "UPDATE" } }) },
+  findOne: jest.fn().mockResolvedValue({ id: 301 })
+}));
 jest.mock("../../models/User", () => ({
   findByPk: jest.fn(),
   findOne: jest.fn()
@@ -166,7 +169,8 @@ describe("an attendant of the general queue accepts a conversation waiting for a
     );
     expect(reload).toHaveBeenCalled();
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "open", userId: 101 })
+      expect.objectContaining({ status: "open", userId: 101 }),
+      { transaction: expect.anything() }
     );
     // the ticket ends in the general queue, with the attendant, out of the wait
     expect(row).toMatchObject({

@@ -8,15 +8,17 @@ interface Params {
   whatsappId?: number;
   userId?: number;
   channel?: string;
+  transaction?: Transaction;
 }
 
 const FindOrCreateATicketTrakingService = async ({
   ticketId,
   companyId,
   whatsappId,
-  userId
+  userId,
+  transaction: outer
 }: Params): Promise<TicketTraking> => {
-  return sequelize.transaction(async (transaction: Transaction) => {
+  const findOrCreate = async (transaction: Transaction) => {
     const ticketTraking = await TicketTraking.findOne({
       where: {
         ticketId,
@@ -44,7 +46,8 @@ const FindOrCreateATicketTrakingService = async ({
     );
 
     return newRecord;
-  });
+  };
+  return outer ? findOrCreate(outer) : sequelize.transaction(findOrCreate);
 };
 
 export default FindOrCreateATicketTrakingService;

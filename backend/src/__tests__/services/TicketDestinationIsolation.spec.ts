@@ -1,3 +1,5 @@
+import Ticket from "../../models/Ticket";
+import { emitTicketContext } from "../../services/SocketServices/TicketContextSocketService";
 import UpdateTicketService from "../../services/TicketServices/UpdateTicketService";
 import ShowTicketService from "../../services/TicketServices/ShowTicketService";
 import User from "../../models/User";
@@ -15,7 +17,10 @@ jest.mock("../../helpers/SetTicketMessagesAsRead", () => jest.fn());
 jest.mock("../../libs/socket", () => ({
   getIO: () => ({ to: jest.fn().mockReturnThis(), emit: jest.fn() })
 }));
-jest.mock("../../models/Ticket", () => ({}));
+jest.mock("../../models/Ticket", () => ({
+  sequelize: { transaction: async run => run({ LOCK: { UPDATE: "UPDATE" } }) },
+  findOne: jest.fn().mockResolvedValue({ id: 301 })
+}));
 jest.mock("../../models/User", () => ({
   findByPk: jest.fn(),
   findOne: jest.fn()
@@ -58,6 +63,8 @@ jest.mock("../../services/CloseReasonServices/CloseReasonService", () => ({
 describe("destination user belongs to the ticket office", () => {
   const update = jest.fn();
   beforeEach(() => {
+    jest.clearAllMocks();
+    (Ticket.findOne as jest.Mock).mockResolvedValue({ id: 301 });
     (GetCompanySetting as jest.Mock).mockResolvedValue("disabled");
     (User.findByPk as jest.Mock).mockResolvedValue({
       id: 101,
@@ -80,6 +87,85 @@ describe("destination user belongs to the ticket office", () => {
       save: jest.fn()
     });
     (User.findOne as jest.Mock).mockResolvedValue(null);
+  });
+
+  it.each([
+    ["accepted", { status: "open", userId: 202 }],
+    ["moved", { queueId: 402 }],
+    ["new message", { updatedAt: new Date("2026-12-16T10:09:00Z") }],
+    ["reassigned", { userId: 202 }],
+    ["bot changed", { chatbot: false }]
+  ])(
+    "a pending timeout cannot close a ticket changed after scanning (%s)",
+    async (_, changes) => {
+      const ticket = await ShowTicketService(301, 10);
+      Object.assign(ticket, {
+        status: "pending",
+        userId: null,
+        channel: "whatsapp",
+        whatsappId: 501,
+        chatbot: true,
+        isGroup: false,
+        generalTriageStartedAt: null,
+        updatedAt: new Date("2026-12-16T10:00:00Z"),
+        contact: { disableBot: false },
+        whatsapp: { status: "CONNECTED", complationMessage: "Bye" }
+      });
+      const current = { ...ticket, ...changes };
+      (Ticket.findOne as jest.Mock).mockImplementationOnce(
+        async ({ where, lock, transaction }) => {
+          expect(lock).toBe(transaction.LOCK.UPDATE);
+          return Object.keys(where).every(key => current[key] === where[key])
+            ? current
+            : null;
+        }
+      );
+      await expect(
+        UpdateTicketService({
+          ticketId: 301,
+          companyId: 10,
+          timeoutCandidate: ticket,
+          ticketData: { status: "closed" }
+        })
+      ).rejects.toMatchObject({
+        message: "ERR_STALE_TICKET_TIMEOUT",
+        statusCode: 409
+      });
+      expect(Ticket.findOne).toHaveBeenCalledTimes(1);
+      expect(update).not.toHaveBeenCalled();
+      expect(FindOrCreateATicketTrakingService).not.toHaveBeenCalled();
+      expect(emitTicketContext).not.toHaveBeenCalled();
+      expect(SendWhatsAppMessage).not.toHaveBeenCalled();
+    }
+  );
+
+  it("does not notify when the tracking write rolls back a timeout", async () => {
+    const ticket = await ShowTicketService(301, 10);
+    Object.assign(ticket, {
+      channel: "whatsapp",
+      whatsappId: 501,
+      updatedAt: new Date(),
+      contact: { disableBot: false },
+      whatsapp: { status: "CONNECTED", complationMessage: "Bye" }
+    });
+    (Whatsapp.findOne as jest.Mock).mockResolvedValue({ id: 501 });
+    (FindOrCreateATicketTrakingService as jest.Mock).mockResolvedValueOnce({
+      save: jest.fn().mockRejectedValue(new Error("database failure"))
+    });
+    await expect(
+      UpdateTicketService({
+        ticketId: 301,
+        companyId: 10,
+        timeoutCandidate: ticket,
+        ticketData: { status: "closed" }
+      })
+    ).rejects.toMatchObject({ statusCode: 500 });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "closed" }),
+      { transaction: expect.anything() }
+    );
+    expect(SendWhatsAppMessage).not.toHaveBeenCalled();
+    expect(emitTicketContext).not.toHaveBeenCalled();
   });
 
   it("does not claim an already accepted ticket from a stale preview, even as an admin", async () => {
@@ -126,7 +212,8 @@ describe("destination user belongs to the ticket office", () => {
       attributes: ["id", "disabledAt"]
     });
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 102 })
+      expect.objectContaining({ userId: 102 }),
+      { transaction: expect.anything() }
     );
   });
 
@@ -180,7 +267,8 @@ describe("destination user belongs to the ticket office", () => {
     });
 
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ queueId: 402, whatsappId: 501 })
+      expect.objectContaining({ queueId: 402, whatsappId: 501 }),
+      { transaction: expect.anything() }
     );
   });
 
@@ -208,7 +296,8 @@ describe("destination user belongs to the ticket office", () => {
       });
 
       expect(update).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "closed" })
+        expect.objectContaining({ status: "closed" }),
+        { transaction: expect.anything() }
       );
       expect(SendWhatsAppMessage).not.toHaveBeenCalled();
     }
@@ -261,7 +350,8 @@ describe("destination user belongs to the ticket office", () => {
     });
 
     expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "open", userId: 101 })
+      expect.objectContaining({ status: "open", userId: 101 }),
+      { transaction: expect.anything() }
     );
     expect(sendMessage).not.toHaveBeenCalled();
   });

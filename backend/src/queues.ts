@@ -159,9 +159,22 @@ export async function sleep(seconds: number) {
 }
 
 async function setRatingExpired(tracking: TicketTraking, threshold: Date) {
-  await tracking.update({
-    expired: true
-  });
+  // A rating may arrive after the scan. Only the worker that actually
+  // expires this unanswered request can send its completion message.
+  const [changed] = await TicketTraking.update(
+    { expired: true },
+    {
+      where: {
+        id: tracking.id,
+        companyId: tracking.companyId,
+        ticketId: tracking.ticketId,
+        ratingAt: tracking.ratingAt,
+        rated: false,
+        expired: false
+      }
+    }
+  );
+  if (changed !== 1) return;
 
   if (tracking.ratingAt < subMinutes(threshold, 5)) {
     return;
@@ -253,9 +266,11 @@ async function updateExpiredTicket(
     await UpdateTicketService({
       ticketId: ticket.id,
       ticketData,
+      timeoutCandidate: ticket,
       companyId: ticket.companyId
     });
   } catch (error) {
+    if (error?.message === "ERR_STALE_TICKET_TIMEOUT") return;
     if (error?.message !== "ERR_QUEUE_NOT_LINKED_TO_WHATSAPP") throw error;
     logger.warn(
       {
@@ -552,14 +567,10 @@ async function handleOpenTicketTimeout(
 
   // eslint-disable-next-line no-restricted-syntax
   for (const ticket of tickets) {
-    await UpdateTicketService({
-      ticketId: ticket.id,
-      ticketData: {
-        status,
-        queueId: ticket.queueId,
-        userId: status !== "pending" ? ticket.userId : null
-      },
-      companyId: company.id
+    await updateExpiredTicket(ticket, {
+      status,
+      queueId: ticket.queueId,
+      userId: status !== "pending" ? ticket.userId : null
     });
   }
 }
