@@ -1,4 +1,5 @@
 import { getIO } from "../../libs/socket";
+import WhatsappLidMap from "../../models/WhatsappLidMap";
 import Contact from "../../models/Contact";
 import ContactCustomField from "../../models/ContactCustomField";
 
@@ -8,6 +9,7 @@ interface ExtraInfo extends ContactCustomField {
 }
 
 interface ContactData {
+  lid?: string;
   name?: string;
   number?: string;
   isGroup?: boolean;
@@ -39,6 +41,7 @@ export const updateContact = async (
 };
 
 const CreateOrUpdateContactService = async ({
+  lid,
   name,
   number,
   profilePicUrl,
@@ -55,7 +58,7 @@ const CreateOrUpdateContactService = async ({
   let contact: Contact | null;
 
   try {
-    contact = await Contact.create({
+    const fields = {
       name,
       number,
       profilePicUrl,
@@ -67,7 +70,17 @@ const CreateOrUpdateContactService = async ({
       channel,
       disableBot,
       language
-    });
+    };
+    contact = lid
+      ? await Contact.sequelize.transaction(async transaction => {
+          const created = await Contact.create(fields, { transaction });
+          await WhatsappLidMap.create(
+            { companyId, lid, contactId: created.id },
+            { transaction }
+          );
+          return created;
+        })
+      : await Contact.create(fields);
 
     await contact.reload({
       include: ["tags", "extraInfo"]
@@ -91,7 +104,9 @@ const CreateOrUpdateContactService = async ({
       });
 
       if (contact) {
-        updateContact(contact, { profilePicUrl, profileHiresPictureUrl });
+        await updateContact(contact, { profilePicUrl, profileHiresPictureUrl });
+      } else {
+        throw createError;
       }
     } else {
       console.error("Error creating contact:", createError);

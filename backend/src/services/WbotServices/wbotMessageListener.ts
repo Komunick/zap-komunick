@@ -343,7 +343,7 @@ const getContactMessage = async (msg: WAMessage, wbot: Session) => {
         lid:
           msg.key?.sender_lid ||
           msg.key?.peer_recipient_lid ||
-          (msg.key?.peer_recipient_pn ? msg.key.remoteJid : undefined),
+          (msg.key.remoteJid.endsWith("@lid") ? msg.key.remoteJid : undefined),
         jid: numberJid,
         name: msg.key.fromMe ? rawNumber : msg.pushName || msg.verifiedBizName
       };
