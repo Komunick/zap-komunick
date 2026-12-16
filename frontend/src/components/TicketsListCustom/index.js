@@ -452,7 +452,7 @@ const TicketsListCustom = props => {
       }
     };
 
-    socketManager.onConnect(onConnectTicketList);
+    const cancelJoin = socketManager.onConnect(onConnectTicketList);
 
     socket.on(`company-${companyId}-ticket`, onCompanyTicket);
     socket.on(`company-${companyId}-appMessage`, onCompanyAppMessage);
@@ -491,11 +491,8 @@ const TicketsListCustom = props => {
     });
 
     return () => {
-      if (status) {
-        socket.emit("leaveTickets", status);
-      } else {
-        socket.emit("leaveNotification");
-      }
+      cancelJoin?.();
+      // ManagedSocket leaves each room it actually joined.
       socket.disconnect();
     };
   }, [

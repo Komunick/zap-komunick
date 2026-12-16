@@ -815,7 +815,7 @@ const MessagesList = ({
       socket.emit("joinChatBox", `${ticket.id}`);
     };
 
-    socketManager.onConnect(onConnect);
+    const cancelJoin = socketManager.onConnect(onConnect);
 
     const onAppMessage = data => {
       if (data.message.ticketId === currentTicketId.current) {
@@ -938,6 +938,7 @@ const MessagesList = ({
     });
 
     return () => {
+      cancelJoin?.();
       socket.disconnect();
     };
   }, [ticketId, ticket, socketManager]);
