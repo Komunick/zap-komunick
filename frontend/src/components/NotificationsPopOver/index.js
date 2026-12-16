@@ -248,7 +248,7 @@ const NotificationsPopOver = props => {
       );
     };
 
-    socketManager.onConnect(onConnectNotificationsPopover);
+    const cancelJoin = socketManager.onConnect(onConnectNotificationsPopover);
     socket.on(
       `company-${companyId}-ticket`,
       onCompanyTicketNotificationsPopover
@@ -280,6 +280,7 @@ const NotificationsPopOver = props => {
 
     return () => {
       active = false;
+      cancelJoin?.();
       socket.disconnect();
     };
   }, [

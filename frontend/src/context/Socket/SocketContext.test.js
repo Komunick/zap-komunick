@@ -1,6 +1,11 @@
+import React from "react";
+import { act, render } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import openSocket from "socket.io-client";
 import { decodeToken, isExpired } from "react-jwt";
-import { socketManager } from "./SocketContext";
+import { SocketContext, socketManager } from "./SocketContext";
+import Kanban from "../../pages/Kanban";
+import TicketMessagesDialog from "../../components/TicketMessagesDialog";
 import { readStoredToken } from "../../helpers/storedToken";
 import api from "../../services/api";
 
@@ -14,9 +19,19 @@ jest.mock("../../services/config", () => ({
   getBackendSocketURL: () => "http://fixture.invalid"
 }));
 jest.mock("../../services/api", () => ({
+  get: jest.fn(),
   post: jest.fn(),
   defaults: { headers: {} }
 }));
+jest.mock("../../translate/i18n", () => ({ i18n: { t: key => key } }));
+jest.mock("../Auth/AuthContext", () => ({
+  AuthContext: require("react").createContext({
+    user: { profile: "admin", queues: [] }
+  })
+}));
+jest.mock("../../components/MessagesList", () => () => null);
+jest.mock("../../components/TicketInfo", () => () => null);
+jest.mock("../../errors/toastError", () => jest.fn());
 jest.mock("react-toastify", () => ({ toast: { error: jest.fn() } }));
 
 let storedToken;
@@ -126,6 +141,101 @@ afterEach(() => {
   jest.clearAllTimers();
   jest.useRealTimers();
 });
+
+test("disposed views cannot subscribe again during reconnect or retain handlers", async () => {
+  select("fixture-A", { id: 101, companyId: 10 });
+  const live = socketManager.GetSocket();
+  const raw = sockets[0];
+  await raw.deliver("ready");
+  const baseline = (await raw.deliver("connect")).length;
+  raw.io.opts.query.r = 1;
+  for (let i = 0; i < 100; i += 1) {
+    const view = socketManager.GetSocket();
+    view.emit("joinChatBox", i);
+    view.disconnect();
+  }
+  live.emit("joinChatBox", "active");
+  const last = socketManager.GetSocket();
+  last.emit("joinChatBox", "last");
+  await raw.deliver("connect");
+  last.disconnect();
+  expect(await raw.deliver("connect")).toHaveLength(baseline);
+  raw.emit.mockClear();
+  expect(await raw.deliver("ready")).toHaveLength(1);
+  expect(raw.emit).toHaveBeenCalledTimes(1);
+  expect(raw.emit).toHaveBeenCalledWith("joinChatBox", "active");
+  expect(await raw.deliver("ready")).toHaveLength(0);
+});
+
+test("leaving before the initial handshake cancels the view's ready callback", async () => {
+  select("fixture-A", { id: 101, companyId: 10 });
+  const view = socketManager.GetSocket();
+  const callback = jest.fn();
+  view.on("ready", callback);
+  view.disconnect();
+  await sockets[0].deliver("ready");
+  expect(callback).not.toHaveBeenCalled();
+  expect(socketManager.socketReady).toBe(true);
+});
+
+const renderView = view =>
+  render(
+    <MemoryRouter>
+      <SocketContext.Provider value={socketManager}>
+        {view}
+      </SocketContext.Provider>
+    </MemoryRouter>
+  );
+
+test.each([false, true])(
+  "ticket dialog only joins while open, after loading its ticket (connected: %s)",
+  async connected => {
+    select("fixture-A", { id: 101, companyId: 10 });
+    api.get.mockResolvedValueOnce({ data: { id: 42, contact: {} } });
+    const view = renderView(
+      <TicketMessagesDialog open ticketId={42} handleClose={jest.fn()} />
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(api.get).toHaveBeenCalledWith("/tickets/42");
+    if (connected) await sockets[0].deliver("ready");
+    view.unmount();
+    expect(await sockets[0].deliver("ready")).toHaveLength(connected ? 0 : 1);
+    expect(sockets[0].emit.mock.calls).toEqual(
+      connected
+        ? [
+            ["joinChatBox", "42"],
+            ["leaveChatBox", "42"]
+          ]
+        : []
+    );
+  }
+);
+
+test.each([false, true])(
+  "Kanban leaves only rooms it joined, once each (connected: %s)",
+  async connected => {
+    select("fixture-A", { id: 101, companyId: 10 });
+    api.get.mockResolvedValueOnce({ data: { lanes: [], truncated: false } });
+    const view = renderView(<Kanban />);
+    await act(async () => {
+      if (connected) await sockets[0].deliver("ready");
+    });
+    view.unmount();
+    expect(await sockets[0].deliver("ready")).toHaveLength(connected ? 0 : 1);
+    expect(sockets[0].emit.mock.calls).toEqual(
+      connected
+        ? [
+            ["joinTickets", "open"],
+            ["joinTickets", "pending"],
+            ["leaveTickets", "open"],
+            ["leaveTickets", "pending"]
+          ]
+        : []
+    );
+  }
+);
 
 test("the handshake tells the server which frontend is running", () => {
   select("fixture-A", { id: 101, companyId: 10 });

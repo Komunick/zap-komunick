@@ -4693,6 +4693,40 @@ en.messagesInput.sendStopped =
   "{{sent}} of {{total}} file(s) sent. Sending stopped at {{name}}. What is left is still here for you to try again.";
 es.messagesInput.sendStopped =
   "{{sent}} de {{total}} archivo(s) enviados. El envío se detuvo en {{name}}. Lo que falta sigue aquí para que lo intentes de nuevo.";
+// The attendant left the ticket while the files were going: what was left is
+// not kept anywhere, so the notice cannot say it is still here.
+pt.messagesInput.sendStoppedElsewhere =
+  "{{sent}} de {{total}} arquivo(s) enviados para {{contact}}. O envio parou em {{name}} e o que faltava não foi enviado: volte a esse atendimento e anexe de novo.";
+en.messagesInput.sendStoppedElsewhere =
+  "{{sent}} of {{total}} file(s) sent to {{contact}}. Sending stopped at {{name}} and what was left was not sent: go back to that ticket and attach it again.";
+es.messagesInput.sendStoppedElsewhere =
+  "{{sent}} de {{total}} archivo(s) enviados a {{contact}}. El envío se detuvo en {{name}} y lo que faltaba no se envió: vuelve a esa atención y adjúntalo de nuevo.";
+// Files dropped while others are being sent (group tickets used to accept the
+// drop and lose it when the send ended).
+pt.messagesInput.dropWhileSending =
+  "Espere o envio dos arquivos terminar para anexar outros.";
+en.messagesInput.dropWhileSending =
+  "Wait for the files being sent to finish before attaching others.";
+es.messagesInput.dropWhileSending =
+  "Espera a que termine el envío de los archivos para adjuntar otros.";
+pt.messagesInput.recordingFailedElsewhere =
+  "Falha no envio do áudio para {{contact}}. Volte à conversa, confira o histórico e grave de novo se necessário.";
+en.messagesInput.recordingFailedElsewhere =
+  "Audio failed to send to {{contact}}. Return to the conversation, check the history and record again if needed.";
+es.messagesInput.recordingFailedElsewhere =
+  "No se pudo enviar el audio a {{contact}}. Vuelve a la conversación, revisa el historial y graba de nuevo si hace falta.";
+pt.messagesInput.audioTooShort =
+  "Áudio muito curto. Grave por pelo menos um segundo e tente novamente.";
+en.messagesInput.audioTooShort =
+  "Recording too short. Record for at least one second and try again.";
+es.messagesInput.audioTooShort =
+  "Audio demasiado corto. Graba al menos un segundo e inténtalo de nuevo.";
+pt.backendErrors.ERR_TICKET_SEND_BLOCKED =
+  "Retome ou reabra a conversa antes de enviar uma mensagem.";
+en.backendErrors.ERR_TICKET_SEND_BLOCKED =
+  "Resume or reopen the conversation before sending a message.";
+es.backendErrors.ERR_TICKET_SEND_BLOCKED =
+  "Reanuda o vuelve a abrir la conversación antes de enviar un mensaje.";
 pt.backendErrors.ERR_NO_MEDIA_RECEIVED =
   "Nenhum arquivo chegou ao servidor. Atualize a página (F5) e envie de novo.";
 en.backendErrors.ERR_NO_MEDIA_RECEIVED =

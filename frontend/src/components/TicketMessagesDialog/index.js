@@ -115,7 +115,7 @@ export default function TicketMessagesDialog({ open, handleClose, ticketId }) {
     let socket = null;
     let onReturn = () => {};
 
-    if (open) {
+    if (open && ticket.id && ticket.id === ticketId) {
       socket = socketManager.GetSocket(companyId);
 
       const onConnectTicketMessagesDialog = () => {
@@ -143,15 +143,13 @@ export default function TicketMessagesDialog({ open, handleClose, ticketId }) {
         }
       };
 
-      onReturn = () => {
-        if (socket !== null) {
-          socket.disconnect();
-        }
-      };
-
-      socketManager.onConnect(onConnectTicketMessagesDialog);
+      const cancelJoin = socketManager.onConnect(onConnectTicketMessagesDialog);
       socket.on(`company-${companyId}-ticket`, onCompanyTicketMessagesDialog);
       socket.on(`company-${companyId}-contact`, onCompanyContactMessagesDialog);
+      onReturn = () => {
+        cancelJoin?.();
+        socket.disconnect();
+      };
     }
 
     return onReturn;

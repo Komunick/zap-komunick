@@ -108,6 +108,11 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Em conversa pausada ou encerrada, o envio e a edição ficam bloqueados inclusive pelo teclado. Falhas de envio
+  preservam o rascunho e a citação. Voltar à conversa durante o envio não libera outro envio do mesmo texto.
+- Anexos soltos em etapas se somam antes do envio. Muitas etiquetas passam a rolar sem encobrir os botões.
+  O gravador libera o microfone ao sair, avisa quando o áudio é curto e permite reenviar uma gravação que falhou.
+- Sair da conversa remove os ouvintes de reconexão, mesmo se a conexão ainda não estiver pronta.
 - Conversa iniciada pelo próprio atendente podia não aparecer na lista dele: o aviso em tempo real só chegava aos
   administradores. Enquanto nenhuma mensagem fosse enviada ou recebida, sair da conversa obrigava a pesquisar o cliente
   de novo. Agora ela entra na lista do responsável assim que é aberta (RF-028).
@@ -139,6 +144,14 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   24 horas e é buscada de novo depois de cada queda com 405. Se nenhuma fonte responder, vale o arquivo e a busca se
   repete em 5 minutos. A queda com 405 agora entra no log como erro, com a versão usada e a observação de que a causa
   provável é a versão.
+- Envio de vários anexos no atendimento, sobras da correção anterior:
+  - arquivo solto na conversa de um grupo enquanto outros estão subindo não some mais no fim do envio: o aviso pede
+    para esperar o envio terminar e a lista em envio não é trocada (nas conversas individuais vale o mesmo aviso);
+  - se o envio falha depois que o atendente trocou de atendimento ou fechou a conversa, o aviso não diz mais que "o
+    que falta continua aqui": diz para quem foi, quantos foram, onde parou e que é preciso voltar e anexar de novo.
+    Antes, com um arquivo só, a falha nesse caso só mostrava o erro;
+  - no servidor, um envio de arquivos recusado antes de sair (atendimento sem permissão, sem conexão padrão, contato
+    que não confere no WhatsApp...) não deixa mais a cópia recebida esquecida na pasta `public/`.
 - Tour pelo sistema: depois do tour, o botão Voltar do navegador não passa mais pelas telas do tour; fechar o convite
   com Esc ou com um clique fora não conta mais como "Agora não"; o cartão acompanha a tela quando o celular é virado; e
   responder ao convite numa aba fecha o convite nas outras (RF-031).

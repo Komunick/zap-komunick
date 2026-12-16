@@ -54,7 +54,8 @@ const noteColor = hex => {
   return `rgb(${r}, ${g}, ${b})`;
 };
 
-const noteTilt = id => [-1.4, 0.9, -0.6, 1.3, -1][Math.abs(Number(id) || 0) % 5];
+const noteTilt = id =>
+  [-1.4, 0.9, -0.6, 1.3, -1][Math.abs(Number(id) || 0) % 5];
 
 const useStyles = makeStyles(theme => ({
   board: {
@@ -127,7 +128,8 @@ const useStyles = makeStyles(theme => ({
     display: "flex",
     gap: theme.spacing(1),
     alignItems: "flex-start",
-    boxShadow: "0 1px 1px rgba(0, 0, 0, 0.12), 3px 6px 10px rgba(0, 0, 0, 0.16)",
+    boxShadow:
+      "0 1px 1px rgba(0, 0, 0, 0.12), 3px 6px 10px rgba(0, 0, 0, 0.16)",
     transform: "rotate(var(--tilt, 0deg))",
     transition: "transform 140ms ease, box-shadow 140ms ease",
     "&:hover, &:focus-visible": {
@@ -367,14 +369,13 @@ const Kanban = () => {
       socket.emit("joinTickets", "pending");
     };
 
-    socketManager.onConnect(onConnect);
+    const cancelJoin = socketManager.onConnect(onConnect);
     socket.on(`company-${companyId}-ticket`, scheduleRefetch);
     socket.on(`company-${companyId}-appMessage`, scheduleRefetch);
 
     return () => {
       clearTimeout(refetchTimer.current);
-      socket.emit("leaveTickets", "open");
-      socket.emit("leaveTickets", "pending");
+      cancelJoin?.();
       socket.disconnect();
     };
   }, [socketManager, fetchBoard]);

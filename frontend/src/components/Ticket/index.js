@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useContext, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useContext,
+  useRef
+} from "react";
 import { useParams, useHistory } from "react-router-dom";
 
 import { toast } from "react-toastify";
@@ -100,10 +106,14 @@ const useStyles = makeStyles(theme => ({
   // their room (`flex-basis: 0`), down to a strip. Without this, a long
   // conversation would claim the height and squeeze the preview instead.
   dropZoneWithPreview: {
+    // Keep room for the history, preview (including padding) and send bar.
+    // Extra rows of tags must shrink the strip rather than push buttons out.
+    minHeight: 56 + 48 + 20 + 69,
     "& > :first-child": { minHeight: 56, flexBasis: 0 },
     // On a low window even that strip costs too much: the conversation gives
     // all its room, and the name of the contact stays in the header above.
     [LOW_WINDOW]: {
+      minHeight: 69,
       "& > :first-child": { minHeight: 0 }
     }
   },
@@ -113,6 +123,8 @@ const useStyles = makeStyles(theme => ({
   // with what the integrations bring), and the send bar comes first. Hidden,
   // not unmounted: it comes back as it was.
   contextStripWithPreview: {
+    minHeight: 0,
+    overflowY: "auto",
     [LOW_WINDOW]: { display: "none" }
   },
   dropOverlay: {
@@ -234,6 +246,13 @@ const Ticket = () => {
     });
   }, []);
 
+  // Discard the previous header and actions before the browser can paint
+  // the next route, including when its request later fails.
+  useLayoutEffect(() => {
+    setTicket({});
+    setContact({});
+  }, [ticketId]);
+
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -263,6 +282,8 @@ const Ticket = () => {
         setLoading(false);
       } catch (err) {
         if (!active || controller.signal.aborted) return;
+        setTicket({});
+        setContact({});
         setLoading(false);
         toastError(err);
       }
@@ -291,7 +312,7 @@ const Ticket = () => {
       socket.emit("joinChatBox", `${ticket.id}`);
     };
 
-    socketManager.onConnect(onConnectTicket);
+    const cancelJoin = socketManager.onConnect(onConnectTicket);
 
     const onCompanyTicket = data => {
       if (data.action === "update" && data.ticket.id === ticket.id) {
@@ -319,6 +340,7 @@ const Ticket = () => {
 
     return () => {
       active = false;
+      cancelJoin?.();
       socket.disconnect();
     };
   }, [ticketId, ticket, history, socketManager]);

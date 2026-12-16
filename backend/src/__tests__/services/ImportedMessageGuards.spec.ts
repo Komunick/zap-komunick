@@ -70,6 +70,24 @@ const importedMessage = () => ({
 
 beforeEach(() => jest.clearAllMocks());
 
+it.each(["paused", "closed"])(
+  "does not edit a native message while its ticket is %s",
+  async status => {
+    (Message.findOne as jest.Mock).mockResolvedValue({
+      ...importedMessage(),
+      dataJson: "{}",
+      ticket: { id: 301, status }
+    });
+    await expect(
+      EditWhatsAppMessage({ messageId: "native", companyId: 10, body: "x" })
+    ).rejects.toMatchObject({
+      message: "ERR_TICKET_SEND_BLOCKED",
+      statusCode: 409
+    });
+    expect(GetTicketWbot).not.toHaveBeenCalled();
+  }
+);
+
 describe("imported message", () => {
   it("is the one without WhatsApp payload and without chat id", () => {
     expect(isImportedMessage({ dataJson: null, remoteJid: null })).toBe(true);

@@ -1,6 +1,8 @@
 import React, {
   useState,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useContext,
@@ -66,8 +68,6 @@ import {
   historyDividerKey,
   isReplyOnlyHistoryMessage
 } from "../../helpers/historyDivider";
-
-const loadPageMutex = new Mutex();
 
 const useStyles = makeStyles(theme => ({
   messageContainer: {
@@ -734,73 +734,80 @@ const MessagesList = ({
   const attachmentsReady = attachmentContextReady && validTicketId(ticketId);
   const [anchorEl, setAnchorEl] = useState(null);
   const messageOptionsMenuOpen = Boolean(anchorEl);
-  const currentTicketId = useRef(ticketId);
+  const currentVisit = useRef(null);
   const [contactPresence, setContactPresence] = useState("available");
 
   const socketManager = useContext(SocketContext);
 
-  function loadData(incrementPage = false) {
-    if (incrementPage && !nextId) {
-      return;
+  const scrollToBottom = useCallback(() => {
+    if (scrollRef.current) {
+      dispatch({ type: "RESET_STICKY" });
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
+  }, []);
 
-    setLoading(true);
-    const thisNextId = incrementPage ? nextId : undefined;
-    const delayDebounceFn = setTimeout(() => {
-      const fetchMessages = async () => {
-        if (ticketId === undefined) return;
+  const loadData = useCallback(
+    (visit, cursor) => {
+      const { signal } = visit.controller;
+      if (signal.aborted || !validTicketId(ticketId)) return;
+      setLoading(true);
+      clearTimeout(visit.timer);
+      visit.timer = setTimeout(async () => {
+        if (signal.aborted) return;
         try {
           const { data } = await api.get("/messages/" + ticketId, {
-            params: { nextId: thisNextId, markAsRead }
+            params: { nextId: cursor, markAsRead },
+            signal
           });
 
-          if (currentTicketId.current === ticketId) {
-            dispatch({ type: "LOAD_MESSAGES", payload: data.messages });
-            setHasMore(data.hasMore);
-            setNextId(data.nextId || null);
-            const pageTickets = {};
-            (data.historyTickets || []).forEach(item => {
-              pageTickets[item.id] = item;
-            });
-            setHistoryTickets(prev =>
-              incrementPage ? { ...prev, ...pageTickets } : pageTickets
-            );
-            setLoading(false);
-          }
+          if (signal.aborted) return;
+          dispatch({ type: "LOAD_MESSAGES", payload: data.messages });
+          setHasMore(data.hasMore);
+          setNextId(data.nextId || null);
+          const pageTickets = {};
+          (data.historyTickets || []).forEach(item => {
+            pageTickets[item.id] = item;
+          });
+          setHistoryTickets(prev =>
+            cursor ? { ...prev, ...pageTickets } : pageTickets
+          );
+          setLoading(false);
 
-          if (!incrementPage && data.messages.length > 1) {
+          if (!cursor && data.messages.length > 1) {
             scrollToBottom();
           }
         } catch (err) {
+          if (signal.aborted) return;
           setLoading(false);
           toastError(err);
         }
-      };
-      fetchMessages();
-    }, 500);
-    return () => {
-      clearTimeout(delayDebounceFn);
-    };
-  }
+      }, 500);
+    },
+    [ticketId, markAsRead, scrollToBottom]
+  );
 
-  function refreshMessagesList() {
+  // Zap Komunick: a return to the same ticket is a new visit. Old requests
+  // must neither mark it as read nor delay or populate its new history.
+  useLayoutEffect(() => {
+    const visit = {
+      controller: new AbortController(),
+      mutex: new Mutex(),
+      timer: null
+    };
+    currentVisit.current = visit;
+    messagesListRef.current = [];
     dispatch({ type: "RESET" });
     setNextId(null);
     setHasMore(false);
-    loadData();
-  }
-
-  useEffect(async () => {
-    dispatch({ type: "RESET" });
+    setLoading(false);
     setContactPresence("available");
     setHistoryTickets({});
-
-    currentTicketId.current = ticketId;
-
-    await loadPageMutex.runExclusive(async () => {
-      loadData();
-    });
-  }, [ticketId]);
+    loadData(visit);
+    return () => {
+      clearTimeout(visit.timer);
+      visit.controller.abort();
+    };
+  }, [loadData]);
 
   useEffect(() => {
     if (!ticket.id) {
@@ -810,15 +817,17 @@ const MessagesList = ({
     const companyId = localStorage.getItem("companyId");
 
     const socket = socketManager.GetSocket(companyId);
+    const visit = currentVisit.current;
+    const { signal } = visit.controller;
 
     const onConnect = () => {
       socket.emit("joinChatBox", `${ticket.id}`);
     };
 
-    socketManager.onConnect(onConnect);
+    const cancelJoin = socketManager.onConnect(onConnect);
 
     const onAppMessage = data => {
-      if (data.message.ticketId === currentTicketId.current) {
+      if (!signal.aborted && data.message.ticketId === ticketId) {
         setContactPresence("available");
         if (data.action === "create") {
           const message = data.message;
@@ -846,11 +855,12 @@ const MessagesList = ({
 
     socket.on(`company-${companyId}-appMessage`, onAppMessage);
     socket.on("wsRefreshRequired", refreshRequired => {
-      if (!refreshRequired || !currentTicketId.current) {
+      if (!refreshRequired || signal.aborted || !ticketId) {
         return;
       }
 
-      loadPageMutex.runExclusive(async () => {
+      visit.mutex.runExclusive(async () => {
+        if (signal.aborted) return;
         const currentList = messagesListRef.current;
         if (currentList.length > 0) {
           const maxUpdatedAt = currentList.reduce(
@@ -859,12 +869,11 @@ const MessagesList = ({
           );
 
           try {
-            const { data } = await api.get(
-              "/messages/" + currentTicketId.current,
-              {
-                params: { minUpdatedAt: maxUpdatedAt }
-              }
-            );
+            const { data } = await api.get("/messages/" + ticketId, {
+              params: { minUpdatedAt: maxUpdatedAt },
+              signal
+            });
+            if (signal.aborted) return;
             const newMessages = newMessagesForRefresh(
               currentList,
               data.messages
@@ -909,10 +918,10 @@ const MessagesList = ({
               }
             }
           } catch (err) {
-            toastError(err);
+            if (!signal.aborted) toastError(err);
           }
         } else {
-          refreshMessagesList();
+          loadData(visit);
         }
       });
     });
@@ -938,21 +947,17 @@ const MessagesList = ({
     });
 
     return () => {
+      cancelJoin?.();
       socket.disconnect();
     };
-  }, [ticketId, ticket, socketManager]);
+  }, [ticketId, ticket, socketManager, loadData, scrollToBottom]);
 
   const loadMore = async () => {
-    await loadPageMutex.runExclusive(async () => {
-      loadData(true);
+    if (!nextId) return;
+    const visit = currentVisit.current;
+    await visit.mutex.runExclusive(() => {
+      loadData(visit, nextId);
     });
-  };
-
-  const scrollToBottom = () => {
-    if (scrollRef.current) {
-      dispatch({ type: "RESET_STICKY" });
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
   };
 
   const scrollStickedToBottom = () => {

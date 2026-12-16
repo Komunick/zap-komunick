@@ -71,15 +71,15 @@ class ManagedSocket {
     this.callbacks = [];
     this.joins = [];
 
-    this.rawSocket.on("connect", () => {
+    this.refreshJoins = () => {
+      this.rawSocket.off("ready", this.refreshJoins);
+      for (const j of this.joins) {
+        this.rawSocket.emit(`join${j.event}`, ...j.params);
+      }
+    };
+    this.connected = () => {
+      this.rawSocket.off("ready", this.refreshJoins);
       if (this.rawSocket.io.opts.query?.r && !this.rawSocket.recovered) {
-        const refreshJoinsOnReady = () => {
-          for (const j of this.joins) {
-            console.debug("refreshing join", j);
-            this.rawSocket.emit(`join${j.event}`, ...j.params);
-          }
-          this.rawSocket.off("ready", refreshJoinsOnReady);
-        };
         for (const j of this.callbacks) {
           if (j.managedOnly) {
             continue;
@@ -88,15 +88,24 @@ class ManagedSocket {
           this.rawSocket.on(j.event, j.callback);
         }
 
-        this.rawSocket.on("ready", refreshJoinsOnReady);
+        this.rawSocket.on("ready", this.refreshJoins);
       }
-    });
+    };
+    this.rawSocket.on("connect", this.connected);
   }
 
   on(event, callback) {
     if (this.rawSocket !== this.socketManager.currentSocket) return;
     if (event === "ready" || event === "connect") {
-      return this.socketManager.onReady(callback);
+      const unsubscribe = this.socketManager.onReady(callback);
+      if (unsubscribe)
+        this.callbacks.push({
+          event,
+          callback,
+          unsubscribe,
+          managedOnly: true
+        });
+      return unsubscribe;
     }
     if (event === "wsRefreshRequired") {
       const unsubscribe =
@@ -126,7 +135,11 @@ class ManagedSocket {
       this.callbacks.splice(i, 1);
     }
 
-    if (event === "wsRefreshRequired") {
+    if (
+      event === "wsRefreshRequired" ||
+      event === "ready" ||
+      event === "connect"
+    ) {
       return;
     }
 
@@ -143,6 +156,8 @@ class ManagedSocket {
   }
 
   disconnect() {
+    this.rawSocket.off("connect", this.connected);
+    this.rawSocket.off("ready", this.refreshJoins);
     for (const j of this.joins) {
       this.rawSocket.emit(`leave${j.event}`, ...j.params);
     }
@@ -556,13 +571,17 @@ const socketManager = {
       return;
     }
 
-    this.currentSocket.once("ready", () => {
+    const socket = this.currentSocket;
+    const ready = () => {
+      socket.off("ready", ready);
       callbackReady();
-    });
+    };
+    socket.on("ready", ready);
+    return () => socket.off("ready", ready);
   },
 
   onConnect: function (callbackReady) {
-    this.onReady(callbackReady);
+    return this.onReady(callbackReady);
   }
 };
 

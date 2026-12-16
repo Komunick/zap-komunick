@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { ThemeProvider } from "@material-ui/core/styles";
 import Compressor from "compressorjs";
+import MicRecorder from "mic-recorder-to-mp3";
 import { toast } from "react-toastify";
 import MessageInput from "./index";
 import { createKomunickTheme } from "../../theme/komunick";
@@ -19,10 +20,13 @@ jest.mock("../../services/api", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("../../errors/toastError", () => jest.fn());
 jest.mock("../../translate/i18n", () => ({
   i18n: {
-    t: (key, options) =>
-      key === "messagesInput.sendStopped"
-        ? `${key} ${options.sent}/${options.total} ${options.name}`
-        : key
+    t: (key, options) => {
+      if (key === "messagesInput.sendStopped")
+        return `${key} ${options.sent}/${options.total} ${options.name}`;
+      if (key === "messagesInput.sendStoppedElsewhere")
+        return `${key} ${options.sent}/${options.total} ${options.name} ${options.contact}`;
+      return key;
+    }
   }
 }));
 jest.mock("react-toastify", () => ({ toast: { warn: jest.fn() } }));
@@ -64,6 +68,7 @@ const { createObjectURL, revokeObjectURL } = URL;
 const COMPRESSION_MS = 3000;
 
 beforeEach(() => {
+  sessionStorage.clear();
   jest.clearAllMocks();
   jest.useFakeTimers();
   localStorage.setItem("signOption", "false");
@@ -89,7 +94,7 @@ afterAll(() => {
   URL.revokeObjectURL = revokeObjectURL;
 });
 
-const view = ticket => (
+const view = (ticket, props = {}) => (
   <ThemeProvider theme={theme}>
     <ReplyMessageContext.Provider
       value={{ replyingMessage: null, setReplyingMessage: jest.fn() }}
@@ -97,13 +102,14 @@ const view = ticket => (
       <MessageInput
         width="md"
         ticket={{ id: 301, status: "open", contactId: 401, ...ticket }}
+        {...props}
       />
     </ReplyMessageContext.Provider>
   </ThemeProvider>
 );
 
-const attach = files => {
-  const rendered = render(view());
+const attach = (files, ticket, props) => {
+  const rendered = render(view(ticket, props));
   fireEvent.change(rendered.container.querySelector("#upload-button"), {
     target: { files }
   });
@@ -238,6 +244,244 @@ test("files left from one ticket do not show up when the composer moves to anoth
   expect(api.post.mock.calls[0][0]).toBe("/messages/301");
   expect(screen.queryByText(/contrato-do-cliente-a/)).not.toBeInTheDocument();
   expect(screen.queryByLabelText("send-upload")).not.toBeInTheDocument();
+});
+
+// The notice used to say "what is left is still here" after the attendant had
+// moved to another ticket, where nothing was kept.
+test.each([
+  [
+    "moves to another ticket",
+    rendered => rendered.rerender(view({ id: 302, contactId: 402 }))
+  ],
+  ["closes the ticket screen", rendered => rendered.unmount()]
+])(
+  "when the attendant %s during a failed send, the notice says what was not sent and where",
+  async (_case, leave) => {
+    api.post.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("x"));
+    const rendered = attach([pdf("um.pdf"), pdf("dois.pdf"), pdf("tres.pdf")], {
+      contact: { name: "Cliente Ficticio" }
+    });
+
+    fireEvent.click(screen.getByLabelText("send-upload"));
+    leave(rendered);
+    await wait(2000);
+
+    expect(toast.warn).toHaveBeenCalledTimes(1);
+    expect(toast.warn).toHaveBeenCalledWith(
+      "messagesInput.sendStoppedElsewhere 1/3 dois.pdf Cliente Ficticio",
+      { autoClose: 12000 }
+    );
+  }
+);
+
+test("a single file that fails after the attendant left is not lost without a word", async () => {
+  api.post.mockRejectedValueOnce(new Error("x"));
+  const rendered = attach([pdf("guia.pdf")]);
+
+  fireEvent.click(screen.getByLabelText("send-upload"));
+  rendered.rerender(view({ id: 302, contactId: 402 }));
+  await wait(1000);
+
+  expect(toast.warn).toHaveBeenCalledWith(
+    "messagesInput.sendStoppedElsewhere 0/1 guia.pdf #301",
+    { autoClose: 12000 }
+  );
+});
+
+// A group ticket keeps the composer enabled while files are sent; a drop used
+// to replace the list on screen and vanish when the send ended.
+test("files dropped on a group while others are being sent are refused with a notice", async () => {
+  const group = { isGroup: true };
+  const rendered = attach([photo("um.jpg"), photo("dois.jpg")], group, {
+    showTabGroups: true
+  });
+
+  fireEvent.click(screen.getByLabelText("send-upload"));
+  await wait(1000);
+  rendered.rerender(
+    view(group, {
+      showTabGroups: true,
+      dropRequest: { id: 1, files: [pdf("solto-no-meio.pdf")] }
+    })
+  );
+
+  expect(toast.warn).toHaveBeenCalledWith("messagesInput.dropWhileSending");
+  expect(
+    screen.queryByRole("button", { name: "solto-no-meio.pdf" })
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "um.jpg" })).toBeInTheDocument();
+
+  await wait(10000);
+
+  expect(requests().map(request => request.medias)).toEqual([
+    ["um.jpg"],
+    ["dois.jpg"]
+  ]);
+  expect(screen.queryByLabelText("send-upload")).not.toBeInTheDocument();
+});
+
+test("files dropped on a group when nothing is being sent are attached", async () => {
+  const group = { isGroup: true };
+  const rendered = render(view(group, { showTabGroups: true }));
+
+  rendered.rerender(
+    view(group, {
+      showTabGroups: true,
+      dropRequest: { id: 1, files: [pdf("guia.pdf")] }
+    })
+  );
+
+  expect(toast.warn).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("send-upload")).toBeInTheDocument();
+  expect(screen.getAllByText("guia.pdf").length).toBeGreaterThan(0);
+});
+
+test.each([true, false])(
+  "successive drops keep both files before sending (group=%s)",
+  async isGroup => {
+    const ticket = { isGroup };
+    const r = render(view(ticket, { showTabGroups: true }));
+    ["primeiro.pdf", "segundo.pdf"].forEach((name, i) => {
+      r.rerender(
+        view(ticket, {
+          showTabGroups: true,
+          dropRequest: { id: i + 1, files: [pdf(name)] }
+        })
+      );
+    });
+    fireEvent.click(screen.getByLabelText("send-upload"));
+    await wait(1000);
+    expect(requests().map(request => request.medias)).toEqual([
+      ["primeiro.pdf"],
+      ["segundo.pdf"]
+    ]);
+  }
+);
+
+describe("a recording belongs to the current ticket", () => {
+  let recorder;
+  const record = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("showRecorder"));
+    });
+  };
+  const send = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("sendRecordedAudio"));
+    });
+  };
+  beforeEach(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: jest.fn().mockResolvedValue({}) }
+    });
+    recorder = {
+      start: jest.fn().mockResolvedValue({}),
+      stop: jest.fn().mockReturnThis(),
+      getMp3: jest.fn().mockResolvedValue([null, new Blob(["x".repeat(12000)])])
+    };
+    MicRecorder.mockImplementation(() => recorder);
+  });
+  afterEach(() => {
+    delete navigator.mediaDevices;
+  });
+  test.each(["cancel", "unmount", "switch", "pause"])(
+    "releases the only stream on %s",
+    async action => {
+      const r = render(view());
+      await record();
+      expect(recorder.start).toHaveBeenCalledTimes(1);
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+      if (action === "unmount") r.unmount();
+      if (action === "cancel")
+        fireEvent.click(screen.getByLabelText("cancelRecording"));
+      if (action === "switch") r.rerender(view({ id: 302 }));
+      if (action === "pause") r.rerender(view({ status: "paused" }));
+      expect(recorder.stop).toHaveBeenCalledTimes(1);
+      expect(screen.queryByLabelText("sendRecordedAudio")).toBeNull();
+      expect(api.post).not.toHaveBeenCalled();
+    }
+  );
+  test("releases late permission after leaving", async () => {
+    let grant;
+    recorder.start.mockReturnValueOnce(
+      new Promise(resolve => {
+        grant = resolve;
+      })
+    );
+    const r = render(view());
+    await record();
+    r.unmount();
+    await act(async () => {
+      grant({});
+    });
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+  });
+  test("short audio reports why it did not go and can be recorded again", async () => {
+    recorder.getMp3.mockResolvedValueOnce([null, new Blob(["x"])]);
+    render(view());
+    await record();
+    await send();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(toast.warn).toHaveBeenCalledWith("messagesInput.audioTooShort");
+    await record();
+    await send();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+  test("pausing during audio upload never leaves the recorder stuck after resuming", async () => {
+    let finish;
+    api.post.mockReturnValueOnce(
+      new Promise(resolve => {
+        finish = resolve;
+      })
+    );
+    const r = render(view());
+    await record();
+    await send();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    r.rerender(view({ status: "paused" }));
+    await act(async () => {
+      finish({});
+    });
+    r.rerender(view());
+    expect(screen.queryByLabelText("sendRecordedAudio")).toBeNull();
+    await record();
+    expect(recorder.start).toHaveBeenCalledTimes(2);
+  });
+  test("a failed recording after leaving does not ask to attach a nonexistent file", async () => {
+    let fail;
+    api.post.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+    const r = render(view());
+    await record();
+    await send();
+    r.unmount();
+    await act(async () => {
+      fail(new Error("offline"));
+    });
+    expect(toast.warn).toHaveBeenCalledWith(
+      "messagesInput.recordingFailedElsewhere",
+      expect.anything()
+    );
+  });
+
+  test("failed audio can be sent again without opening the mic", async () => {
+    api.post.mockRejectedValueOnce(new Error("offline"));
+    render(view());
+    await record();
+    await send();
+    expect(toastError).toHaveBeenCalled();
+    expect(screen.getByLabelText("send-upload")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("send-upload"));
+    });
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(api.post.mock.calls[1][1].get("medias").size).toBe(12000);
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+  });
 });
 
 test("pasting several files attaches all of them", async () => {

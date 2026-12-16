@@ -226,6 +226,9 @@ então aparece um novo agendamento pendente para 28/02 e, depois dele, para 31/0
 
 ### RF-007 — Pausar atendimento e motivo de finalização
 
+Enquanto a conversa estiver pausada ou encerrada, o atendimento não permite enviar texto, áudio e anexo nem
+editar mensagem pelo campo de resposta. O rascunho continua disponível quando o atendente retomar a conversa.
+
 **O que faz:** o atendente pausa um atendimento em andamento e retoma quando puder; ao finalizar, a empresa pode exigir
 um motivo, escolhido de uma lista cadastrada pelo administrador. Inspiração: "Pausar" e os motivos de finalização do
 ZapContábil.
@@ -769,6 +772,12 @@ Dado um resultado em andamento, quando o vínculo é removido/recriado ou a conv
 no cliente errado. Falha ou dado desatualizado fica explícito, sem confirmação de prazo fiscal ou obrigação cumprida.
 
 ### RF-023 — Arquivos e visualizadores na conversa
+
+Antes do envio, soltar outros arquivos acrescenta itens à seleção. Quando muitas etiquetas ocupam a coluna,
+a faixa de contexto pode rolar para manter os controles visíveis. Um áudio curto demais gera aviso. Um áudio
+que falhou no envio fica disponível para nova tentativa enquanto o atendente estiver na conversa.
+Ao sair ou pausar, o gravador libera o microfone. Falhas de envio de texto preservam rascunho e citação na
+conversa ativa. A confirmação só limpa o texto enviado, mesmo se o atendente mudar de conversa durante o pedido.
 
 **Pedido:** ampliar a integração de arquivos e visualizar PDF, imagens e vídeos dentro do chat, conforme
 [especificação](specs/anexos-visualizadores.md). A interação do WhatsApp serve como referência.

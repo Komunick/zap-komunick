@@ -3,10 +3,15 @@ import AppError from "../errors/AppError";
 
 import SetTicketMessagesAsRead from "../helpers/SetTicketMessagesAsRead";
 import BindDefaultWhatsapp from "../helpers/BindDefaultWhatsapp";
+import assertTicketCanSend from "../helpers/AssertTicketCanSend";
 import { assertNotImportedMessage } from "../helpers/ImportedMessage";
 import { sanitizeMessageQuotePayload } from "../helpers/MessageQuotePrivacy";
 import { isMessageSignatureRequired } from "../helpers/MessageSignature";
-import { isEmptyUpload, sendUploadsInOrder } from "../helpers/UploadsInOrder";
+import {
+  discardLeftoverUploads,
+  isEmptyUpload,
+  sendUploadsInOrder
+} from "../helpers/UploadsInOrder";
 import { getIO } from "../libs/socket";
 import Queue from "../models/Queue";
 import User from "../models/User";
@@ -158,7 +163,7 @@ export const preview = async (
   });
 };
 
-export const store = async (req: Request, res: Response): Promise<Response> => {
+const storeMessage = async (req: Request, res: Response): Promise<Response> => {
   const { ticketId } = req.params;
   const { body, quotedMsg }: MessageData = req.body;
   const medias = req.files as Express.Multer.File[];
@@ -183,6 +188,7 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
       )
     : undefined;
   const ticket = await ShowTicketService(ticketId, companyId);
+  assertTicketCanSend(ticket);
   const { channel } = ticket;
   if (channel === "whatsapp") {
     // Zap Komunick: answering a ticket without connection uses the default
@@ -200,6 +206,10 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
         await ticket.reload();
       }
     }
+    // The conversation may have been paused in another tab while marking
+    // messages read or binding the default connection, including in groups.
+    await ticket.reload({ attributes: ["status"], include: [] });
+    assertTicketCanSend(ticket);
   }
 
   if (medias?.length) {
@@ -218,6 +228,17 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
   }
 
   return res.send();
+};
+
+// Zap Komunick: a request that fails before its files are sent (ticket
+// refused, contact not on WhatsApp, connection down...) leaves no uploaded
+// copy behind in public/.
+export const store = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    return await storeMessage(req, res);
+  } finally {
+    discardLeftoverUploads(req.files);
+  }
 };
 
 export const react = async (req: Request, res: Response): Promise<Response> => {

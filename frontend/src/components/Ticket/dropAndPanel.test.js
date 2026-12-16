@@ -173,6 +173,20 @@ test("the conversation gives way while files wait to be sent", async () => {
   expect(plain[0].style.getPropertyValue("min-height")).toBe("56px");
 
   const strip = screen.getByTestId("ticket-context-strip");
+  // At 561px the context strip reappears. Many tag rows must scroll inside
+  // it instead of consuming the space reserved for the composer.
+  const desktopStyle = node =>
+    rules.find(
+      rule =>
+        rule.selectorText &&
+        node.matches(rule.selectorText) &&
+        rule.selectorText.includes("WithPreview")
+    ).style;
+  expect(desktopStyle(strip).getPropertyValue("min-height")).toBe("0");
+  expect(desktopStyle(strip).getPropertyValue("overflow-y")).toBe("auto");
+  expect(
+    parseFloat(desktopStyle(zone).getPropertyValue("min-height"))
+  ).toBeGreaterThanOrEqual(56 + 69 + 48);
   const low = rules
     .filter(
       rule => rule.media && /max-height: 560px/.test(rule.media.mediaText)

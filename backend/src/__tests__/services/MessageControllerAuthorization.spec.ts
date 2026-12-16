@@ -169,7 +169,12 @@ describe("message authorization before side effects", () => {
   it("uses the authorized composite source for an outgoing quoted message", async () => {
     const actor = { userId: "101", companyId: 10 };
     const source = { id: "duplicate", ticketId: 300 };
-    const ticket = { id: 301, channel: "whatsapp", isGroup: true };
+    const ticket = {
+      id: 301,
+      channel: "whatsapp",
+      isGroup: true,
+      reload: jest.fn()
+    };
     req.files = undefined;
     req.body.quotedMsg = { ...source, dataJson: "untrusted request snapshot" };
     (AuthorizeTicketContextService as jest.Mock).mockResolvedValue({ ticket });
@@ -190,7 +195,12 @@ describe("message authorization before side effects", () => {
   });
 
   it("loads the signature policy only from the authorized company for a manual text", async () => {
-    const ticket = { id: 301, channel: "whatsapp", isGroup: true };
+    const ticket = {
+      id: 301,
+      channel: "whatsapp",
+      isGroup: true,
+      reload: jest.fn()
+    };
     req.files = undefined;
     req.body.companyId = 20;
     req.body.forceSignature = false;
@@ -259,7 +269,12 @@ describe("message authorization before side effects", () => {
 
 // Zap Komunick: several files sent at once from the ticket screen.
 describe("files sent from the ticket screen", () => {
-  const ticket = { id: 301, channel: "whatsapp", isGroup: true };
+  const ticket = {
+    id: 301,
+    channel: "whatsapp",
+    isGroup: true,
+    reload: jest.fn()
+  };
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "zapk-store-"));
   let req: Request;
   let res: Response;
@@ -284,6 +299,45 @@ describe("files sent from the ticket screen", () => {
   });
 
   afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+  it.each(["paused", "closed"])(
+    "refuses text and attachments on %s tickets and releases uploads",
+    async status => {
+      (ShowTicketService as jest.Mock).mockResolvedValue({ ...ticket, status });
+      await expect(MessageController.store(req, res)).rejects.toMatchObject({
+        message: "ERR_TICKET_SEND_BLOCKED",
+        statusCode: 409
+      });
+      expect(fs.readdirSync(folder)).toEqual([]);
+      req.files = [];
+      req.body = { body: "fixture" };
+      await expect(MessageController.store(req, res)).rejects.toMatchObject({
+        message: "ERR_TICKET_SEND_BLOCKED",
+        statusCode: 409
+      });
+      expect(BindDefaultWhatsapp).not.toHaveBeenCalled();
+      expect(SetTicketMessagesAsRead).not.toHaveBeenCalled();
+      expect(SendWhatsAppMessage).not.toHaveBeenCalled();
+      expect(SendWhatsAppMedia).not.toHaveBeenCalled();
+    }
+  );
+
+  it("checks a group again when another tab pauses while marking messages read", async () => {
+    const group = {
+      ...ticket,
+      status: "open",
+      reload: jest.fn(async () => {
+        group.status = "paused";
+      })
+    };
+    (ShowTicketService as jest.Mock).mockResolvedValue(group);
+    await expect(MessageController.store(req, res)).rejects.toMatchObject({
+      statusCode: 409
+    });
+    expect(SetTicketMessagesAsRead).toHaveBeenCalled();
+    expect(SendWhatsAppMedia).not.toHaveBeenCalled();
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
 
   it("go to WhatsApp one at a time, in the order chosen, and leave no uploaded copy", async () => {
     const events: string[] = [];
@@ -325,6 +379,25 @@ describe("files sent from the ticket screen", () => {
     expect(fs.readdirSync(folder)).toEqual([]);
     expect(res.send).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["the ticket is refused", () => AuthorizeTicketContextService],
+    ["the ticket has no default connection", () => BindDefaultWhatsapp],
+    ["marking the ticket as read fails", () => SetTicketMessagesAsRead]
+  ])(
+    "leave no uploaded copy when %s before the send",
+    async (_case, failingStep) => {
+      const failure = new AppError("ERR_FIXTURE_BEFORE_SEND", 400);
+      (failingStep() as jest.Mock).mockRejectedValueOnce(failure);
+      expect(fs.readdirSync(folder)).toHaveLength(3);
+
+      await expect(MessageController.store(req, res)).rejects.toBe(failure);
+
+      expect(SendWhatsAppMedia).not.toHaveBeenCalled();
+      expect(fs.readdirSync(folder)).toEqual([]);
+      expect(res.send).not.toHaveBeenCalled();
+    }
+  );
 
   it("refuse a send of files that arrives without any file, before touching the ticket", async () => {
     req.files = [];
