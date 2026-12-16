@@ -32,6 +32,7 @@ jest.mock("../../models/User", () => ({ findOne: jest.fn() }));
 jest.mock("../../models/Schedule", () => ({
   bulkCreate: jest.fn(),
   findAll: jest.fn(),
+  update: jest.fn(),
   create: jest.fn()
 }));
 jest.mock("../../services/ScheduleServices/ShowService", () => jest.fn());
@@ -374,6 +375,7 @@ describe("schedule route persistence through the HTTP controller", () => {
   });
 
   it("carries both references and the route mode into the next occurrence", async () => {
+    (Schedule.update as jest.Mock).mockResolvedValue([1]);
     (Schedule.create as jest.Mock).mockResolvedValue({
       companyId,
       reload: jest.fn()
@@ -389,7 +391,8 @@ describe("schedule route persistence through the HTTP controller", () => {
         routingMode: "ticket_queue",
         sendAt: new Date("2026-11-11T14:30:00-03:00"),
         status: "PENDENTE"
-      })
+      }),
+      expect.objectContaining({ transaction: expect.anything() })
     );
   });
 });

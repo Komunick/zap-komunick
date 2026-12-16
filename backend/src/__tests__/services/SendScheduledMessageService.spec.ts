@@ -73,7 +73,8 @@ describe("scheduled WhatsApp delivery", () => {
 
   beforeEach(() => {
     channels = [defaultChannel, cassebChannel, cidadelaChannel];
-    update = jest.fn().mockResolvedValue(undefined);
+    update = Schedule.update as jest.Mock;
+    update.mockResolvedValue([1]);
     (Ticket.findOne as jest.Mock).mockResolvedValue(null);
     (Whatsapp.findOne as jest.Mock).mockImplementation(
       async ({ where, include }) =>
@@ -90,7 +91,7 @@ describe("scheduled WhatsApp delivery", () => {
   });
 
   const schedule = (changes: object) => {
-    const row = { ...fixture, ...changes, update };
+    const row = { ...fixture, ...changes };
     (Schedule.findByPk as jest.Mock).mockResolvedValue(row);
     return row;
   };
@@ -114,10 +115,17 @@ describe("scheduled WhatsApp delivery", () => {
           body: row.body,
           number: contact.number,
           saveOnTicket: queueId
-        })
+        }),
+        expect.any(Function)
       );
       expect(update).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "ENVIADA" })
+        expect.objectContaining({
+          status: "ENVIADA",
+          deliveryStage: "accepted"
+        }),
+        expect.objectContaining({
+          where: expect.objectContaining({ status: "ENVIANDO" })
+        })
       );
       expect(CreateNextOccurrenceService).toHaveBeenCalledWith(row);
     }
@@ -144,7 +152,8 @@ describe("scheduled WhatsApp delivery", () => {
     );
     expect(SendMessage).toHaveBeenCalledWith(
       expect.objectContaining({ id: cidadelaChannel.id }),
-      expect.objectContaining({ saveOnTicket: cidadela.id })
+      expect.objectContaining({ saveOnTicket: cidadela.id }),
+      expect.any(Function)
     );
   });
 
@@ -166,7 +175,12 @@ describe("scheduled WhatsApp delivery", () => {
       message: "ERR_NO_CONNECTED_WHATSAPP_FOR_QUEUE"
     });
     expect(SendMessage).not.toHaveBeenCalled();
-    expect(update).toHaveBeenCalledWith({ status: "ERRO" });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "ERRO", deliveryStage: "ready" }),
+      expect.objectContaining({
+        where: expect.objectContaining({ status: "ENVIANDO" })
+      })
+    );
     expect(CreateNextOccurrenceService).toHaveBeenCalledWith(row);
   });
 
@@ -187,7 +201,12 @@ describe("scheduled WhatsApp delivery", () => {
         message
       });
       expect(SendMessage).not.toHaveBeenCalled();
-      expect(update).toHaveBeenCalledWith({ status: "ERRO" });
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "ERRO", deliveryStage: "ready" }),
+        expect.objectContaining({
+          where: expect.objectContaining({ status: "ENVIANDO" })
+        })
+      );
     }
   );
 
@@ -206,7 +225,8 @@ describe("scheduled WhatsApp delivery", () => {
         saveOnTicket: false,
         mediaName: "Original.pdf",
         mediaPath: expect.stringMatching(/lembrete\.pdf$/)
-      })
+      }),
+      expect.any(Function)
     );
   });
 
@@ -230,10 +250,71 @@ describe("scheduled WhatsApp delivery", () => {
 
     expect(SendMessage).toHaveBeenCalledWith(
       expect.objectContaining({ id: cidadelaChannel.id }),
-      expect.objectContaining({ number: "120000000000000000@g.us" })
+      expect.objectContaining({ number: "120000000000000000@g.us" }),
+      expect.any(Function)
     );
   });
 
+  it("does not let concurrent workers both dispatch the same occurrence", async () => {
+    const row = schedule({ queueId: cidadela.id });
+    let status = row.status;
+    update.mockImplementation(async (patch, { where }) => {
+      if (status !== where.status) return [0];
+      if (patch.status) status = patch.status;
+      return [1];
+    });
+    await Promise.all([
+      SendScheduledMessageService(row.id),
+      SendScheduledMessageService(row.id)
+    ]);
+    expect(SendMessage).toHaveBeenCalledTimes(1);
+    expect(status).toBe("ENVIADA");
+  });
+
+  it.each([
+    ["accepted", "ENVIADA"],
+    ["partial", "ERRO"],
+    ["sending", "ERRO"]
+  ])("remembers %s across a failure", async (stage, status) => {
+    const row = schedule({ queueId: cidadela.id });
+    (SendMessage as jest.Mock).mockImplementationOnce(
+      async (_w, _data, observe) => {
+        await observe("sending");
+        await observe(stage);
+        if (stage === "partial") await observe("sending");
+        throw new Error("interrupted");
+      }
+    );
+    await expect(SendScheduledMessageService(row.id)).rejects.toThrow(
+      "interrupted"
+    );
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status, deliveryStage: stage }),
+      expect.anything()
+    );
+  });
+
+  it("skips a stale job on restart and leaves the series eligible for recovery", async () => {
+    const row = schedule({ queueId: cidadela.id, recurrence: "daily" });
+    await SendScheduledMessageService(
+      row.id,
+      row.sendAt.getTime(),
+      row.sendAt.getTime() + 1000
+    );
+    expect(SendMessage).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "ERRO", recurrencePending: true }),
+      expect.anything()
+    );
+    expect(CreateNextOccurrenceService).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not let a job for an older date claim a rescheduled occurrence", async () => {
+    const row = schedule({ queueId: cidadela.id });
+    await SendScheduledMessageService(row.id, row.sendAt.getTime() - 1000);
+    expect(SendMessage).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
   it("does not send a deleted, already sent or rescheduled row", async () => {
     (Schedule.findByPk as jest.Mock).mockResolvedValueOnce(null);
     await SendScheduledMessageService(fixture.id);

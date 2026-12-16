@@ -67,6 +67,12 @@ class Schedule extends Model<Schedule> {
   @Column(DataType.STRING)
   status: string;
 
+  @Column(DataType.STRING)
+  deliveryStage: "ready" | "sending" | "partial" | "accepted" | null;
+
+  @Column({ defaultValue: false })
+  recurrencePending: boolean;
+
   // none, daily, weekly, monthly or yearly
   @Column({ type: DataType.STRING, defaultValue: "none" })
   recurrence: string;
