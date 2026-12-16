@@ -244,6 +244,8 @@ const Ticket = () => {
     let active = true;
     const controller = new AbortController();
     setLoading(true);
+    setTicket(previous => (previous.uuid === ticketId ? previous : {}));
+    if (ticket.uuid !== ticketId) setContact({});
     const fetchTicket = async () => {
       try {
         const { data } = await api.get("/tickets/u/" + ticketId, {
@@ -269,6 +271,8 @@ const Ticket = () => {
         setLoading(false);
       } catch (err) {
         if (!active || controller.signal.aborted) return;
+        setTicket({});
+        setContact({});
         setLoading(false);
         toastError(err);
       }

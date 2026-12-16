@@ -4,12 +4,15 @@ const validId = id => Number.isSafeInteger(Number(id)) && Number(id) > 0;
 // A request can outlive the composer. A return to this ticket must wait for
 // the same result, while another ticket can be used immediately.
 const pending = new Map();
+// Keep only the context of unacknowledged submissions in this tab. A failed
+// edit must not become a new message when the operator opens the ticket again.
+const attempts = new Map();
 const read = id =>
   validId(id) ? sessionStorage.getItem(`messageDraft-${id}`) || "" : "";
 
 // Zap Komunick: bind each stored draft to its owner, including during a route
 // transition. Assistant output reaches this existing storage only after accept.
-export default function useTicketDraft(ticketId) {
+export default function useTicketDraft(ticketId, actor = "") {
   const activeTicket = useRef(ticketId);
   activeTicket.current = ticketId;
   const [draft, setDraft] = useState(() => ({
@@ -45,7 +48,16 @@ export default function useTicketDraft(ticketId) {
     });
   };
   const id = Number(ticketId);
-  const [request, setRequest] = useState(() => pending.get(id));
+  const key = `${actor}:${id}`;
+  const [request, setRequest] = useState(() => pending.get(key));
+  const [restored, setRestored] = useState(() => {
+    const attempt = attempts.get(key);
+    return attempt && attempt.text === draft.text ? attempt.context : null;
+  });
+  const forgetAttempt = () => {
+    attempts.delete(key);
+    setRestored(null);
+  };
   useEffect(() => {
     if (!request) return;
     let active = true;
@@ -53,6 +65,7 @@ export default function useTicketDraft(ticketId) {
       if (!active) return;
       setRequest(null);
       if (sentText != null) {
+        setRestored(null);
         setInputMessage(text => (text === sentText ? "" : text));
       }
     });
@@ -61,17 +74,20 @@ export default function useTicketDraft(ticketId) {
     };
   }, [request]);
 
-  const sendDraft = async post => {
-    if (!validId(id) || pending.has(id)) return false;
+  const sendDraft = async (post, context) => {
+    if (!validId(id) || pending.has(key)) return false;
     const text = draft.text;
+    if (context) attempts.set(key, { text, context });
+    else attempts.delete(key);
     const result = post()
       .then(() => {
+        attempts.delete(key);
         if (read(id) === text) sessionStorage.removeItem(`messageDraft-${id}`);
         return text;
       })
-      .finally(() => pending.delete(id));
+      .finally(() => pending.delete(key));
     const settled = result.catch(() => null);
-    pending.set(id, settled);
+    pending.set(key, settled);
     setRequest(settled);
     await result;
     return true;
@@ -80,6 +96,8 @@ export default function useTicketDraft(ticketId) {
     draft.ticketId === ticketId ? draft.text : "",
     setInputMessage,
     !!request,
-    sendDraft
+    sendDraft,
+    restored,
+    forgetAttempt
   ];
 }

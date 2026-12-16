@@ -4709,12 +4709,18 @@ en.messagesInput.dropWhileSending =
   "Wait for the files being sent to finish before attaching others.";
 es.messagesInput.dropWhileSending =
   "Espera a que termine el envío de los archivos para adjuntar otros.";
+pt.messagesInput.recordingFailedElsewhere =
+  "Falha no envio do áudio para {{contact}}. Volte à conversa, confira o histórico e grave de novo se necessário.";
+en.messagesInput.recordingFailedElsewhere =
+  "Audio failed to send to {{contact}}. Return to the conversation, check the history and record again if needed.";
+es.messagesInput.recordingFailedElsewhere =
+  "No se pudo enviar el audio a {{contact}}. Vuelve a la conversación, revisa el historial y graba de nuevo si hace falta.";
 pt.messagesInput.audioTooShort =
-  "Áudio muito curto. Grave uma mensagem mais longa e tente novamente.";
+  "Áudio muito curto. Grave por pelo menos um segundo e tente novamente.";
 en.messagesInput.audioTooShort =
-  "Recording too short. Record a longer message and try again.";
+  "Recording too short. Record for at least one second and try again.";
 es.messagesInput.audioTooShort =
-  "Audio demasiado corto. Graba un mensaje más largo e inténtalo de nuevo.";
+  "Audio demasiado corto. Graba al menos un segundo e inténtalo de nuevo.";
 pt.backendErrors.ERR_TICKET_SEND_BLOCKED =
   "Retome ou reabra a conversa antes de enviar uma mensagem.";
 en.backendErrors.ERR_TICKET_SEND_BLOCKED =

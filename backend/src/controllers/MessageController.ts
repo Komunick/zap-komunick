@@ -204,9 +204,12 @@ const storeMessage = async (req: Request, res: Response): Promise<Response> => {
           companyId
         );
         await ticket.reload();
-        assertTicketCanSend(ticket);
       }
     }
+    // The conversation may have been paused in another tab while marking
+    // messages read or binding the default connection, including in groups.
+    await ticket.reload({ attributes: ["status"], include: [] });
+    assertTicketCanSend(ticket);
   }
 
   if (medias?.length) {
@@ -233,9 +236,8 @@ const storeMessage = async (req: Request, res: Response): Promise<Response> => {
 export const store = async (req: Request, res: Response): Promise<Response> => {
   try {
     return await storeMessage(req, res);
-  } catch (error) {
+  } finally {
     discardLeftoverUploads(req.files);
-    throw error;
   }
 };
 

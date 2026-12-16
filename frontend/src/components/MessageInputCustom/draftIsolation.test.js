@@ -197,6 +197,53 @@ test("returning before acknowledgement observes the pending request and prevents
   expect(sessionStorage.getItem("messageDraft-301")).toBeNull();
 });
 
+test.each(["reply", "edit"])(
+  "a failed %s keeps the original target after leaving the ticket",
+  async kind => {
+    const source = { id: "m-23", ticketId: 301, body: "Quote", fromMe: true };
+    let fail;
+    api.post.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+    const asUser = { id: 101, companyId: 2, name: "Fixture User" };
+    const target = (id, selected = false) => (
+      <AuthContext.Provider value={{ user: asUser }}>
+        <EditMessageContext.Provider
+          value={{
+            editingMessage: selected && kind === "edit" ? source : null,
+            setEditingMessage: jest.fn()
+          }}
+        >
+          {viewOf(id, selected && kind === "reply" ? source : null)}
+        </EditMessageContext.Provider>
+      </AuthContext.Provider>
+    );
+    const r = render(target(301, true));
+    fireEvent.change(field(), { target: { value: "Revised content" } });
+    fireEvent.click(screen.getByLabelText("sendMessage"));
+    r.rerender(target(302));
+    await act(async () => {
+      fail(new Error("offline"));
+    });
+    expect(field()).toHaveValue("");
+    r.rerender(target(301));
+    expect(field()).toHaveValue("Revised content");
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("sendMessage"));
+    });
+    expect(api.post).toHaveBeenLastCalledWith(
+      kind === "edit" ? "/messages/edit/m-23" : "/messages/301",
+      expect.objectContaining({
+        body: "Revised content",
+        quotedMsg: kind === "reply" ? source : null
+      })
+    );
+    expect(field()).toHaveValue("");
+  }
+);
+
 test("keeps ticket-owned drafts through A/B/A switches", async () => {
   sessionStorage.setItem("messageDraft-301", "Human A");
   sessionStorage.setItem("messageDraft-302", "Human B");

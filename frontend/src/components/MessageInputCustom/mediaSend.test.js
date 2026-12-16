@@ -428,6 +428,46 @@ describe("a recording belongs to the current ticket", () => {
     await send();
     expect(api.post).toHaveBeenCalledTimes(1);
   });
+  test("pausing during audio upload never leaves the recorder stuck after resuming", async () => {
+    let finish;
+    api.post.mockReturnValueOnce(
+      new Promise(resolve => {
+        finish = resolve;
+      })
+    );
+    const r = render(view());
+    await record();
+    await send();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    r.rerender(view({ status: "paused" }));
+    await act(async () => {
+      finish({});
+    });
+    r.rerender(view());
+    expect(screen.queryByLabelText("sendRecordedAudio")).toBeNull();
+    await record();
+    expect(recorder.start).toHaveBeenCalledTimes(2);
+  });
+  test("a failed recording after leaving does not ask to attach a nonexistent file", async () => {
+    let fail;
+    api.post.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+    const r = render(view());
+    await record();
+    await send();
+    r.unmount();
+    await act(async () => {
+      fail(new Error("offline"));
+    });
+    expect(toast.warn).toHaveBeenCalledWith(
+      "messagesInput.recordingFailedElsewhere",
+      expect.anything()
+    );
+  });
+
   test("failed audio can be sent again without opening the mic", async () => {
     api.post.mockRejectedValueOnce(new Error("offline"));
     render(view());

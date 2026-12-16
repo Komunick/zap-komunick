@@ -31,7 +31,12 @@ jest.mock("../ContactDrawer", () => () => null);
 jest.mock("../CustomerPanel", () => () => null);
 jest.mock("../TicketHeader", () => ({ children }) => <div>{children}</div>);
 jest.mock("../TicketInfo", () => () => null);
-jest.mock("../TicketActionButtonsCustom", () => () => null);
+jest.mock(
+  "../TicketActionButtonsCustom",
+  () =>
+    ({ ticket }) =>
+      ticket?.id ? <div data-testid="actions">{ticket.id}</div> : null
+);
 jest.mock("../MessagesList", () => ({ attachmentContextReady }) => (
   <div
     data-testid="attachment-context"
@@ -138,6 +143,20 @@ test("hides the old ticket composer immediately while the next route is pending"
     "data-ticket-id",
     "302"
   );
+});
+
+test("a load failure after navigation never exposes the last ticket actions", async () => {
+  api.get
+    .mockResolvedValueOnce({ data: row(301, "fixture-a") })
+    .mockRejectedValueOnce(new Error("offline"));
+  const r = render(<Ticket />);
+  await screen.findByTestId("actions");
+  mockRoute = "fixture-b";
+  await act(async () => {
+    r.rerender(<Ticket />);
+  });
+  expect(screen.queryByTestId("actions")).toBeNull();
+  expect(screen.queryByTestId("composer")).toBeNull();
 });
 
 test("an old ticket response cannot replace the next loaded conversation", async () => {

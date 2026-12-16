@@ -932,8 +932,15 @@ const MessageInputCustom = props => {
   }, [previewOpen]);
   // A drop made before this composer existed is not for it.
   const handledDrop = useRef(dropRequest?.id);
-  const [inputMessage, setInputMessage, sendingText, sendDraft] =
-    useTicketDraft(ticketId);
+  const { user } = useContext(AuthContext);
+  const [
+    inputMessage,
+    setInputMessage,
+    sendingText,
+    sendDraft,
+    restored,
+    forgetAttempt
+  ] = useTicketDraft(ticketId, `${user.companyId}:${user.id}`);
   const [showEmoji, setShowEmoji] = useState(false);
   const [busy, setLoading] = useState(false);
   const loading = busy || sendingText;
@@ -954,9 +961,9 @@ const MessageInputCustom = props => {
   const blocked = ticketStatus === "closed" || ticketStatus === "paused";
   const disableOption = blocked || loading || recording;
   useLayoutEffect(() => {
-    if (blocked && !sendingMedias.current) {
+    if (blocked) {
       setRecording(false);
-      setLoading(false);
+      if (!sendingMedias.current) setLoading(false);
     }
     return () => {
       const session = capture.current;
@@ -967,10 +974,18 @@ const MessageInputCustom = props => {
   const prefilledEdit = useRef(null);
 
   const inputRef = useRef();
-  const { setReplyingMessage, replyingMessage } =
+  const { setReplyingMessage, replyingMessage: activeReply } =
     useContext(ReplyMessageContext);
-  const { setEditingMessage, editingMessage } = useContext(EditMessageContext);
-  const { user } = useContext(AuthContext);
+  const { setEditingMessage, editingMessage: activeEdit } =
+    useContext(EditMessageContext);
+  const useRestored = !activeReply && !activeEdit && !!restored;
+  const replyingMessage = useRestored ? restored.replyingMessage : activeReply;
+  const editingMessage = useRestored ? restored.editingMessage : activeEdit;
+  const currentContext = useRef(null);
+  currentContext.current = { replyingMessage, editingMessage };
+  useEffect(() => {
+    if (restored && (activeReply || activeEdit)) forgetAttempt();
+  }, [activeReply, activeEdit, restored]);
   assistantComposer.current = {
     ticketId,
     blocked:
@@ -1032,7 +1047,7 @@ const MessageInputCustom = props => {
   }, [socketManager]);
 
   useEffect(() => {
-    if (editingMessage) {
+    if (editingMessage && !useRestored) {
       const prefix = `*${user.name}:*\n`;
       const body =
         signMessage && editingMessage.body.startsWith(prefix)
@@ -1116,7 +1131,7 @@ const MessageInputCustom = props => {
     e.preventDefault();
     if (!disableOption) return sendFiles(medias);
   };
-  const sendFiles = async files => {
+  const sendFiles = async (files, recorded = false) => {
     if (sendingMedias.current) return;
     sendingMedias.current = true;
     setLoading(true);
@@ -1143,7 +1158,15 @@ const MessageInputCustom = props => {
       Number(assistantComposer.current.ticketId) === Number(ticketId);
     if (error) {
       toastError(error);
-      if (total > 1 || !stillHere) {
+      if (recorded && !stillHere) {
+        toast.warn(
+          i18n.t("messagesInput.recordingFailedElsewhere", {
+            contact: ticket.contact?.name || `#${ticketId}`,
+            interpolation: { escapeValue: false }
+          }),
+          { autoClose: 12000 }
+        );
+      } else if (total > 1 || !stillHere) {
         // long enough to be read: it says what went and what did not
         toast.warn(
           i18n.t(
@@ -1228,11 +1251,17 @@ const MessageInputCustom = props => {
         ? `/messages/edit/${editingMessage.id}`
         : `/messages/${ticketId}`;
     try {
-      const sent = await sendDraft(() => api.post(url, message));
+      const context =
+        replyingMessage || editingMessage
+          ? { replyingMessage, editingMessage }
+          : null;
+      const sent = await sendDraft(() => api.post(url, message), context);
       if (!sent || !composerMounted.current) return;
       setShowEmoji(false);
-      setReplyingMessage(null);
-      setEditingMessage(null);
+      if (currentContext.current.replyingMessage === replyingMessage)
+        setReplyingMessage(null);
+      if (currentContext.current.editingMessage === editingMessage)
+        setEditingMessage(null);
       inputRef.current?.focus();
     } catch (err) {
       toastError(err);
@@ -1286,7 +1315,7 @@ const MessageInputCustom = props => {
       }
       const filename = `audio-record-site-${Date.now()}.mp3`;
       const audio = new File([blob], filename, { type: "audio/mpeg" });
-      await sendFiles([audio]);
+      await sendFiles([audio], true);
     } catch (err) {
       if (err.message === "No buffer to send")
         toast.warn(i18n.t("messagesInput.audioTooShort"));
@@ -1371,6 +1400,7 @@ const MessageInputCustom = props => {
           onClick={() => {
             setReplyingMessage(null);
             setEditingMessage(null);
+            forgetAttempt();
             setInputMessage("");
           }}
         >

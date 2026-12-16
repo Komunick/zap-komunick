@@ -6,6 +6,8 @@ import {
 import fs from "fs";
 import { execFile } from "child_process";
 import path from "path";
+import os from "os";
+import { randomBytes } from "crypto";
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
 import mime from "mime-types";
 import iconv from "iconv-lite";
@@ -33,16 +35,21 @@ export type MediaInfo = {
   filename: string;
 };
 
-const publicFolder = __dirname.endsWith("/dist")
-  ? path.resolve(__dirname, "..", "public")
-  : path.resolve(__dirname, "..", "..", "..", "public");
-
 const supportedImages = ["image/png", "image/jpg", "image/jpeg", "image/webp"];
 
 // Zap Komunick: ffmpeg runs without a shell and every argument travels on its
 // own, so a crafted upload name can never become part of a command line.
 const processRecordedAudio = async (audio: string): Promise<Readable> => {
-  const outputAudio = `${publicFolder}/${new Date().getTime()}.ogg`;
+  const outputAudio = path.join(
+    os.tmpdir(),
+    `${randomBytes(16).toString("hex")}.ogg`
+  );
+  const discard = () => {
+    fs.rm(outputAudio, { force: true }, err => {
+      if (err)
+        logger.warn({ code: err.code }, "Could not discard converted audio");
+    });
+  };
   return new Promise((resolve, reject) => {
     execFile(
       ffmpegPath.path,
@@ -63,10 +70,13 @@ const processRecordedAudio = async (audio: string): Promise<Readable> => {
       { shell: false },
       error => {
         if (error) {
+          discard();
           reject(error);
           return;
         }
-        resolve(fs.createReadStream(outputAudio));
+        const stream = fs.createReadStream(outputAudio);
+        stream.once("close", discard);
+        resolve(stream);
       }
     );
   });
@@ -152,6 +162,17 @@ export const sendWhatsappFile = async (
   } catch (error) {
     logger.error({ message: error.message }, "Error sending WhatsApp message");
     throw new AppError("ERR_SENDING_WAPP_MSG");
+  } finally {
+    // A connection error can happen before the adapter reads the file.
+    Object.values(options).forEach(value => {
+      if (
+        value &&
+        typeof value === "object" &&
+        "stream" in value &&
+        value.stream instanceof fs.ReadStream
+      )
+        value.stream.destroy();
+    });
   }
 };
 
@@ -232,6 +253,7 @@ export const SendWhatsAppMedia = async ({
       media.mimetype,
       ptt
     );
+    if (!options) throw new AppError("ERR_SENDING_WAPP_MSG");
     return sendWhatsappFile(ticket, mediaInfo, {
       caption: caption || undefined,
       fileName,

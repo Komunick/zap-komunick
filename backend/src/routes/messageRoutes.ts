@@ -6,6 +6,7 @@ import tokenAuth from "../middleware/tokenAuth";
 
 import * as MessageController from "../controllers/MessageController";
 import isCompliant from "../middleware/isCompliant";
+import receiveTicketFiles from "../middleware/receiveTicketFiles";
 
 const messageRoutes = Router();
 
@@ -43,7 +44,7 @@ messageRoutes.post(
   "/messages/:ticketId",
   isAuth,
   isCompliant,
-  upload.array("medias"),
+  receiveTicketFiles,
   MessageController.store
 );
 

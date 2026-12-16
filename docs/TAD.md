@@ -784,7 +784,9 @@ Um pedido por arquivo também mantém cada envio dentro dos limites do proxy (65
 No servidor, `MessageController.store` usa `helpers/UploadsInOrder.ts`. Os arquivos de um pedido (telas antigas ainda
 abertas e clientes da API mandam vários) saem um por vez, na ordem; antes saíam juntos por `Promise.all`, o que não
 garantia a ordem de chegada e punha na pasta temporária, ao mesmo tempo, a cópia cifrada de todos (128 MB de `/tmp` na
-publicação). A cópia gravada pelo Multer é removida depois da vez de cada arquivo, inclusive em falha. Se o pedido
+publicação). No envio manual do atendimento, o Multer usa nomes aleatórios no diretório temporário do sistema
+fora de `public/`. O conversor de áudio descarta o OGG ao fechar o fluxo ou falhar. A cópia do Multer é
+removida depois da vez de cada arquivo, inclusive em falha. Se o pedido
 falha antes do envio (permissão, conexão padrão, conferência do contato), `store` remove as cópias que ainda estão no
 disco (`discardLeftoverUploads`). Pedido multipart sem arquivo e sem texto responde `ERR_NO_MEDIA_RECEIVED` (400)
 antes de tocar no atendimento.

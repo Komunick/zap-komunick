@@ -2,7 +2,11 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import childProcess from "child_process";
-import { getMessageFileOptions } from "../../services/WbotServices/SendWhatsAppMedia";
+import {
+  getMessageFileOptions,
+  sendWhatsappFile
+} from "../../services/WbotServices/SendWhatsAppMedia";
+import GetTicketWbot from "../../helpers/GetTicketWbot";
 import { safeUploadExtension } from "../../helpers/SafeUploadExtension";
 import uploadConfig from "../../config/upload";
 import privateFilesConfig from "../../config/privateFiles";
@@ -12,11 +16,13 @@ import privateFilesConfig from "../../config/privateFiles";
 const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "zapk-audio-"));
 
 jest.mock("@ffmpeg-installer/ffmpeg", () => ({
-  path: require("path").join(
-    require("os").tmpdir(),
-    "zapk-audio-no-such-dir",
-    "missing-ffmpeg"
-  )
+  path: jest
+    .requireActual("path")
+    .join(
+      jest.requireActual("os").tmpdir(),
+      "zapk-audio-no-such-dir",
+      "missing-ffmpeg"
+    )
 }));
 jest.mock("../../helpers/GetTicketWbot", () => jest.fn());
 jest.mock("../../helpers/CheckSettings", () => jest.fn());
@@ -54,6 +60,50 @@ afterAll(() => {
 });
 
 describe("recorded audio conversion", () => {
+  it.each(["conversion", "connection", "consumed"])(
+    "removes temporary audio after %s",
+    async scenario => {
+      let output: string;
+      jest.spyOn(childProcess, "execFile").mockImplementation(((
+        ...args: unknown[]
+      ) => {
+        const argv = args[1] as string[];
+        output = argv[argv.length - 1];
+        fs.writeFileSync(output, "temporary audio");
+        const done = args[args.length - 1] as (err: Error | null) => void;
+        done(scenario === "conversion" ? new Error("conversion failed") : null);
+        return {} as childProcess.ChildProcess;
+      }) as unknown as typeof childProcess.execFile);
+      const result = await convert();
+      expect(path.dirname(output)).toBe(os.tmpdir());
+      if (scenario === "conversion") expect(result).toBeNull();
+      else if (scenario === "connection") {
+        (GetTicketWbot as jest.Mock).mockRejectedValueOnce(
+          new Error("offline")
+        );
+        await expect(
+          sendWhatsappFile(
+            {} as never,
+            { mediaUrl: "test", filename: "test", mimetype: "audio/mpeg" },
+            result
+          )
+        ).rejects.toMatchObject({ message: "ERR_SENDING_WAPP_MSG" });
+      } else {
+        if (!result || !("audio" in result) || !("stream" in result.audio))
+          throw new Error("expected audio stream");
+        const stream = result.audio.stream;
+        await new Promise<void>((resolve, reject) => {
+          stream.once("close", resolve);
+          stream.once("error", reject);
+          stream.resume();
+        });
+      }
+      for (let tries = 0; tries < 50 && fs.existsSync(output); tries += 1) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      expect(fs.existsSync(output)).toBe(false);
+    }
+  );
   it("does not run commands embedded in the media path", async () => {
     const result = await convert();
     await settle();
