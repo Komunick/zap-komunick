@@ -195,7 +195,8 @@ describe("scheduled WhatsApp delivery", () => {
     channels = [cidadelaChannel];
     const row = schedule({
       saveMessage: false,
-      mediaPath: "media-persistant/10/abc/lembrete.pdf"
+      mediaPath: "media-persistant/10/abc/lembrete.pdf",
+      mediaName: "Original.pdf"
     });
     await SendScheduledMessageService(row.id);
 
@@ -203,6 +204,7 @@ describe("scheduled WhatsApp delivery", () => {
       expect.objectContaining({ id: cidadelaChannel.id }),
       expect.objectContaining({
         saveOnTicket: false,
+        mediaName: "Original.pdf",
         mediaPath: expect.stringMatching(/lembrete\.pdf$/)
       })
     );

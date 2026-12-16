@@ -121,7 +121,10 @@ const SendScheduledMessageService = async (id: number): Promise<boolean> => {
       body: mustacheFormat({ body, contact, currentUser: user }),
       saveOnTicket: saveMessage && (route.queueId ?? true),
       ...(mediaPath
-        ? { mediaPath: path.resolve(getPublicPath(), mediaPath) }
+        ? {
+            mediaPath: path.resolve(getPublicPath(), mediaPath),
+            mediaName: schedule.mediaName || path.basename(mediaPath)
+          }
         : {})
     });
     await schedule.update({ sentAt: new Date(), status: "ENVIADA" });
