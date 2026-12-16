@@ -1,5 +1,5 @@
 import { Boom } from "@hapi/boom";
-import { initWASocket } from "../../libs/wbot";
+import { initWASocket, getWbot, removeWbot } from "../../libs/wbot";
 import Whatsapp from "../../models/Whatsapp";
 import BaileysKeys from "../../models/BaileysKeys";
 import DeleteBaileysService from "../../services/BaileysServices/DeleteBaileysService";
@@ -9,7 +9,8 @@ import { logger } from "../../utils/logger";
 
 jest.mock("libzapitu-rf", () => ({
   __esModule: true,
-  default: jest.fn()
+  default: jest.fn(),
+  jidNormalizedUser: (jid: string) => jid
 }));
 jest.mock("libzapitu-rf/worker", () => ({
   __esModule: true,
@@ -38,7 +39,12 @@ jest.mock("../../helpers/CheckSettings", () => ({
   GetCompanySetting: jest.fn().mockResolvedValue("disabled")
 }));
 jest.mock("../../utils/logger", () => ({
-  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+  logger: {
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn()
+  },
   loggerBaileys: {}
 }));
 jest.mock("../../services/WbotServices/StartWhatsAppSession", () => ({}));
@@ -101,6 +107,7 @@ function startFakeSession(id: number) {
     id,
     companyId: 7,
     name: "Test",
+    reload: jest.fn().mockResolvedValue(undefined),
     provider: "stable",
     status: "",
     qrcode: "",
@@ -119,6 +126,9 @@ function startFakeSession(id: number) {
     jest.requireMock("libzapitu-rf");
   baileysModule.default.mockReturnValue({
     sendMessage: jest.fn(),
+    user: { id: id + "@s.whatsapp.net", lid: id + "@lid" },
+    fetchAccountReachoutTimelock: jest.fn().mockResolvedValue(null),
+    fetchNewChatMessageCap: jest.fn().mockResolvedValue(null),
     ev: {
       on: jest.fn((event: string, callback: ConnectionUpdate) => {
         if (event === "connection.update") onConnectionUpdate(callback);
@@ -129,8 +139,8 @@ function startFakeSession(id: number) {
     end: jest.fn()
   });
 
-  void initWASocket(whatsapp);
-  return { whatsapp, connectionUpdate, baileysModule };
+  const attempt = initWASocket(whatsapp);
+  return { whatsapp, connectionUpdate, baileysModule, attempt };
 }
 
 test("QR expiration emits the disconnected session to its company admins", async () => {
@@ -225,6 +235,7 @@ test("a 405 close is logged as a probable version problem and the version is loo
     }
   });
 
+  await expect(first.attempt).resolves.toBeNull();
   expect(logger.error).toHaveBeenCalledWith(
     { statusCode: 405, version: [2, 3000, 1058113756] },
     expect.stringContaining("probable cause")
@@ -242,7 +253,10 @@ test("a 405 close is logged as a probable version problem and the version is loo
     failed: []
   });
   const second = startFakeSession(21);
-  await second.connectionUpdate;
+  const open = await second.connectionUpdate;
+  await open({ connection: "open" });
+  await expect(second.attempt).resolves.toBe(getWbot(21));
+  await removeWbot(21, false);
   expect(jest.mocked(lookupWAVersion).mock.calls.length).toBe(callsBefore + 1);
   expect(second.baileysModule.default).toHaveBeenLastCalledWith(
     expect.objectContaining({ version: [2, 3000, 1058200000] })
@@ -297,4 +311,68 @@ test("another close code does not blame the version", async () => {
     expect.anything(),
     expect.stringContaining("probable cause")
   );
+});
+
+it.each([
+  [51, 52],
+  [62, 61]
+])(
+  "closes concurrent channels %i and %i without displacing another",
+  async (first, second) => {
+    const third = Math.max(first, second) + 1;
+    const updates = new Map<number, ConnectionUpdate>();
+    const ids = [Math.min(first, second), Math.max(first, second), third];
+    await ids.reduce(async (prev, id) => {
+      await prev;
+      const session = startFakeSession(id);
+      const onConnectionUpdate = await session.connectionUpdate;
+      updates.set(id, onConnectionUpdate);
+      await onConnectionUpdate({ connection: "open" });
+      await session.attempt;
+      expect(session.whatsapp.status).toBe("CONNECTED");
+    }, Promise.resolve());
+    const a = getWbot(first),
+      b = getWbot(second),
+      c = getWbot(third);
+    const drop = {
+      connection: "close",
+      lastDisconnect: {
+        error: new Boom("connection lost", { statusCode: 408 })
+      }
+    };
+    await Promise.all([updates.get(first)(drop), updates.get(second)(drop)]);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(reconnectWithRetry).toHaveBeenCalledTimes(2);
+    expect(a.end).toHaveBeenCalled();
+    expect(b.end).toHaveBeenCalled();
+    expect(c.end).not.toHaveBeenCalled();
+    expect(() => getWbot(first)).toThrow();
+    expect(() => getWbot(second)).toThrow();
+    expect(getWbot(third)).toBe(c);
+    await removeWbot(third, false);
+  }
+);
+it("settles a cancelled QR and leaves an early replacement intact", async () => {
+  const first = startFakeSession(71);
+  const notify = await first.connectionUpdate;
+  await notify({ qr: "qr-test" });
+  const old = getWbot(71);
+  let finish: () => void;
+  jest.mocked(old.ws.close).mockReturnValueOnce(
+    new Promise<void>(resolve => {
+      finish = resolve;
+    })
+  );
+  const removal = removeWbot(71, false);
+  await expect(first.attempt).resolves.toBeNull();
+  const replacement = startFakeSession(71);
+  const open = await replacement.connectionUpdate;
+  await open({ connection: "open" });
+  const current = await replacement.attempt;
+  finish();
+  await removal;
+  await notify({ connection: "close" });
+  expect(getWbot(71)).toBe(current);
+  expect(current.end).not.toHaveBeenCalled();
+  await removeWbot(71, false);
 });

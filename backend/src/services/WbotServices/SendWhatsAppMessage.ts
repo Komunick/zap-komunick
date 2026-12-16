@@ -8,7 +8,7 @@ import Ticket from "../../models/Ticket";
 
 import formatBody from "../../helpers/Mustache";
 import { formatSignedMessage } from "../../helpers/MessageSignature";
-import { verifyMediaMessage, verifyMessage } from "./wbotMessageListener";
+import { verifyMessage } from "./wbotMessageListener";
 import User from "../../models/User";
 import { getJidOf } from "./getJidOf";
 import Whatsapp from "../../models/Whatsapp";
@@ -66,6 +66,7 @@ const SendWhatsAppMessage = async ({
     }
   }
 
+  let sentMessage: WAMessage;
   try {
     const user = userId && (await User.findByPk(userId));
     const formattedBody = forceSignature
@@ -73,7 +74,7 @@ const SendWhatsAppMessage = async ({
           formatBody(text, ticket, user)
         )
       : formatBody(body, ticket, user);
-    const sentMessage = await wbot.sendMessage(
+    sentMessage = await wbot.sendMessage(
       getJidOf(ticket),
       {
         text: formattedBody
@@ -83,19 +84,18 @@ const SendWhatsAppMessage = async ({
       }
     );
 
-    wbot.cacheMessage(sentMessage);
-
-    if (sentMessage?.message?.extendedTextMessage?.thumbnailDirectPath) {
-      await verifyMediaMessage(sentMessage, ticket, ticket.contact, { wbot });
-    } else {
-      await verifyMessage(sentMessage, ticket, ticket.contact);
-    }
-    return sentMessage;
+    if (!sentMessage?.key?.id) throw new Error("Missing WhatsApp message id");
   } catch (err) {
     Sentry.captureException(err);
-    console.log(err);
     throw new AppError("ERR_SENDING_WAPP_MSG");
   }
+  try {
+    wbot.cacheMessage(sentMessage);
+  } catch (err) {
+    Sentry.captureException(err);
+  }
+  await verifyMessage(sentMessage, ticket, ticket.contact);
+  return sentMessage;
 };
 
 export default SendWhatsAppMessage;

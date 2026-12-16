@@ -21,7 +21,6 @@ import {
 } from "libzapitu-rf";
 import { Mutex } from "async-mutex";
 import { Op } from "sequelize";
-import moment from "moment";
 import { Transform } from "stream";
 import { Throttle } from "stream-throttle";
 import { Sequelize } from "sequelize-typescript";
@@ -51,6 +50,10 @@ import VerifyCurrentSchedule, {
   ScheduleResult
 } from "../CompanyService/VerifyCurrentSchedule";
 import Campaign from "../../models/Campaign";
+import {
+  publishCampaignProgress,
+  recordCampaignReceipt
+} from "../CampaignService/CampaignDelivery";
 import CampaignShipping from "../../models/CampaignShipping";
 import { campaignQueue } from "../../queues/campaign";
 import User from "../../models/User";
@@ -344,7 +347,7 @@ const getContactMessage = async (msg: WAMessage, wbot: Session) => {
         lid:
           msg.key?.sender_lid ||
           msg.key?.peer_recipient_lid ||
-          (msg.key?.peer_recipient_pn ? msg.key.remoteJid : undefined),
+          (msg.key.remoteJid.endsWith("@lid") ? msg.key.remoteJid : undefined),
         jid: numberJid,
         name: msg.key.fromMe ? rawNumber : msg.pushName || msg.verifiedBizName
       };
@@ -818,16 +821,14 @@ export const verifyMediaMessage = async (
     dataJson: JSON.stringify(msg)
   };
 
-  await ticket.update({
-    lastMessage: body || filename ? `📎 ${filename}` : ""
-  });
-
   const newMessage = await CreateMessageService({
+    lastMessage: `📎 ${filename}`.slice(0, 255),
     messageData,
     companyId: ticket.companyId,
     skipWebsocket
   });
 
+  if (newMessage === null) return null;
   if (!msg.key.fromMe && ticket.status === "closed") {
     await updateTicket(ticket, { status: "pending" });
     await ticket.reload({
@@ -868,6 +869,27 @@ export const verifyMediaMessage = async (
   }
 
   return newMessage;
+};
+
+// A URL preview is optional. Persist the WhatsApp id and the text first,
+// then enrich only the saved row; a failed preview must not trigger a resend.
+const saveLinkPreview = async (
+  preview: ThumbnailMessage,
+  message: Message,
+  ticket: Ticket
+) => {
+  const image = await downloadThumbnail(preview);
+  if (!image) return;
+  const thumbnailUrl = await saveMediaToFile(image, { destination: ticket });
+  await message.update({ thumbnailUrl });
+  await message.reload();
+  await emitTicketContext(
+    getIO(),
+    ticket.id,
+    `company-${ticket.companyId}-appMessage`,
+    { action: "update", message },
+    [ticket.id.toString()]
+  );
 };
 
 export const verifyMessage = async (
@@ -897,16 +919,14 @@ export const verifyMessage = async (
     isEdited: false
   };
 
-  await ticket.update({
-    lastMessage: body.substring(0, 255).replace(/\n/g, " ")
-  });
-
   const newMessage = await CreateMessageService({
+    lastMessage: (body || "").substring(0, 255).replace(/\n/g, " "),
     messageData,
     companyId: ticket.companyId,
     skipWebsocket
   });
 
+  if (newMessage === null) return null;
   if (!msg.key.fromMe && ticket.status === "closed") {
     await updateTicket(ticket, { status: "pending" });
     await ticket.reload({
@@ -946,6 +966,15 @@ export const verifyMessage = async (
     );
   }
 
+  const preview = msg.message?.extendedTextMessage;
+  if (preview?.thumbnailDirectPath && newMessage) {
+    void saveLinkPreview(preview, newMessage, ticket).catch(() =>
+      logger.warn(
+        { ticketId: ticket.id },
+        "Link preview unavailable; message saved"
+      )
+    );
+  }
   return newMessage;
 };
 
@@ -964,7 +993,10 @@ export const verifyEditedMessage = async (
 
   if (!editedText) return;
 
-  const editedMsg = await Message.findByPk(msgId);
+  const editedMsg = await Message.findOne({
+    where: { id: msgId, ticketId: ticket.id, companyId: ticket.companyId }
+  });
+  if (!editedMsg || editedMsg.body === editedText) return;
   const messageData = {
     id: editedMsg.id,
     ticketId: editedMsg.ticketId,
@@ -1011,7 +1043,9 @@ export const verifyEditedMessage = async (
 };
 
 const markEditedMessageWithError = async (ticket: Ticket, msgId: string) => {
-  const editedMsg = await Message.findByPk(msgId);
+  const editedMsg = await Message.findOne({
+    where: { id: msgId, ticketId: ticket.id, companyId: ticket.companyId }
+  });
   if (!editedMsg) {
     return;
   }
@@ -1502,20 +1536,11 @@ const handleRating = async (
     throw new Error("ERR_NO_WAPP_FOUND");
   }
 
-  let finalRate = rate;
-
-  if (rate < 1) {
-    finalRate = 1;
-  }
-  if (rate > 5) {
-    finalRate = 5;
-  }
-
   await UserRating.create({
     ticketId: ticketTraking.ticketId,
     companyId: ticketTraking.companyId,
     userId: ticketTraking.userId,
-    rate: finalRate
+    rate
   });
 
   if (
@@ -1528,22 +1553,14 @@ const handleRating = async (
   }
 
   const complationMessage =
-    whatsapp.complationMessage.trim() || _t("Service completed", ticket);
+    whatsapp.complationMessage?.trim() || _t("Service completed", ticket);
 
   const text = formatBody(`\u200e${complationMessage}`, ticket);
 
-  wbot
-    .sendMessage(getJidOf(ticket), {
-      text
-    })
-    .then(
-      () => {
-        ticketTraking.update({
-          rated: true
-        });
-      },
-      e => logger.error({ e }, "error sending message")
-    );
+  await ticketTraking.update({ rated: true });
+  await wbot
+    .sendMessage(getJidOf(ticket), { text })
+    .catch(e => logger.error({ e }, "error sending message"));
 };
 
 const handleChartbot = async (
@@ -1861,7 +1878,7 @@ const handleMessage = async (
 
     const contact = await verifyContact(msgContact, wbot, companyId);
 
-    if (!msg.key.fromMe && !contact.isGroup) {
+    if (!msg.key.fromMe && !contact.isGroup && !isGroup) {
       const userRatingEnabled =
         (await GetCompanySetting(companyId, "userRating", "")) === "enabled";
 
@@ -1909,24 +1926,28 @@ const handleMessage = async (
             `start handling tracking rating for ticket ${ticketTracking.ticketId}`
           );
 
-          const rate = Number(bodyMessage);
-
-          if (Number.isFinite(rate)) {
-            logger.debug(
-              `received rate ${rate} for ticket ${ticketTracking.ticketId}`
+          const reply =
+            msgType === "conversation" || msgType === "extendedTextMessage"
+              ? bodyMessage?.trim()
+              : "";
+          if (/^[1-5]$/.test(reply)) {
+            await handleRating(
+              Number(reply),
+              ticketTracking.ticket,
+              ticketTracking,
+              wbot
             );
-            handleRating(rate, ticketTracking.ticket, ticketTracking, wbot);
             return;
           }
-          if (bodyMessage.trim() === "!") {
+          if (reply === "!") {
             // abort rating and reopen ticket
             logger.debug(
               `ticket ${ticketTracking.ticketId} reopen by contact request`
             );
-            ticketTracking.update({
+            await ticketTracking.update({
               ratingAt: null
             });
-            updateTicket(ticketTracking.ticket, {
+            await updateTicket(ticketTracking.ticket, {
               status: "open",
               userId: ticketTracking.userId
             });
@@ -1938,22 +1959,9 @@ const handleMessage = async (
             );
             return;
           }
-          // expire rating
-          logger.debug(
-            `tracking of ticket ${ticketTracking.ticketId} expired by wrong rate ${bodyMessage}`
-          );
-          ticketTracking.update({
-            expired: true
-          });
-          quickMessage(
-            wbot,
-            ticketTracking.ticket,
-            _t("Rating Cancelled", ticketTracking.ticket)
-          );
-          if (bodyMessage.length < 10) {
-            // short message just stop the processing
-            return;
-          }
+          // Any other input belongs to the client, including short help
+          // requests, voice notes, and media with numeric captions.
+          await ticketTracking.update({ expired: true });
         } catch (e) {
           Sentry.captureException(e);
           console.log(e);
@@ -2005,7 +2013,8 @@ const handleMessage = async (
       startInboundQueue
     } = await FindOrCreateTicketService(contact, wbot.id!, companyId, {
       groupContact,
-      incrementUnread: !msg.key.fromMe,
+      // Unread state is updated atomically with the first message insert.
+      incrementUnread: false,
       findOnly,
       inboundQueueIds: msg.key.fromMe
         ? undefined
@@ -2066,10 +2075,7 @@ const handleMessage = async (
       justCreated || queueRepaired || awaitingConfiguredMenu;
     let newMessage: Message;
 
-    if (
-      messageMedia ||
-      msg?.message?.extendedTextMessage?.thumbnailDirectPath
-    ) {
+    if (messageMedia) {
       newMessage = await verifyMediaMessage(msg, ticket, contact, {
         wbot,
         messageMedia,
@@ -2151,6 +2157,7 @@ const handleMessage = async (
       });
     }
 
+    if (newMessage === null) return;
     const publishInboundChange = async () => {
       try {
         if (queueRepaired) {
@@ -2344,7 +2351,13 @@ const handleMsgAck = async (
   whatsappId: number,
   update: { status?: number; messageStubParameters?: string[] }
 ) => {
-  if (!update) return;
+  if (
+    !id ||
+    !Number.isInteger(update?.status) ||
+    update.status < 0 ||
+    update.status > 5
+  )
+    return;
 
   const io = getIO();
 
@@ -2368,12 +2381,11 @@ const handleMsgAck = async (
       ]
     });
 
-    if (
-      !messageToUpdate ||
-      (update.status > 0 && update.status <= messageToUpdate.ack)
-    ) {
+    if (!messageToUpdate) {
+      await recordCampaignReceipt(id, whatsappId, update.status);
       return;
     }
+    if (update.status > 0 && update.status <= messageToUpdate.ack) return;
 
     let error: MessageErrorPayload;
 
@@ -2389,7 +2401,21 @@ const handleMsgAck = async (
       };
     }
 
-    await messageToUpdate.update({ ack: error ? -1 : update.status, error });
+    // Another process can receive a newer ACK after findOne. The database
+    // enforces monotonic progress even if the two writes arrive out of order.
+    const [changed] = await Message.update(
+      { ack: error ? -1 : update.status, error: error ?? null },
+      {
+        where: {
+          id,
+          ticketId: messageToUpdate.ticketId,
+          companyId: messageToUpdate.companyId,
+          ack: error ? { [Op.in]: [0, 1, 2] } : { [Op.lt]: update.status }
+        }
+      }
+    );
+    if (!changed) return;
+    await messageToUpdate.reload();
     await emitTicketContext(
       io,
       messageToUpdate.ticketId,
@@ -2408,9 +2434,20 @@ const handleMsgAck = async (
 
 const verifyRecentCampaign = async (
   message: proto.IWebMessageInfo,
-  companyId: number
+  companyId: number,
+  whatsappId: number
 ) => {
-  if (!message.key.fromMe) {
+  const content = message.message?.ephemeralMessage?.message ?? message.message;
+  const reply = (
+    content?.conversation ||
+    content?.extendedTextMessage?.text ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const accepted = ["sim", "yes", "sí", "si"].includes(reply);
+  if (!accepted && !["não", "nao", "no"].includes(reply)) return false;
+  if (!message.key.fromMe && whatsappId) {
     const key = message.key as WAMessageKey;
     const remoteJid = key.remoteJid || "";
 
@@ -2463,43 +2500,74 @@ const verifyRecentCampaign = async (
     }
 
     const campaigns = await Campaign.findAll({
-      where: { companyId, status: "EM_ANDAMENTO", confirmation: true }
+      where: {
+        companyId,
+        whatsappId,
+        status: "EM_ANDAMENTO",
+        confirmation: true
+      }
     });
     if (campaigns.length) {
       const ids = campaigns.map(c => c.id);
-      const campaignShipping = await CampaignShipping.findOne({
+      // More than one outstanding request is ambiguous. Treat the reply
+      // as an ordinary inbound message instead of choosing a campaign.
+      const pending = await CampaignShipping.findAll({
         where: {
           campaignId: { [Op.in]: ids },
           number: { [Op.in]: [...candidates] },
-          confirmationRequestedAt: {
-            [Op.ne]: null
-          }
+          confirmationRequestedAt: { [Op.ne]: null },
+          deliveredAt: null,
+          confirmation: null
         },
-        order: [
-          ["createdAt", "DESC"],
-          ["id", "DESC"]
-        ]
+        limit: 2
       });
-
-      if (campaignShipping && !campaignShipping.confirmation) {
-        await campaignShipping.update({
-          confirmedAt: moment(),
-          confirmation: true
-        });
+      if (pending.length !== 1) return false;
+      const [shipping] = pending;
+      const quotedId = content.extendedTextMessage?.contextInfo?.stanzaId;
+      if (quotedId && shipping.requestMessageId !== quotedId) return false;
+      const sentAt = Number(message.messageTimestamp);
+      if (
+        sentAt &&
+        sentAt < Math.floor(shipping.confirmationRequestedAt.getTime() / 1000)
+      )
+        return false;
+      const where = {
+        id: shipping.id,
+        campaignId: shipping.campaignId,
+        confirmationRequestedAt: shipping.confirmationRequestedAt,
+        deliveredAt: null,
+        confirmation: null
+      };
+      const [changed] = await CampaignShipping.update(
+        { confirmation: accepted, confirmedAt: accepted ? new Date() : null },
+        { where }
+      );
+      if (!changed) return false;
+      if (!accepted) {
+        await publishCampaignProgress(shipping.campaignId).catch(() =>
+          logger.warn("Could not publish campaign progress")
+        );
+        return true;
+      }
+      try {
         await campaignQueue.add(
           "DispatchConfirmedCampaign",
+          { campaignShippingId: shipping.id, campaignId: shipping.campaignId },
           {
-            campaignShippingId: campaignShipping.id,
-            campaignId: campaignShipping.campaignId
-          },
-          {
+            jobId: "confirmation-" + shipping.id,
             delay: parseToMilliseconds(randomValue(0, 10)),
             removeOnComplete: true,
             removeOnFail: 100
           }
         );
-        return true;
+      } catch (error) {
+        await CampaignShipping.update(
+          { confirmation: null, confirmedAt: null },
+          { where: { ...where, confirmation: true } }
+        );
+        throw error;
       }
+      return true;
     }
   }
   return false;
@@ -2539,22 +2607,32 @@ const wbotMessageListener = async (
 
       if (!messages) return;
 
-      messages.forEach(async (message: proto.IWebMessageInfo) => {
-        if (!message?.message) {
-          logger.warn(
-            { message },
-            "wbotMessageListener: messages.upsert without supported content"
-          );
-          return;
-        }
+      await Promise.all(
+        messages.map(async (message: proto.IWebMessageInfo) => {
+          if (!message?.message) {
+            logger.warn(
+              { message },
+              "wbotMessageListener: messages.upsert without supported content"
+            );
+            return;
+          }
 
-        await wbot.sendReceipts([message.key], undefined);
-
-        if (await verifyRecentCampaign(message, companyId)) {
-          return;
-        }
-        await handleMessage(message, wbot, companyId);
-      });
+          try {
+            await wbot.sendReceipts([message.key], undefined);
+          } catch {
+            logger.warn({ companyId }, "Failed to acknowledge inbound message");
+          }
+          try {
+            if (await verifyRecentCampaign(message, companyId, wbot.id)) return;
+          } catch {
+            logger.warn(
+              { companyId },
+              "Could not record campaign confirmation"
+            );
+          }
+          await handleMessage(message, wbot, companyId);
+        })
+      );
     });
 
     wbot.ev.on(
@@ -2565,24 +2643,31 @@ const wbotMessageListener = async (
           "wbotMessageListener: message-receipt.update"
         );
         if (messageReceipt.length === 0) return;
-        messageReceipt.forEach(async receipt => {
-          await ackMutex.runExclusive(async () => {
-            handleMsgAck(receipt.key.id, wbot.id, { status: 2 });
-          });
-        });
+        await Promise.all(
+          messageReceipt.map(receipt =>
+            ackMutex.runExclusive(() =>
+              handleMsgAck(receipt.key.id, wbot.id, { status: 2 })
+            )
+          )
+        );
       }
     );
 
-    wbot.ev.on("messages.update", (messageUpdate: WAMessageUpdate[]) => {
+    wbot.ev.on("messages.update", async (messageUpdate: WAMessageUpdate[]) => {
       logger.trace({ messageUpdate }, "wbotMessageListener: messages.update");
       if (messageUpdate.length === 0) return;
-      messageUpdate.forEach(async (message: WAMessageUpdate) => {
-        (wbot as WASocket)!.readMessages([message.key]);
-
-        await ackMutex.runExclusive(async () => {
-          handleMsgAck(message.key.id, wbot.id, message.update);
-        });
-      });
+      await Promise.all(
+        messageUpdate.map(message => {
+          if (!message.key.fromMe) {
+            void wbot
+              .readMessages([message.key])
+              .catch(() => logger.warn("Could not acknowledge read status"));
+          }
+          return ackMutex.runExclusive(() =>
+            handleMsgAck(message.key.id, wbot.id, message.update)
+          );
+        })
+      );
     });
   } catch (error) {
     Sentry.captureException(error);

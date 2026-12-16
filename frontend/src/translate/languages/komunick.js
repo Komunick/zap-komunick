@@ -123,6 +123,11 @@ const pt = {
     badge: "SLA",
     badgeTooltip: "SLA estourado: cliente aguardando resposta há {{time}}"
   },
+  campaignDelivery: {
+    accepted: "Envios aceitos",
+    failed: "Falhas no envio",
+    declined: "Recusas"
+  },
   settings: {
     VoiceAndVideoCalls: {
       options: {
@@ -879,6 +884,11 @@ const en = {
     badge: "SLA",
     badgeTooltip: "SLA breached: client waiting for a reply for {{time}}"
   },
+  campaignDelivery: {
+    accepted: "Accepted sends",
+    failed: "Failed sends",
+    declined: "Declined"
+  },
   settings: {
     VoiceAndVideoCalls: {
       options: {
@@ -1631,6 +1641,11 @@ const es = {
     },
     badge: "SLA",
     badgeTooltip: "SLA vencido: cliente esperando respuesta hace {{time}}"
+  },
+  campaignDelivery: {
+    accepted: "Envíos aceptados",
+    failed: "Envíos fallidos",
+    declined: "Rechazados"
   },
   settings: {
     VoiceAndVideoCalls: {

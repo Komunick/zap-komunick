@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useContext } from "react";
+import React, { useEffect, useState, useContext } from "react";
 import { useParams } from "react-router-dom";
 
 import { makeStyles } from "@material-ui/core/styles";
@@ -10,7 +10,10 @@ import Title from "../../components/Title";
 
 import { Grid, LinearProgress, Typography } from "@material-ui/core";
 import api from "../../services/api";
-import { has, get, isNull } from "lodash";
+import { i18n } from "../../translate/i18n";
+import toastError from "../../errors/toastError";
+import ErrorOutlineIcon from "@material-ui/icons/ErrorOutline";
+import BlockIcon from "@material-ui/icons/Block";
 import CardCounter from "../../components/Dashboard/CardCounter";
 import GroupIcon from "@material-ui/icons/Group";
 import ScheduleIcon from "@material-ui/icons/Schedule";
@@ -44,72 +47,55 @@ const CampaignReport = () => {
 
   const { campaignId } = useParams();
 
-  const [campaign, setCampaign] = useState({});
-  const [validContacts, setValidContacts] = useState(0);
-  const [delivered, setDelivered] = useState(0);
-  const [confirmationRequested, setConfirmationRequested] = useState(0);
-  const [confirmed, setConfirmed] = useState(0);
-  const [percent, setPercent] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const mounted = useRef(true);
-
+  const [report, setReport] = useState({});
+  const {
+    campaign = {},
+    valids: validContacts = 0,
+    delivered = 0,
+    confirmationRequested = 0,
+    confirmed = 0,
+    accepted,
+    failed,
+    declined
+  } = report;
+  const percent =
+    validContacts > 0
+      ? Math.min(100, (100 * (delivered + (declined ?? 0))) / validContacts)
+      : 0;
+  const [loading, setLoading] = useState(true);
   const { datetimeToClient } = useDate();
-
   const socketManager = useContext(SocketContext);
-
   useEffect(() => {
-    if (mounted.current) {
-      findCampaign();
-    }
-
-    return () => {
-      mounted.current = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    setPercent((delivered / validContacts) * 100);
-  }, [delivered, validContacts]);
-
-  useEffect(() => {
+    let active = true;
+    let receivedUpdate = false;
     const companyId = localStorage.getItem("companyId");
     const socket = socketManager.GetSocket(companyId);
-
     const onCampaign = data => {
-      if (data.campaign?.id === +campaignId) {
-        setCampaign(data.campaign);
-        setValidContacts(data.valids);
-        setConfirmationRequested(data.confirmationRequested);
-        setConfirmed(data.confirmed);
-        setDelivered(data.delivered);
-
-        if (data.campaign.status === "FINALIZADA") {
-          setTimeout(() => {
-            findCampaign();
-          }, 5000);
-        }
+      if (active && data.campaign?.id === Number(campaignId)) {
+        receivedUpdate = true;
+        setReport(data);
+        setLoading(false);
       }
     };
-
+    setReport({});
+    setLoading(true);
     socket.on(`company-${companyId}-campaign`, onCampaign);
-
+    api
+      .get(`/campaigns/${campaignId}`)
+      .then(({ data }) => {
+        if (active && !receivedUpdate) setReport(data);
+      })
+      .catch(error => {
+        if (active && !receivedUpdate) toastError(error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
+      active = false;
       socket.disconnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, socketManager]);
-
-  const findCampaign = async () => {
-    setLoading(true);
-    const { data } = await api.get(`/campaigns/${campaignId}`);
-    setCampaign(data.campaign);
-    setValidContacts(data.valids);
-    setConfirmationRequested(data.confirmationRequested);
-    setConfirmed(data.confirmed);
-    setDelivered(data.delivered);
-    setLoading(false);
-  };
 
   const formatStatus = val => {
     switch (val) {
@@ -185,12 +171,33 @@ const CampaignReport = () => {
               loading={loading}
             />
           </Grid>
+          {[
+            ["accepted", accepted, DoneIcon],
+            ["failed", failed, ErrorOutlineIcon],
+            [
+              "declined",
+              campaign.confirmation ? declined : undefined,
+              BlockIcon
+            ]
+          ].map(
+            ([name, count, Icon]) =>
+              Number.isFinite(count) && (
+                <Grid key={name} xs={12} md={4} item>
+                  <CardCounter
+                    icon={<Icon fontSize="inherit" />}
+                    title={i18n.t(`campaignDelivery.${name}`)}
+                    value={count}
+                    loading={loading}
+                  />
+                </Grid>
+              )
+          )}
           {campaign.whatsappId && (
             <Grid xs={12} md={4} item>
               <CardCounter
                 icon={<WhatsAppIcon fontSize="inherit" />}
                 title="Conexão"
-                value={campaign.whatsapp.name}
+                value={campaign.whatsapp?.name}
                 loading={loading}
               />
             </Grid>
@@ -200,7 +207,7 @@ const CampaignReport = () => {
               <CardCounter
                 icon={<ListAltIcon fontSize="inherit" />}
                 title="Lista de Contatos"
-                value={campaign.contactList.name}
+                value={campaign.contactList?.name}
                 loading={loading}
               />
             </Grid>

@@ -18,7 +18,6 @@ import { format } from "date-fns";
 import { Op } from "sequelize";
 import { Agent } from "https";
 import { Mutex } from "async-mutex";
-import { Socket } from "socket.io-client";
 import Whatsapp from "../models/Whatsapp";
 import { logger, loggerBaileys } from "../utils/logger";
 import authState from "../helpers/authState";
@@ -58,7 +57,6 @@ import ShowTicketService from "../services/TicketServices/ShowTicketService";
 import GetTicketWbot from "../helpers/GetTicketWbot";
 import { getJidOf } from "../services/WbotServices/getJidOf";
 import WhatsappLidMap from "../models/WhatsappLidMap";
-import { reach } from "yup";
 import crypto from "crypto";
 import { GetCompanySetting } from "../helpers/CheckSettings";
 import { installHostedDeviceFilter } from "../helpers/HostedDeviceFilter";
@@ -93,10 +91,9 @@ export function getPasskeyToken(whatsappId: number): string | undefined {
 }
 
 export function resolvePasskeyToken(token: string): number | undefined {
-  for (const [id, t] of passkeyTokens.entries()) {
-    if (t === token) return id;
-  }
-  return undefined;
+  return Array.from(passkeyTokens.entries()).find(
+    ([, value]) => value === token
+  )?.[0];
 }
 
 export function createCaptureToken(whatsappId: number): string {
@@ -114,6 +111,7 @@ export type Session = WASocket & {
 };
 
 const sessions: Session[] = [];
+const cancelOpening = new WeakMap<Session, () => void>();
 
 // Zap Komunick: reconnections in a row per connection, for the backoff
 const reconnectAttempts = new Map<number, number>();
@@ -136,36 +134,39 @@ export const getWbot = (whatsappId: number): Session => {
 
 export const removeWbot = async (
   whatsappId: number,
-  isLogout = true
+  isLogout = true,
+  expected?: Session
 ): Promise<void> => {
-  try {
-    const sessionIndex = sessions.findIndex(s => s.id === whatsappId);
-    if (sessionIndex !== -1) {
-      if (isLogout) {
-        await sessions[sessionIndex].logout();
-      }
-
-      sessions[sessionIndex].ev.removeAllListeners("connection.update");
-      sessions[sessionIndex].ev.removeAllListeners("creds.update");
-      sessions[sessionIndex].ev.removeAllListeners("presence.update");
-      sessions[sessionIndex].ev.removeAllListeners("groups.upsert");
-      sessions[sessionIndex].ev.removeAllListeners("groups.update");
-      sessions[sessionIndex].ev.removeAllListeners("group-participants.update");
-      sessions[sessionIndex].ev.removeAllListeners("contacts.upsert");
-      sessions[sessionIndex].ev.removeAllListeners("contacts.update");
-      sessions[sessionIndex].end(null);
-
-      sessions[sessionIndex].ws.removeAllListeners();
-      await sessions[sessionIndex].ws.close();
-      sessions.splice(sessionIndex, 1);
+  // A close event can arrive after another socket took this channel.
+  // Claim the exact instance synchronously. Never reuse an array index
+  // after waiting on the network: other connections can close in parallel.
+  const index = sessions.findIndex(s => s.id === whatsappId);
+  const session = sessions[index];
+  if (expected && session && session !== expected) return;
+  if (session) {
+    sessions.splice(index, 1);
+    cancelOpening.get(session)?.();
+    session.ev.removeAllListeners("connection.update");
+    if (isLogout) {
+      await session.logout().catch(err => logger.error(err));
     }
-  } catch (err) {
-    logger.error(err);
+    try {
+      session.ev.removeAllListeners("creds.update");
+      session.ev.removeAllListeners("presence.update");
+      session.ev.removeAllListeners("groups.upsert");
+      session.ev.removeAllListeners("groups.update");
+      session.ev.removeAllListeners("group-participants.update");
+      session.ev.removeAllListeners("contacts.upsert");
+      session.ev.removeAllListeners("contacts.update");
+      session.end(null);
+      session.ws.removeAllListeners();
+      await session.ws.close();
+    } catch (err) {
+      logger.error(err);
+    }
   }
-  if (isLogout) {
-    await BaileysKeys.destroy({
-      where: { whatsappId }
-    });
+  if (isLogout && !sessions.some(s => s.id === whatsappId)) {
+    await BaileysKeys.destroy({ where: { whatsappId } });
   }
 };
 
@@ -370,7 +371,7 @@ export const initWASocket = async (
             }
             return value as T;
           },
-          set: async (key: string, value: any) => {
+          set: async (key: string, value: unknown) => {
             logger.debug({ key, value }, `groupCache.set ${key}`);
             return internalGroupCache.set(key, value);
           },
@@ -485,6 +486,15 @@ export const initWASocket = async (
           });
         }
 
+        // A reconnect owns a new promise. A caller waiting on this attempt
+        // must also finish when the socket closes before opening.
+        let stopped = false;
+        const stopOpening = () => {
+          stopped = true;
+          cancelOpening.delete(wsocket);
+          resolve(null);
+        };
+        cancelOpening.set(wsocket, stopOpening);
         wsocket.isRefreshing = isRefresh;
 
         wsocket.cacheMessage = (msg: proto.IWebMessageInfo): void => {
@@ -498,7 +508,7 @@ export const initWASocket = async (
         wsocket.ev.on(
           "connection.update",
           async ({ connection, lastDisconnect, qr, reachoutTimeLock }) => {
-            if (qrExpired) return;
+            if (qrExpired || stopped) return;
 
             if (reachoutTimeLock) {
               handleReachoutTimelock(reachoutTimeLock, { reachoutTimeLock });
@@ -510,6 +520,8 @@ export const initWASocket = async (
             );
 
             if (connection === "close") {
+              stopOpening();
+              if (sessions.some(s => s.id === id && s !== wsocket)) return;
               // Zap Komunick: Baileys puts the server's failure message in
               // Boom.data. The status code alone cannot identify a bad session.
               const error = lastDisconnect?.error as Boom<{ message?: string }>;
@@ -545,7 +557,8 @@ export const initWASocket = async (
               if (decision.action === "logout") {
                 reconnectAttempts.delete(id);
                 forgetQueueStalls(id);
-                await removeWbot(id);
+                await removeWbot(id, true, wsocket);
+                if (sessions.some(s => s.id === id)) return;
                 await whatsapp.update({
                   status: "DISCONNECTED",
                   session: "",
@@ -556,7 +569,8 @@ export const initWASocket = async (
               } else if (decision.action === "stop") {
                 // keep the credentials: "try again" in Connections takes it back
                 reconnectAttempts.delete(id);
-                await removeWbot(id, false);
+                await removeWbot(id, false, wsocket);
+                if (sessions.some(s => s.id === id)) return;
                 await whatsapp.update({ status: "DISCONNECTED", qrcode: "" });
                 notifySession();
                 io.to(`company-${whatsapp.companyId}-admin`)
@@ -571,7 +585,7 @@ export const initWASocket = async (
                   .update({ status: "PENDING" })
                   .catch(err => logger.error(err));
                 notifySession();
-                removeWbot(id, false).then(() => {
+                removeWbot(id, false, wsocket).then(() => {
                   logger.info(
                     `Reconnecting ${name} in ${decision.delayMs} ms (attempt ${
                       attempt + 1
@@ -612,6 +626,7 @@ export const initWASocket = async (
                 include: ["wavoip"]
               });
 
+              if (stopped) return;
               wsocket.myLid = jidNormalizedUser(wsocket.user?.lid);
               wsocket.myJid = jidNormalizedUser(wsocket.user.id);
 
@@ -643,6 +658,7 @@ export const initWASocket = async (
               );
 
               await checkWbotDuplicity.runExclusive(async () => {
+                if (stopped) return;
                 const sessionIndex = sessions.findIndex(
                   s => s.id === whatsapp.id
                 );
@@ -671,6 +687,7 @@ export const initWASocket = async (
                 }
               });
 
+              if (stopped) return;
               if (wsocket.isRefreshing) {
                 setTimeout(() => {
                   wsocket
@@ -693,12 +710,14 @@ export const initWASocket = async (
                 }, 5000);
                 wsocket.isRefreshing = false;
               }
+              cancelOpening.delete(wsocket);
               resolve(wsocket);
             }
 
             if (qr !== undefined) {
               if (retriesQrCode >= 3) {
                 qrExpired = true;
+                stopOpening();
                 wsocket.ev.removeAllListeners("connection.update");
                 wsocket.ev.removeAllListeners("creds.update");
                 const sessionIndex = sessions.indexOf(wsocket);
@@ -734,7 +753,7 @@ export const initWASocket = async (
                   status: "qrcode",
                   retries: 0
                 });
-                if (qrExpired) return;
+                if (qrExpired || stopped) return;
                 const sessionIndex = sessions.findIndex(
                   s => s.id === whatsapp.id
                 );
@@ -779,6 +798,7 @@ export const initWASocket = async (
           // capture token that is now stored in the qrcode field. The capture
           // endpoint will restart the session once the extension posts the dump.
           wsocket.ev.removeAllListeners("connection.update");
+          stopOpening();
           wsocket.end(null);
         });
 
@@ -869,7 +889,7 @@ export const initWASocket = async (
           try {
             const metadata = await wsocket.groupMetadata(event.id);
             groupCache.set(event.id, metadata);
-          } catch (error) {
+          } catch {
             groupCache.del(event.id);
           }
         });

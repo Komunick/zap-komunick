@@ -109,8 +109,13 @@ async function getLid(msgContact: IMe, wbot: Session): Promise<string> {
     return lid;
   }
 
-  const [ow] = await wbot.onWhatsApp(msgContact.id);
-  return (ow?.lid as string) || null;
+  try {
+    const [ow] = (await wbot.onWhatsApp(msgContact.id)) || [];
+    return (ow?.lid as string) || null;
+  } catch {
+    // An inconclusive lookup must not erase a verified mapping.
+    return null;
+  }
 }
 
 export async function verifyContact(
@@ -198,13 +203,16 @@ export async function verifyContact(
           }
         ]
       });
+      const verifiedLidContacts = lidContacts.filter(
+        c => c.number === number || c.whatsappLidMap?.lid === number
+      );
       const preferredLidContact =
-        getPreferredContact(lidContacts, [number, partialLid]) ||
         foundMappedContact?.contact ||
+        getPreferredContact(verifiedLidContacts, [number, partialLid]) ||
         null;
       const mergedLidContact = await mergeContacts(
         [
-          ...lidContacts,
+          ...verifiedLidContacts,
           ...(foundMappedContact?.contact ? [foundMappedContact.contact] : [])
         ],
         companyId,
@@ -241,25 +249,28 @@ export async function verifyContact(
             ]
           })
         : [];
+      // An independently registered phone is not a duplicate merely
+      // because it happens to equal the numeric part of the LID.
+      const matchesLid = (c: Contact) =>
+        c.number === lid ||
+        c.whatsappLidMap?.lid === lid ||
+        c.id === foundContact.id;
       const mergedContact = await mergeContacts(
         [
           foundContact,
-          ...lidContacts,
-          ...mappedContacts.map(lidMap => lidMap.contact)
+          ...lidContacts.filter(matchesLid),
+          ...mappedContacts
+            .map(lidMap => lidMap.contact)
+            .filter(c => c && c.companyId === companyId)
         ],
         companyId,
         foundContact
       );
-      let currentContact = mergedContact || foundContact;
-      let currentLidMap = currentContact.whatsappLidMap;
-
-      if (currentLidMap && lid !== currentLidMap.lid) {
-        await WhatsappLidMap.destroy({
-          where: { id: currentLidMap.id }
-        });
-        currentLidMap = null;
+      const currentContact = mergedContact || foundContact;
+      const currentLidMap = currentContact.whatsappLidMap;
+      if (currentLidMap && lid && lid !== currentLidMap.lid) {
+        await currentLidMap.update({ lid });
       }
-
       if (!currentLidMap && lid) {
         await WhatsappLidMap.create({
           companyId,
@@ -286,13 +297,16 @@ export async function verifyContact(
           companyId,
           lidCandidates
         );
-        const preferredLidContact = getPreferredContact(lidContacts, [
+        const verifiedLidContacts = lidContacts.filter(
+          c => c.number === lid || c.whatsappLidMap?.lid === lid
+        );
+        const preferredLidContact = getPreferredContact(verifiedLidContacts, [
           contactData.number,
           rawNumber,
           ...lidCandidates
         ]);
         const lidContact = await mergeContacts(
-          lidContacts,
+          verifiedLidContacts,
           companyId,
           preferredLidContact
         );
@@ -320,6 +334,7 @@ export async function verifyContact(
             profileHiresPictureUrl: contactData.profileHiresPictureUrl
           });
         }
+        return CreateOrUpdateContactService({ ...contactData, lid });
       }
     }
 
