@@ -1245,6 +1245,20 @@ então 96 contatos são cadastrados com o 55 na frente do número e a empresa na
 resultado diz "96 contato(s) cadastrado(s)", "3 já existia(m)" e "1 sem número válido", com o número da linha de cada
 um dos 4.
 
+### Mensagens recebidas e campanhas do WhatsApp
+
+- A queda de um canal não interfere nas demais conexões. Uma mensagem reapresentada pelo WhatsApp não aumenta o
+  contador duas vezes e a indicação de leitura não retrocede por causa de recibos atrasados.
+- O texto com link permanece no histórico quando a prévia falha. O telefone e o LID conhecidos identificam o
+  contato dentro da mesma empresa. Nenhuma mesclagem de cadastros antigos acontece automaticamente.
+- A avaliação usa somente texto com nota inteira de 1 a 5. O comando de reabertura continua disponível.
+  Os demais conteúdos seguem como contato normal do cliente.
+- Uma confirmação de campanha pressupõe uma única solicitação pendente para aquele destinatário no mesmo canal.
+  Aceites explícitos são “sim”, “yes”, “sí” e “si”. Recusas são “não”, “nao” e “no”. Respostas ambíguas e
+  mensagens anteriores ao pedido seguem para atendimento.
+- O relatório distingue aceitação pelo WhatsApp, entrega ao destinatário, recusa e falha. A campanha só termina
+  quando todos os destinatários válidos receberam o conteúdo completo ou recusaram e não há falhas pendentes.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos

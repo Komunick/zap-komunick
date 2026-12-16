@@ -148,6 +148,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   - no servidor, os arquivos de um mesmo pedido saem um por vez e na ordem (saíam todos ao mesmo tempo), a cópia
     temporária é apagada mesmo quando o envio falha, e um pedido de envio que chega sem nenhum arquivo é recusado com
     erro, em vez de respondido como sucesso.
+- Quedas simultâneas não removem outra sessão do WhatsApp. Uma tentativa interrompida antes do QR Code devolve
+  o resultado ao solicitante. Mensagens repetidas não somam novas pendências e recibos antigos não desfazem a leitura.
+- O histórico mantém o texto mesmo se a miniatura do link falhar. A alternância entre telefone e LID preserva
+  o vínculo conhecido. A avaliação aceita só notas de 1 a 5 em texto, sem transformar fotos e pedidos de ajuda em nota.
+- A confirmação de campanha exige resposta explícita no canal correto. O relatório distingue aceitação,
+  recusa, falha e entrega. Quando há texto e anexo, a entrega depende dos recibos de ambas as partes.
 - Conexão de WhatsApp que parece aberta e não recebe mais nada:
   - um download interno cortado ou parado por 60 s agora dá erro. Antes ele esperava para sempre e prendia a fila
     de mensagens, confirmações e avisos;

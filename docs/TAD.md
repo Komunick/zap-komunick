@@ -122,6 +122,16 @@ Stitch entra como tokens: `sidebar*` (menu preto, igual nos dois temas), `accent
 
 ## 2. Dados e integrações
 
+**WhatsApp e campanhas.** A remoção de sessão compara ID e instância antes de aguardar a rede. O recebimento
+vincula o contato ao LID por empresa. Só uma inserção de mensagem pode incrementar a contagem e disparar o evento
+de criação. A atualização condicional do recibo evita que um evento atrasado diminua o estado de leitura.
+
+A migração `20261216131000` acrescenta a `CampaignShipping` os identificadores do pedido, texto e mídia,
+as datas de aceite e entrega por parte e o registro de falha. Cada parte reserva um ID antes da chamada ao
+adaptador para correlacionar recibos precoces. A retomada ignora partes já aceitas. A entrega usa recibos de
+entrega, leitura ou reprodução. A alteração não reinterpreta entregas históricas. Para reverter, parar o
+processamento de campanhas antes de remover as colunas e preservar as evidências de envios em andamento.
+
 **Dados principais (migrações `20261021120000` a `20261021120300`):**
 - `Tickets.unansweredSince` (data, nulo) e índice `(companyId, status, unansweredSince)`. A migração estima o valor dos
   atendimentos já abertos.
