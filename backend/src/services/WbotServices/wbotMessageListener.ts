@@ -21,7 +21,6 @@ import {
 } from "libzapitu-rf";
 import { Mutex } from "async-mutex";
 import { Op } from "sequelize";
-import moment from "moment";
 import { Transform } from "stream";
 import { Throttle } from "stream-throttle";
 import { Sequelize } from "sequelize-typescript";
@@ -2408,9 +2407,20 @@ const handleMsgAck = async (
 
 const verifyRecentCampaign = async (
   message: proto.IWebMessageInfo,
-  companyId: number
+  companyId: number,
+  whatsappId: number
 ) => {
-  if (!message.key.fromMe) {
+  const content = message.message?.ephemeralMessage?.message ?? message.message;
+  const reply = (
+    content?.conversation ||
+    content?.extendedTextMessage?.text ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const accepted = ["sim", "yes", "sí", "si"].includes(reply);
+  if (!accepted && !["não", "nao", "no"].includes(reply)) return false;
+  if (!message.key.fromMe && whatsappId) {
     const key = message.key as WAMessageKey;
     const remoteJid = key.remoteJid || "";
 
@@ -2463,43 +2473,67 @@ const verifyRecentCampaign = async (
     }
 
     const campaigns = await Campaign.findAll({
-      where: { companyId, status: "EM_ANDAMENTO", confirmation: true }
+      where: {
+        companyId,
+        whatsappId,
+        status: "EM_ANDAMENTO",
+        confirmation: true
+      }
     });
     if (campaigns.length) {
       const ids = campaigns.map(c => c.id);
-      const campaignShipping = await CampaignShipping.findOne({
+      // More than one outstanding request is ambiguous. Treat the reply
+      // as an ordinary inbound message instead of choosing a campaign.
+      const pending = await CampaignShipping.findAll({
         where: {
           campaignId: { [Op.in]: ids },
           number: { [Op.in]: [...candidates] },
-          confirmationRequestedAt: {
-            [Op.ne]: null
-          }
+          confirmationRequestedAt: { [Op.ne]: null },
+          deliveredAt: null,
+          confirmation: null
         },
-        order: [
-          ["createdAt", "DESC"],
-          ["id", "DESC"]
-        ]
+        limit: 2
       });
-
-      if (campaignShipping && !campaignShipping.confirmation) {
-        await campaignShipping.update({
-          confirmedAt: moment(),
-          confirmation: true
-        });
+      if (pending.length !== 1) return false;
+      const [shipping] = pending;
+      const sentAt = Number(message.messageTimestamp);
+      if (
+        sentAt &&
+        sentAt < Math.floor(shipping.confirmationRequestedAt.getTime() / 1000)
+      )
+        return false;
+      const where = {
+        id: shipping.id,
+        campaignId: shipping.campaignId,
+        confirmationRequestedAt: shipping.confirmationRequestedAt,
+        deliveredAt: null,
+        confirmation: null
+      };
+      const [changed] = await CampaignShipping.update(
+        { confirmation: accepted, confirmedAt: accepted ? new Date() : null },
+        { where }
+      );
+      if (!changed) return false;
+      if (!accepted) return true;
+      try {
         await campaignQueue.add(
           "DispatchConfirmedCampaign",
+          { campaignShippingId: shipping.id, campaignId: shipping.campaignId },
           {
-            campaignShippingId: campaignShipping.id,
-            campaignId: campaignShipping.campaignId
-          },
-          {
+            jobId: "confirmation-" + shipping.id,
             delay: parseToMilliseconds(randomValue(0, 10)),
             removeOnComplete: true,
             removeOnFail: 100
           }
         );
-        return true;
+      } catch (error) {
+        await CampaignShipping.update(
+          { confirmation: null, confirmedAt: null },
+          { where: { ...where, confirmation: true } }
+        );
+        throw error;
       }
+      return true;
     }
   }
   return false;
@@ -2539,22 +2573,32 @@ const wbotMessageListener = async (
 
       if (!messages) return;
 
-      messages.forEach(async (message: proto.IWebMessageInfo) => {
-        if (!message?.message) {
-          logger.warn(
-            { message },
-            "wbotMessageListener: messages.upsert without supported content"
-          );
-          return;
-        }
+      await Promise.all(
+        messages.map(async (message: proto.IWebMessageInfo) => {
+          if (!message?.message) {
+            logger.warn(
+              { message },
+              "wbotMessageListener: messages.upsert without supported content"
+            );
+            return;
+          }
 
-        await wbot.sendReceipts([message.key], undefined);
-
-        if (await verifyRecentCampaign(message, companyId)) {
-          return;
-        }
-        await handleMessage(message, wbot, companyId);
-      });
+          try {
+            await wbot.sendReceipts([message.key], undefined);
+          } catch {
+            logger.warn({ companyId }, "Failed to acknowledge inbound message");
+          }
+          try {
+            if (await verifyRecentCampaign(message, companyId, wbot.id)) return;
+          } catch {
+            logger.warn(
+              { companyId },
+              "Could not record campaign confirmation"
+            );
+          }
+          await handleMessage(message, wbot, companyId);
+        })
+      );
     });
 
     wbot.ev.on(

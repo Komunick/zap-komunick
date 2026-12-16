@@ -16,7 +16,13 @@ import { revokeTicketContextRooms } from "../../services/SocketServices/TicketCo
 import UpdateTicketService, {
   websocketUpdateTicket
 } from "../../services/TicketServices/UpdateTicketService";
-import { handleMessage } from "../../services/WbotServices/wbotMessageListener";
+import Campaign from "../../models/Campaign";
+import CampaignShipping from "../../models/CampaignShipping";
+import { campaignQueue } from "../../queues/campaign";
+import {
+  handleMessage,
+  wbotMessageListener
+} from "../../services/WbotServices/wbotMessageListener";
 import {
   assignGeneralTriageDestination,
   claimGeneralTriageMenu,
@@ -26,6 +32,12 @@ import { verifyContact } from "../../services/WbotServices/verifyContact";
 import ShowWhatsAppService from "../../services/WhatsappService/ShowWhatsAppService";
 
 jest.mock("libzapitu-rf", () => ({
+  WAMessageStubType: {
+    REVOKE: 1,
+    E2E_DEVICE_CHANGED: 2,
+    E2E_IDENTITY_CHANGED: 3,
+    CIPHERTEXT: 4
+  },
   getContentType: value => Object.keys(value)[0],
   extractMessageContent: value => value
 }));
@@ -60,7 +72,14 @@ jest.mock("../../helpers/CheckCompanyCompliant", () => ({
 jest.mock("../../helpers/Mustache", () => (body: string) => body);
 jest.mock("../../helpers/GetTicketWbot", () => jest.fn());
 jest.mock("../../helpers/transcriber", () => ({}));
-jest.mock("../../queues/campaign", () => ({}));
+jest.mock("../../queues/campaign", () => ({
+  campaignQueue: { add: jest.fn() }
+}));
+jest.mock("../../models/Campaign", () => ({ findAll: jest.fn() }));
+jest.mock("../../models/CampaignShipping", () => ({
+  findAll: jest.fn(),
+  update: jest.fn()
+}));
 jest.mock("../../services/CompanyService/VerifyCurrentSchedule", () =>
   jest.fn()
 );
@@ -702,5 +721,117 @@ describe("quoted inbound context", () => {
       ticketId: 301,
       queueId: incomingQueueId
     });
+  });
+});
+
+const listeners: Record<string, (event: unknown) => Promise<void>> = {};
+const deliver = (message: object, timestamp?: number) =>
+  listeners["messages.upsert"]({
+    type: "notify",
+    messages: [
+      {
+        key: {
+          id: "inbound-fixture",
+          remoteJid: "000@s.whatsapp.net",
+          fromMe: false
+        },
+        message,
+        messageTimestamp: timestamp
+      }
+    ]
+  });
+describe("campaign replies", () => {
+  const request = {
+    id: 123,
+    campaignId: 98,
+    number: "000",
+    confirmationRequestedAt: new Date(200000),
+    confirmation: null
+  };
+  beforeEach(async () => {
+    Object.assign(tickets[0], {
+      queueId: incomingQueueId,
+      userId: newOwnerId,
+      chatbot: false,
+      queueOptionId: null,
+      unreadMessages: 0
+    });
+    Object.assign(socket, {
+      ev: {
+        on: (type: string, cb: (e: unknown) => Promise<void>) => {
+          listeners[type] = cb;
+        }
+      },
+      sendReceipts: jest.fn(),
+      readMessages: jest.fn()
+    });
+    await wbotMessageListener(socket, companyId);
+    (Campaign.findAll as jest.Mock).mockResolvedValue([{ id: 98 }]);
+    (CampaignShipping.findAll as jest.Mock).mockResolvedValue([request]);
+    (CampaignShipping.update as jest.Mock).mockResolvedValue([1]);
+  });
+  it.each([
+    "sim",
+    "não",
+    "ajuda",
+    "preciso de suporte, não me enviem mensagens"
+  ])("keeps %s on a different channel", async text => {
+    (Campaign.findAll as jest.Mock).mockImplementation(async ({ where }) =>
+      where.whatsappId === otherWhatsappId || !where.whatsappId
+        ? [{ id: 98 }]
+        : []
+    );
+    await deliver({ conversation: text });
+    expect(messages.get("inbound-fixture")).toMatchObject({ body: text });
+    expect(CampaignShipping.update).not.toHaveBeenCalled();
+    expect(campaignQueue.add).not.toHaveBeenCalled();
+  });
+  it("claims an explicit reply once and only for this channel and destination", async () => {
+    await deliver({ extendedTextMessage: { text: " Sim " } }, 210);
+    expect(Campaign.findAll).toHaveBeenCalledWith({
+      where: {
+        companyId,
+        whatsappId,
+        status: "EM_ANDAMENTO",
+        confirmation: true
+      }
+    });
+    expect(CampaignShipping.findAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          campaignId: { [Op.in]: [98] },
+          number: { [Op.in]: ["000"] },
+          confirmation: null,
+          deliveredAt: null
+        })
+      })
+    );
+    expect(CampaignShipping.update).toHaveBeenCalledWith(
+      expect.objectContaining({ confirmation: true }),
+      { where: expect.objectContaining({ id: 123, confirmation: null }) }
+    );
+    expect(campaignQueue.add).toHaveBeenCalledTimes(1);
+    expect(messages.has("inbound-fixture")).toBe(false);
+  });
+  it("records a refusal without dispatching", async () => {
+    await deliver({ conversation: "Não" }, 210);
+    expect(CampaignShipping.update).toHaveBeenCalledWith(
+      { confirmation: false, confirmedAt: null },
+      expect.anything()
+    );
+    expect(campaignQueue.add).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["sim", 190, 1],
+    ["SIM", 211, 2],
+    ["ajuda", 211, 1],
+    ["não enviar", 211, 1]
+  ])("keeps %s when old, ambiguous or unrelated", async (text, at, count) => {
+    (CampaignShipping.findAll as jest.Mock).mockResolvedValue(
+      new Array(count).fill(request)
+    );
+    await deliver({ conversation: text }, at);
+    expect(messages.get("inbound-fixture")).toMatchObject({ body: text });
+    expect(campaignQueue.add).not.toHaveBeenCalled();
   });
 });

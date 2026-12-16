@@ -414,6 +414,15 @@ async function handleDispatchCampaign(job) {
       }
     );
 
+    if (
+      !campaignShipping ||
+      campaignShipping.campaignId !== campaignId ||
+      campaignShipping.deliveredAt ||
+      campaignShipping.confirmation === false ||
+      (campaignShipping.confirmationRequestedAt &&
+        !campaignShipping.confirmation)
+    )
+      return;
     const shippingNumber = String(campaignShipping.number);
     const chatId = shippingNumber.endsWith("@lid")
       ? shippingNumber
