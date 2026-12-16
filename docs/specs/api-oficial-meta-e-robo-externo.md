@@ -1,0 +1,290 @@
+# Canal pela API oficial da Meta e robô externo
+
+## Pedido e limite da mudança
+
+Em 03/12/2026 o responsável pediu: "prepare o ambiente para integração com a API oficial da Meta e integração com o
+SuperChat". O pedido veio do projeto dos bots de advocacia e contabilidade
+(`Komunick/Chatbots/chatbot-whatsapp`, ainda sem repositório no GitHub). Entre três desenhos, o responsável escolheu
+**"SuperChat na frente"**:
+
+- o SuperChat recebe as mensagens da Meta;
+- enquanto a conversa está com o robô, o SuperChat repassa as mensagens a ele;
+- ao encaminhar, o robô põe a conversa no setor e sai.
+
+O desenho é decisão confirmada. Em 03/12/2026 o responsável também confirmou todas as propostas deste documento
+("confirmo todos"), disse que o app da Meta já está pronto, deixou os modelos para depois e pediu **foco total no
+robô**: a parte B vem primeiro, sobre os canais que já existem, e o canal oficial (parte A) vem em seguida.
+
+Base examinada: `5c46cd29` (`dev`, igual à produção em 01/12/2026).
+
+**O que existe hoje (observação do sistema, não requisito):**
+- WhatsApp só pelo Baileys (`libzapitu-rf`), com QR code.
+- Os campos `facebookUserToken`, `tokenMeta` e `channel` = `facebook`/`instagram` em `Whatsapps` vieram do Ticketz, mas
+  não existe nenhum receptor de webhook da Meta.
+- A API externa é só `POST /api/messages/send` (token da conexão) e apenas envia: um robô de fora não recebe mensagens
+  nem pode mudar o setor de um atendimento.
+- O robô interno é o menu de setores (`WhatsappQueueMenu`; `verifyQueue` e `handleChartbot` em `wbotMessageListener.ts`)
+  com a triagem geral (RF-033).
+- O PRD já registra que o Ticketz PRO tem canais oficiais. Ele é fechado: nada dele (nem do bundle do zap.komunick.com)
+  entra aqui. A implementação é própria, a partir da documentação pública da Meta.
+
+**Fora desta mudança:** cadastro de clientes pela Meta (Embedded Signup, Tech Provider), envio de modelos (templates),
+Instagram e Messenger, ligações, migração de números em uso (o da JB Fraga continua no Baileys com o Zappy),
+publicação em produção e qualquer mudança nas conexões Baileys existentes.
+
+## Parte A: canal "WhatsApp (API oficial)" (RF-036)
+
+**Cadastro.** Em Conexões, o administrador da empresa cria um canal do tipo "WhatsApp (API oficial)" com:
+- **Identificação do número de telefone** (Phone number ID);
+- **Identificação da conta do WhatsApp Business** (WABA ID);
+- **token de acesso**.
+
+O token é guardado cifrado pelo `CredentialCipher` (RF-020) e nunca volta para a tela; ela mostra só "configurado" e
+o botão para trocar. Ao salvar, o servidor consulta o número na Graph API e mostra o número e o nome verificado. Se a
+Meta recusar, a tela mostra o motivo. Esse canal não tem QR code nem sessão para reconectar. Setores, horário,
+mensagens automáticas e demais opções do canal funcionam como nos canais Baileys.
+
+**Webhook.** Há um endereço só para a instalação inteira: `GET` e `POST /webhooks/whatsapp-oficial` no backend, que
+fica publicado como `https://<domínio>/backend/webhooks/whatsapp-oficial`.
+- A verificação (`hub.mode=subscribe`) responde o `hub.challenge` apenas quando o token confere com
+  `META_WEBHOOK_VERIFY_TOKEN`.
+- Todo `POST` exige `X-Hub-Signature-256`, um HMAC-SHA256 do corpo cru com `META_APP_SECRET`, comparado em tempo
+  constante. Se faltar assinatura, ou se ela estiver errada, a resposta é 401 e nada é gravado. Sem
+  `META_APP_SECRET` configurado, o endereço responde 503: a mensagem nunca é aceita sem verificação.
+- O servidor responde 200 logo e processa numa fila (Bull), porque a Meta reenvia o que demora.
+- A mensagem é deduplicada pelo `wamid`, que vira o `id` da mensagem no SuperChat, como já acontece com o id do
+  Baileys.
+- O canal é escolhido pelo `metadata.phone_number_id`. Número desconhecido ou de canal apagado é ignorado, e o log
+  registra só o fato, sem o conteúdo nem o telefone completo.
+
+**Entrada.** As mensagens do cliente entram:
+- texto;
+- resposta de botão ou de lista, que aparece com o título escolhido;
+- imagem, áudio, vídeo, documento e figurinha, com a mídia baixada pela Graph API e guardada pelas mesmas regras de
+  anexos do RF-023;
+- localização e contato;
+- reação, junto da mensagem original, como no #58.
+
+Daí em diante o atendimento segue o fluxo de hoje: setores, triagem geral, SLA, carteira e histórico.
+
+**Saída.** O atendente envia:
+- texto;
+- imagem, áudio (inclusive o gravado no navegador), vídeo e documento, com a mídia enviada para a Meta antes da
+  mensagem.
+
+Abrir o atendimento marca as mensagens do cliente como lidas na Meta, como o canal Baileys faz hoje. Os avisos de
+status (`sent`, `delivered`, `read`, `failed`) viram os mesmos indicadores de entrega das mensagens (ack). Uma falha
+mostra na mensagem o motivo devolvido pela Meta.
+
+**Janela de 24 horas.** Pela API oficial, texto livre só pode ser enviado até 24 horas depois da última mensagem do
+cliente. Fora dessa janela:
+- o campo de resposta avisa "Passaram 24 horas da última mensagem do cliente. Pela API oficial, agora só dá para
+  enviar um modelo aprovado pela Meta.";
+- o servidor recusa o envio com `ERR_WHATSAPP_OFFICIAL_WINDOW_CLOSED`;
+- agendamentos, envios em lote e mensagens automáticas num canal oficial seguem a mesma regra: fora da janela, falham
+  com esse motivo visível, sem tentar de novo.
+
+O envio de modelos fica para uma mudança futura.
+
+## Parte B: robô externo (RF-037)
+
+**Cadastro.** Em Conexões → editar canal → **Robô externo**, o administrador informa o endereço do robô (só `https`;
+`http://localhost` só fora de produção) e gera a **chave do robô**. A chave aparece uma única vez e fica guardada
+cifrada. A mesma chave assina o que o SuperChat envia ao robô e autentica o que o robô envia ao SuperChat. Gerar de
+novo invalida a anterior. O robô externo funciona nos dois tipos de canal. Como a parte B vem primeiro, a primeira
+validação é num canal Baileys de teste da homologação (nunca o número da JB Fraga).
+
+**Quando o robô atende.** O robô assume a conversa quando chega mensagem de um cliente num canal com robô
+externo e o atendimento:
+- não tem setor;
+- não tem atendente;
+- não é de grupo.
+
+Nesse caso, o robô entra no lugar do menu de setores e da triagem geral. O atendimento fica aguardando, com a marca
+"Com o robô". Só o administrador o vê, como acontece hoje com quem está no menu, e o relógio da triagem geral não
+corre.
+
+**O que o robô faz.**
+- Cada mensagem do cliente vai para o robô (contrato abaixo).
+- O que o robô responde fica no histórico do atendimento como mensagem enviada, com a marca "Robô", e o atendente vê a
+  conversa inteira depois.
+- O robô pode mandar opções. No canal oficial, até 3 opções de título curto saem como botões e até 10 como lista. No
+  Baileys, ou acima disso, saem como texto numerado. Quando o cliente responde com o número ou o título de uma das
+  últimas opções, o robô recebe o `opcaoId` correspondente.
+- **Encaminhar:** o robô escolhe um setor ligado ao canal e manda um resumo e, se quiser, uma última mensagem ao
+  cliente. O atendimento vai para o setor, aguardando,
+  com o resumo como nota interna, e o SLA começa a contar nessa hora. Daí em diante o robô não recebe
+  mais nada desse atendimento.
+- **Encerrar:** o robô fecha o atendimento sem motivo e sem a mensagem de finalização, porque ele mesmo já se despediu
+  **(proposta)**.
+
+**O atendente pode assumir a qualquer hora.** Aceitar ou transferir um atendimento que está com o robô tira o robô da
+conversa. O robô recebe o evento `atendimento_assumido` e para de responder.
+
+**Se o robô falhar.** Quando o robô não confirma o recebimento em 10 segundos depois de 3 tentativas (espera
+de 5 s e 30 s entre elas), o atendimento volta ao fluxo de hoje: menu de setores ou triagem geral. Assim o cliente
+nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
+
+## Contrato entre o SuperChat e o robô
+
+**SuperChat → robô:** `POST <endereço do robô>`, com `Content-Type: application/json` e
+`X-SuperChat-Assinatura: sha256=<HMAC-SHA256 do corpo, em hexadecimal, com a chave do robô>`.
+
+```json
+{
+  "evento": "mensagem",
+  "id": "evt_3f1c0c2e-7a51-4d0e-9a54-6a1f0f2b9c11",
+  "enviadoEm": "2026-12-03T15:04:05.000Z",
+  "conexao": { "id": 9, "canal": "whatsapp_oficial" },
+  "atendimento": { "id": 81234 },
+  "contato": { "numero": "5571900000000", "nome": "Maria" },
+  "setores": [{ "id": 2, "nome": "Fiscal" }, { "id": 7, "nome": "Atendimento geral" }],
+  "mensagem": { "id": "wamid.HBgM...", "tipo": "texto", "texto": "Preciso abrir um MEI", "opcaoId": null }
+}
+```
+
+- `evento` é `mensagem`, `atendimento_assumido` ou `atendimento_encerrado`. Os dois últimos não trazem `mensagem`.
+- `mensagem.tipo` é `texto`, `opcao` (com `opcaoId` e o título em `texto`), `audio`, `imagem`, `video`, `documento`,
+  `localizacao` ou `outro`. Mídia não é repassada ao robô nesta mudança: ele recebe só o tipo.
+- `setores` são os setores ligados ao canal, os únicos para onde o robô pode encaminhar.
+- O robô confirma com qualquer 2xx em até 10 segundos e responde depois, pela API. Isso dá tempo para a IA pensar.
+- O mesmo `id` pode chegar mais de uma vez (nova tentativa); o robô ignora o repetido.
+
+**Robô → SuperChat:** `Authorization: Bearer <chave do robô>`, em `https://<domínio>/backend/api/robo`.
+
+| Método e caminho | Corpo | Efeito |
+| --- | --- | --- |
+| `POST /atendimentos/:id/mensagens` | `{"texto": "...", "opcoes": [{"id": "...", "titulo": "...", "descricao": "..."}], "rotuloLista": "Ver opções"}` | Envia ao cliente; `opcoes` é opcional |
+| `POST /atendimentos/:id/encaminhar` | `{"setorId": 2, "resumo": "...", "mensagem": "..."}` | Envia `mensagem` (opcional) ao cliente e põe o atendimento no setor, com o resumo como nota interna |
+| `POST /atendimentos/:id/encerrar` | `{"mensagem": "..."}` | Envia `mensagem` (opcional) e fecha sem motivo e sem a mensagem de finalização do canal |
+
+A `mensagem` de `encaminhar` e `encerrar` existe porque, depois dessas chamadas, o robô não fala mais com o cliente: é
+a última fala dele (por exemplo, "Encaminhei seu pedido ao setor Fiscal"). O SuperChat a envia e só então muda o
+atendimento. Se o envio falhar, o atendimento muda do mesmo jeito, e a falha fica visível na mensagem.
+
+Respostas de erro, sempre no formato `{"erro": "<código>"}`:
+
+| Status | Quando | Código |
+| --- | --- | --- |
+| 401 | Chave errada | `ERR_EXTERNAL_BOT_UNAUTHORIZED` |
+| 404 | Atendimento de outro canal ou de outra empresa | `ERR_EXTERNAL_BOT_TICKET_NOT_FOUND` |
+| 409 | O atendimento não está mais com o robô (assumido, encaminhado ou encerrado) | `ERR_EXTERNAL_BOT_NOT_WITH_ROBOT` |
+| 422 | Texto vazio ou longo demais, opções acima de 10, títulos longos demais, setor fora do canal ou resumo vazio | `ERR_EXTERNAL_BOT_INVALID_TEXT`, `ERR_EXTERNAL_BOT_TOO_MANY_OPTIONS`, `ERR_EXTERNAL_BOT_INVALID_OPTION`, `ERR_EXTERNAL_BOT_INVALID_QUEUE`, `ERR_EXTERNAL_BOT_INVALID_SUMMARY` |
+| 423 | Fora da janela de 24 horas no canal oficial | (vem com a parte A) |
+| 503 | O canal está desconectado **(decidido pelo agente)** | `ERR_EXTERNAL_BOT_CHANNEL_OFFLINE` |
+
+Com sucesso, `mensagens` responde 201 com `{"id": "<id da mensagem>"}`; `encaminhar` e `encerrar` respondem 200 com
+`{"ok": true}`.
+
+Limites: texto até 4096 caracteres, até 10 opções, `id` da opção até 200, título até 24, descrição até 72,
+`rotuloLista` até 20 e resumo até 4000.
+
+## Como o robô externo ficou na implementação
+
+O que segue saiu da implementação da parte B (03/12/2026). Os itens marcados **(decidido pelo agente)** não vieram do
+pedido; o responsável aceitou todos no mesmo dia.
+
+- **Cadastro:** a seção "Robô externo" fica na janela da conexão e só aparece depois de a conexão ser salva. A chave
+  tem o formato `scr_` seguido de 43 caracteres. O SuperChat guarda o hash SHA-256, que serve para achar o canal de uma
+  chamada, e a chave cifrada com `CREDENTIALS_MASTER_KEY`, presa ao id do canal, que serve para assinar os eventos.
+  Remover o robô, ou apagar o endereço, devolve ao fluxo de hoje os atendimentos que estavam com ele.
+- **Endereço em produção (decidido pelo agente):** além de exigir `https`, o SuperChat recusa endereço da rede interna
+  do servidor (localhost, IPs privados, nomes sem domínio), também depois de resolver o DNS no envio. Assim a chave
+  de um administrador não vira porta para a rede interna. Um robô na mesma máquina precisa ser chamado pelo endereço
+  público dele.
+- **Quem já está no menu fica no menu (decidido pelo agente):** o robô não assume atendimento que já recebeu o menu
+  de setores ou está na triagem geral. Isso vale para os atendimentos que já esperavam quando o robô foi ligado e,
+  principalmente, para o caso de falha: o cliente que recebeu o menu responde ao menu, não ao robô de novo.
+- **"#" (voltar ao menu):** com o robô, o "#" vai ao robô como texto **(decidido pelo agente)**.
+- **Contato com bot desativado** e mensagem de grupo não vão ao robô, como já acontece com o menu.
+- **Horário (decidido pelo responsável em 03/12/2026):** o robô não atende fora do horário da empresa.
+  - Com o expediente da empresa, a regra de horário roda antes do robô. O cliente recebe a mensagem de fora do
+    horário, como hoje, e nada vai ao robô. A conversa que já estava com o robô continua com ele, sem entrar na triagem
+    geral, e a primeira mensagem dentro do horário vai de novo ao robô.
+  - Quem escreve pela primeira vez fora do horário segue o caminho de hoje. Com a triagem geral ligada, o atendimento
+    entra nela e fica com a equipe; sem triagem, a primeira mensagem dentro do horário vai ao robô.
+  - A resposta do robô a uma mensagem recebida dentro do horário ainda sai, mesmo que chegue logo depois do fim do
+    expediente.
+  - Com o expediente por setor não existe horário da empresa, e o robô atende a qualquer hora, como o menu de setores
+    nesse modo. Se ele encaminhar para um setor fora do horário, o cliente recebe na hora a mensagem de fora do horário
+    desse setor (ou o texto padrão), e o atendimento fica no setor com o status que a empresa escolheu para fora do
+    horário, como quando o cliente escolhe o setor no menu.
+- **Opções:** as últimas opções que o robô mandou continuam valendo por 24 horas, até ele mandar outras. A resposta
+  pelo número aceita "2", "[ 2 ]", "2." e "2️⃣"; pelo título, ignora maiúsculas, acentos e pontuação.
+- **Encaminhar (decidido pelo agente):** o setor não manda a saudação nem o submenu dele, porque o robô já se
+  despediu. A nota interna aparece como "Nota de transferência", com "Robô" como autor.
+- **Última mensagem que falha:** no Baileys, se a última mensagem de `encaminhar` ou `encerrar` não sair, o
+  atendimento muda do mesmo jeito e a falha fica só no log, sem mensagem com erro na conversa. A falha visível na
+  mensagem vem com o canal oficial (parte A).
+- **Ordem dos eventos:** o SuperChat entrega até 10 eventos ao mesmo tempo, e uma nova tentativa pode chegar depois de
+  um evento mais novo. O robô deve ignorar `id` repetido e, quando a ordem importar, usar `enviadoEm`.
+- **SLA:** enquanto o robô atende, o painel de SLA, o filtro "SLA estourado" e os alertas não contam o atendimento; o
+  relógio começa no encaminhamento. A triagem geral também não move atendimento que está com o robô.
+- **Log:** a falha de entrega registra o atendimento, o canal, o evento, a tentativa e o código HTTP, sem o conteúdo da
+  mensagem, a chave ou o endereço.
+
+## Configuração do ambiente
+
+**Servidor (backend):**
+- `META_APP_SECRET`: em Configurações do app → Básico → Chave secreta do aplicativo.
+- `META_WEBHOOK_VERIFY_TOKEN`: texto aleatório gerado na instalação. O mesmo valor vai no painel da Meta.
+- `META_GRAPH_VERSION`: padrão `v26.0`, a mesma do bot.
+- `CREDENTIALS_MASTER_KEY`: já existe (RF-020). Sem ela, o canal oficial e o robô externo não salvam credenciais.
+- O servidor precisa alcançar `graph.facebook.com` e os endereços de mídia da Meta. A homologação hoje só sai para o
+  WhatsApp pelo proxy (`superchatdev/whatsapp-egress`), então a saída precisa ser liberada antes de testar.
+
+**Meta, em homologação e com o número de teste:**
+1. Criar um app do tipo Empresa com o produto WhatsApp; ele já traz um número de teste.
+2. Em WhatsApp → Configuração, cadastrar o webhook com a URL
+   `https://superchatdev.komunick.com/backend/webhooks/whatsapp-oficial` e o token de verificação, e assinar o campo
+   `messages`.
+3. Usar o token temporário (24 horas) só no teste. Para uso contínuo, gerar o token de um usuário do sistema (System
+   User) com as permissões `whatsapp_business_messaging` e `whatsapp_business_management`.
+4. Cadastrar os celulares de teste como destinatários. Nunca usar o número da JB Fraga.
+
+## Critérios observáveis
+
+1. A Meta valida o webhook da homologação com o token certo; com token errado, a verificação é recusada.
+2. Um `POST` sem assinatura, ou com assinatura errada, recebe 401 e não cria contato, atendimento nem mensagem.
+3. Uma mensagem de texto do celular de teste abre um atendimento no canal oficial. A mesma mensagem reenviada pela Meta
+   não aparece duas vezes.
+4. O atendente responde com texto e com cada tipo de mídia. O cliente recebe, e o indicador vai até "lida".
+5. Uma imagem, um áudio e um documento enviados pelo cliente abrem na conversa.
+6. Depois de 24 horas sem mensagem do cliente, o envio de texto livre é recusado com o aviso da janela.
+7. Com robô externo, a primeira mensagem do cliente chega ao robô com assinatura válida, e a resposta do robô chega ao
+   cliente e aparece no histórico com a marca "Robô".
+8. Opções do robô saem como botões ou lista no canal oficial. Ao tocar numa delas, o robô recebe o `opcaoId`.
+9. "Encaminhar" envia a última mensagem do robô e põe o atendimento no setor, com o resumo como nota interna. A
+   mensagem seguinte do cliente não vai mais ao robô.
+10. Um atendente que aceita a conversa enquanto ela está com o robô tira o robô dela, e o robô recebe
+    `atendimento_assumido`.
+11. Com o robô fora do ar, o cliente recebe o menu de setores de hoje.
+12. Os canais Baileys continuam funcionando como antes, inclusive o menu e a triagem geral (suítes atuais verdes).
+
+## Divisão e verificação
+
+As regras ficam em funções puras em `backend/src/helpers/` com teste: assinatura, leitura do webhook com os exemplos
+da documentação da Meta, janela de 24 horas, quando o robô assume, opções em botões, lista ou texto numerado,
+resposta por número ou título, e erros do contrato. Serviços e controladores só buscam dados e aplicam o resultado.
+Nenhum teste chama a Meta nem um robô real: os testes usam `fetch` falso e exemplos gravados. A conferência de ponta a
+ponta é na homologação, com o número de teste da Meta e os celulares autorizados pelo responsável.
+
+1. **Robô externo (primeiro, pedido de 03/12/2026):** backend, tela e contrato, valendo para os canais Baileys de
+   hoje. Nos canais Baileys as opções saem como texto numerado.
+2. **Canal oficial:** cadastro pela API, webhook (verificação, assinatura, fila, deduplicação), entrada e saída de
+   texto, status de entrega e janela de 24 horas; com ele, as opções do robô passam a sair como botões ou lista.
+3. **Mídia no canal oficial** nos dois sentidos e tela de Conexões do canal oficial.
+4. **Bot (`chatbot-whatsapp`):** modo SuperChat, que recebe os eventos, responde e encaminha pela API acima. Ele é
+   especificado em `docs/specs/integracao-superchat.md`, no repositório do bot.
+
+## Pendências
+
+- O app da Meta da Komunick já está pronto (responsável, 03/12/2026) e atende todos os clientes. Antes de clientes
+  reais, a Meta exige a verificação do negócio e a análise do app; a situação disso não foi conferida aqui.
+- Qual número real vai para a API oficial, e quando. Um número que entra na API oficial deixa de funcionar no Baileys.
+  A convivência com o aplicativo WhatsApp Business (coexistência) não foi avaliada.
+- Onde o robô vai rodar (por exemplo, na ARM06, ao lado do SuperChat) e a liberação de saída da homologação para a Meta.
+- Privacidade: o robô externo recebe nome, número e mensagens do cliente, e o bot da Komunick manda as dúvidas para
+  uma IA. O Gemini gratuito usa o conteúdo das conversas e serve só para teste; em produção, a IA precisa ser paga, e
+  o aviso ao cliente (LGPD) precisa ser definido.
+- Envio de modelos (templates) para falar com o cliente depois da janela de 24 horas.

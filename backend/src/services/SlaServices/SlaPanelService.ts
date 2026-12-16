@@ -31,6 +31,7 @@ const SlaPanelService = async (companyId: number): Promise<SlaPanel> => {
       "status",
       "isGroup",
       "chatbot",
+      "externalBot",
       "unansweredSince",
       "createdAt",
       [
@@ -61,6 +62,7 @@ const SlaPanelService = async (companyId: number): Promise<SlaPanel> => {
       status: plain.status,
       isGroup: plain.isGroup,
       chatbot: plain.chatbot,
+      externalBot: plain.externalBot,
       unansweredSince: plain.unansweredSince,
       openedAt: plain.cycleStartedAt || plain.createdAt,
       contact: plain.contact,

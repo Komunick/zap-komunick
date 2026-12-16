@@ -83,6 +83,8 @@ const routeExpiredGeneralTriageTickets = async ({
           isGroup: false,
           queueId: null,
           userId: null,
+          // Zap Komunick: the robot's clock is its own (RF-037)
+          externalBot: false,
           generalTriageStartedAt: { [Op.lte]: deadline }
         },
         order: [

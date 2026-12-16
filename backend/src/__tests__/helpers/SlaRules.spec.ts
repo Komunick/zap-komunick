@@ -63,6 +63,22 @@ describe("classifySla", () => {
     expect(result.breached).toBe(false);
   });
 
+  it("does not breach while the external robot is handling the ticket", () => {
+    const result = classifySla(
+      {
+        status: "pending",
+        externalBot: true,
+        unansweredSince: minutesAgo(500),
+        openedAt: now
+      },
+      config,
+      now
+    );
+
+    expect(result.waiting).toBe(false);
+    expect(result.breached).toBe(false);
+  });
+
   it("never breaches when the SLA is disabled", () => {
     const result = classifySla(
       { status: "open", unansweredSince: minutesAgo(10000), openedAt: now },

@@ -30,6 +30,7 @@ import { i18n } from "../../translate/i18n";
 import toastError from "../../errors/toastError";
 import QueueSelect from "../QueueSelect";
 import QueueOrderList from "./QueueOrderList";
+import ExternalBotSettings from "../ExternalBotSettings";
 import HelpOutlineOutlinedIcon from "@material-ui/icons/HelpOutlineOutlined";
 
 import { SelectLanguage } from "../SelectLanguage";
@@ -325,6 +326,8 @@ const WhatsAppModal = ({ open, onClose, whatsAppId }) => {
                     margin="dense"
                   />
                 </div>
+                {/* Zap Komunick: external robot of the connection (RF-037) */}
+                <ExternalBotSettings whatsAppId={whatsAppId} />
               </DialogContent>
               <DialogActions>
                 <Button

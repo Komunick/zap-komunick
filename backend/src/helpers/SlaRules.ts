@@ -5,6 +5,8 @@ export type SlaSituation = "ok" | "breached" | "old";
 export interface SlaTicketInput {
   status: string;
   chatbot?: boolean | null;
+  // Zap Komunick: with the external robot of the connection (RF-037)
+  externalBot?: boolean | null;
   // since when the client is waiting for a human reply
   unansweredSince?: Date | string | null;
   // start of the current service cycle of the ticket
@@ -77,8 +79,9 @@ export function classifySla(
 
   const nowTime = now.getTime();
   const since = toTime(ticket.unansweredSince);
-  // while the chatbot is handling the conversation nobody owes a reply yet
-  const waiting = since !== null && !ticket.chatbot;
+  // while the chatbot or the external robot is handling the conversation
+  // nobody owes a reply yet
+  const waiting = since !== null && !ticket.chatbot && !ticket.externalBot;
   const waitingMs = waiting ? Math.max(0, nowTime - since) : null;
 
   const breached =

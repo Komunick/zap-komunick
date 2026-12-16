@@ -43,6 +43,7 @@ import Translation from "../models/Translation";
 import Wavoip from "../models/Wavoip";
 import CloseReason from "../models/CloseReason";
 import SupportTicket from "../models/SupportTicket";
+import ExternalBot from "../models/ExternalBot";
 import SupportMessage from "../models/SupportMessage";
 import AuditLog from "../models/AuditLog";
 import CompanyCredential from "../models/CompanyCredential";
@@ -105,6 +106,7 @@ const models = [
   Wavoip,
   CloseReason,
   SupportTicket,
+  ExternalBot,
   SupportMessage,
   AuditLog,
   CompanyCredential,

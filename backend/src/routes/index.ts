@@ -46,6 +46,7 @@ import securityRoutes from "./securityRoutes";
 import kanbanRoutes from "./kanbanRoutes";
 import closeReasonRoutes from "./closeReasonRoutes";
 import supportRoutes from "./supportRoutes";
+import externalBotRoutes from "./externalBotRoutes";
 
 const routes = Router();
 
@@ -96,5 +97,7 @@ routes.use(integratedAssistantRoutes);
 routes.use(acessoriasRoutes);
 routes.use(sciRoutes);
 routes.use(attachmentRoutes);
+// Zap Komunick: external robot of a connection (RF-037)
+routes.use(externalBotRoutes);
 
 export default routes;

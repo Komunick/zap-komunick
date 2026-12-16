@@ -38,6 +38,8 @@ import {
 import { loadTicketViewer } from "./AuthorizeTicketContextService";
 import { assignGeneralTriageDestination } from "../WbotServices/GeneralTriageRouting";
 import { isUserDisabled } from "../../helpers/UserDisable";
+import { externalBotLeaveEvent } from "../../helpers/ExternalBotRules";
+import { notifyExternalBotLeave } from "../ExternalBotServices/ExternalBotEvents";
 
 export interface UpdateTicketData {
   status?: string;
@@ -318,6 +320,14 @@ const UpdateTicketService = async ({
     const oldStatus = ticket.status;
     const oldUserId = ticket.user?.id;
     const oldQueueId = ticket.queueId;
+    // Zap Komunick: accepting, transferring or closing takes the ticket from
+    // the external robot, which is told to stop (docs/PRD.md, RF-037)
+    const externalBotLeave = externalBotLeaveEvent({
+      externalBot: ticket.externalBot,
+      status,
+      queueId,
+      userId
+    });
 
     // only admin can accept pending tickets that have no queue
     if (!oldQueueId && userId && oldStatus === "pending" && status === "open") {
@@ -428,10 +438,12 @@ const UpdateTicketService = async ({
           queueOptionId: null,
           status: "closed",
           unansweredSince: null,
-          generalTriageStartedAt: null
+          generalTriageStartedAt: null,
+          externalBot: false
         });
 
         await ticket.reload();
+        await notifyExternalBotLeave(ticket, externalBotLeave);
 
         io.to(`company-${ticket.companyId}-open`)
           .to(`queue-${ticket.queueId}-open`)
@@ -505,8 +517,10 @@ const UpdateTicketService = async ({
       !chatbot
         ? { generalTriageStartedAt: null }
         : {}),
-      ...(status === "closed" ? { unansweredSince: null } : {})
+      ...(status === "closed" ? { unansweredSince: null } : {}),
+      ...(externalBotLeave ? { externalBot: false } : {})
     });
+    await notifyExternalBotLeave(ticket, externalBotLeave);
     await revokeTicketContextRooms(io, ticket.id);
     if (
       wasWaitingForSector &&
