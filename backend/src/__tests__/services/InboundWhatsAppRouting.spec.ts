@@ -1,3 +1,6 @@
+import { Readable } from "stream";
+import UserRating from "../../models/UserRating";
+import TicketTraking from "../../models/TicketTraking";
 import { downloadContentFromMessage } from "libzapitu-rf";
 import SendWhatsAppMessage from "../../services/WbotServices/SendWhatsAppMessage";
 import { Op } from "sequelize";
@@ -69,7 +72,15 @@ jest.mock("../../models/Whatsapp", () => ({
   findOne: jest.fn(),
   findByPk: jest.fn()
 }));
+jest.mock("../../models/UserRating", () => ({ create: jest.fn() }));
+jest.mock("../../models/TicketTraking", () => ({ findOne: jest.fn() }));
+jest.mock("../../helpers/saveMediaFile", () =>
+  jest.fn().mockResolvedValue("test/media")
+);
+jest.mock("../../helpers/Debounce", () => ({ debounce: () => jest.fn() }));
 jest.mock("../../helpers/CheckSettings", () => ({
+  __esModule: true,
+  default: jest.fn().mockResolvedValue("15"),
   GetCompanySetting: jest.fn()
 }));
 jest.mock("../../helpers/GeneralTriage", () => ({
@@ -105,7 +116,9 @@ jest.mock("../../services/TicketServices/UpdateTicketService", () => ({
   default: jest.fn(),
   websocketUpdateTicket: jest.fn()
 }));
-jest.mock("../../services/TranslationServices/i18nService", () => ({}));
+jest.mock("../../services/TranslationServices/i18nService", () => ({
+  _t: (key: string) => key
+}));
 jest.mock("../../services/WbotServices/SendWhatsAppMedia", () => ({}));
 jest.mock("../../services/WbotServices/GeneralTriageRouting", () => ({
   assignGeneralTriageDestination: jest.fn(),
@@ -967,5 +980,79 @@ describe("optional link previews", () => {
     ).toBeGreaterThan(
       (Message.findOrCreate as jest.Mock).mock.invocationCallOrder[0]
     );
+  });
+});
+
+describe("pending rating", () => {
+  let tracking: FixtureRow;
+  beforeEach(() => {
+    Object.assign(tickets[0], {
+      queueId: incomingQueueId,
+      userId: newOwnerId,
+      chatbot: false,
+      queueOptionId: null,
+      unreadMessages: 0,
+      status: "closed",
+      contact
+    });
+    tracking = row({
+      ticket: tickets[0],
+      companyId,
+      ticketId: 301,
+      userId: newOwnerId,
+      ratingAt: new Date()
+    });
+    (TicketTraking.findOne as jest.Mock).mockResolvedValue(tracking);
+    (GetCompanySetting as jest.Mock).mockImplementation(
+      async (_, key, fallback) =>
+        key === "userRating"
+          ? "enabled"
+          : key === "autoReopenTimeout"
+            ? "10"
+            : fallback
+    );
+    (downloadContentFromMessage as jest.Mock).mockImplementation(async () =>
+      Readable.from([Buffer.from("test")])
+    );
+  });
+  const respond = (message: object) =>
+    handleMessage(
+      {
+        key: { id: "reply", remoteJid: "000@s.whatsapp.net", fromMe: false },
+        message
+      },
+      socket,
+      companyId
+    );
+  it.each([
+    { imageMessage: { mimetype: "image/jpeg" } },
+    { imageMessage: { mimetype: "image/jpeg", caption: "1" } },
+    { audioMessage: { mimetype: "audio/ogg" } },
+    { conversation: "ajuda" },
+    { conversation: "0" },
+    { conversation: "8" },
+    { conversation: "1.5" }
+  ])("saves %j as a normal inbound message", async message => {
+    await respond(message);
+    expect(UserRating.create).not.toHaveBeenCalled();
+    expect(tracking.expired).toBe(true);
+    expect(messages.get("reply")).toMatchObject({
+      ticketId: 301,
+      fromMe: false
+    });
+  });
+  it.each([1, 2, 3, 4, 5])("accepts a single %i as rating", async rate => {
+    await respond({ extendedTextMessage: { text: " " + rate + " " } });
+    expect(UserRating.create).toHaveBeenCalledWith(
+      expect.objectContaining({ rate })
+    );
+    expect(tracking.rated).toBe(true);
+    expect(messages.has("reply")).toBe(false);
+  });
+  it("reopens with !", async () => {
+    await respond({ conversation: "!" });
+    expect(tracking.ratingAt).toBeNull();
+    expect(tickets[0].status).toBe("open");
+    expect(UserRating.create).not.toHaveBeenCalled();
   });
 });

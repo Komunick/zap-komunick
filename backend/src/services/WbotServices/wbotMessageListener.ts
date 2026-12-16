@@ -1532,20 +1532,11 @@ const handleRating = async (
     throw new Error("ERR_NO_WAPP_FOUND");
   }
 
-  let finalRate = rate;
-
-  if (rate < 1) {
-    finalRate = 1;
-  }
-  if (rate > 5) {
-    finalRate = 5;
-  }
-
   await UserRating.create({
     ticketId: ticketTraking.ticketId,
     companyId: ticketTraking.companyId,
     userId: ticketTraking.userId,
-    rate: finalRate
+    rate
   });
 
   if (
@@ -1558,22 +1549,14 @@ const handleRating = async (
   }
 
   const complationMessage =
-    whatsapp.complationMessage.trim() || _t("Service completed", ticket);
+    whatsapp.complationMessage?.trim() || _t("Service completed", ticket);
 
   const text = formatBody(`\u200e${complationMessage}`, ticket);
 
-  wbot
-    .sendMessage(getJidOf(ticket), {
-      text
-    })
-    .then(
-      () => {
-        ticketTraking.update({
-          rated: true
-        });
-      },
-      e => logger.error({ e }, "error sending message")
-    );
+  await ticketTraking.update({ rated: true });
+  await wbot
+    .sendMessage(getJidOf(ticket), { text })
+    .catch(e => logger.error({ e }, "error sending message"));
 };
 
 const handleChartbot = async (
@@ -1891,7 +1874,7 @@ const handleMessage = async (
 
     const contact = await verifyContact(msgContact, wbot, companyId);
 
-    if (!msg.key.fromMe && !contact.isGroup) {
+    if (!msg.key.fromMe && !contact.isGroup && !isGroup) {
       const userRatingEnabled =
         (await GetCompanySetting(companyId, "userRating", "")) === "enabled";
 
@@ -1939,24 +1922,28 @@ const handleMessage = async (
             `start handling tracking rating for ticket ${ticketTracking.ticketId}`
           );
 
-          const rate = Number(bodyMessage);
-
-          if (Number.isFinite(rate)) {
-            logger.debug(
-              `received rate ${rate} for ticket ${ticketTracking.ticketId}`
+          const reply =
+            msgType === "conversation" || msgType === "extendedTextMessage"
+              ? bodyMessage?.trim()
+              : "";
+          if (/^[1-5]$/.test(reply)) {
+            await handleRating(
+              Number(reply),
+              ticketTracking.ticket,
+              ticketTracking,
+              wbot
             );
-            handleRating(rate, ticketTracking.ticket, ticketTracking, wbot);
             return;
           }
-          if (bodyMessage.trim() === "!") {
+          if (reply === "!") {
             // abort rating and reopen ticket
             logger.debug(
               `ticket ${ticketTracking.ticketId} reopen by contact request`
             );
-            ticketTracking.update({
+            await ticketTracking.update({
               ratingAt: null
             });
-            updateTicket(ticketTracking.ticket, {
+            await updateTicket(ticketTracking.ticket, {
               status: "open",
               userId: ticketTracking.userId
             });
@@ -1968,22 +1955,9 @@ const handleMessage = async (
             );
             return;
           }
-          // expire rating
-          logger.debug(
-            `tracking of ticket ${ticketTracking.ticketId} expired by wrong rate ${bodyMessage}`
-          );
-          ticketTracking.update({
-            expired: true
-          });
-          quickMessage(
-            wbot,
-            ticketTracking.ticket,
-            _t("Rating Cancelled", ticketTracking.ticket)
-          );
-          if (bodyMessage.length < 10) {
-            // short message just stop the processing
-            return;
-          }
+          // Any other input belongs to the client, including short help
+          // requests, voice notes, and media with numeric captions.
+          await ticketTracking.update({ expired: true });
         } catch (e) {
           Sentry.captureException(e);
           console.log(e);
