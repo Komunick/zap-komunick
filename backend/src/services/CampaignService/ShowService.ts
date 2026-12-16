@@ -12,6 +12,9 @@ const ShowService = async (
   campaign: Campaign;
   valids: number;
   delivered: number;
+  accepted: number;
+  failed: number;
+  declined: number;
   confirmationRequested: number;
   confirmed: number;
 }> => {
@@ -60,7 +63,31 @@ const ShowService = async (
     }
   });
 
-  return { campaign, valids, delivered, confirmationRequested, confirmed };
+  const [accepted, failed, declined] = await Promise.all([
+    CampaignShipping.count({
+      where: {
+        campaignId: campaign.id,
+        textAcceptedAt: { [Op.ne]: null },
+        ...(campaign.mediaPath ? { mediaAcceptedAt: { [Op.ne]: null } } : {})
+      }
+    }),
+    CampaignShipping.count({
+      where: { campaignId: campaign.id, failedAt: { [Op.ne]: null } }
+    }),
+    CampaignShipping.count({
+      where: { campaignId: campaign.id, confirmation: false, deliveredAt: null }
+    })
+  ]);
+  return {
+    campaign,
+    valids,
+    delivered,
+    confirmationRequested,
+    confirmed,
+    accepted,
+    failed,
+    declined
+  };
 };
 
 export default ShowService;

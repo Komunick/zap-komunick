@@ -3,7 +3,7 @@ import moment from "moment";
 import { QueryTypes } from "sequelize";
 import { isEmpty, isNil, isArray } from "lodash";
 import path from "path";
-import { AnyMessageContent } from "libzapitu-rf";
+import { AnyMessageContent, generateMessageIDV2 } from "libzapitu-rf";
 import Campaign from "../models/Campaign";
 import ContactList from "../models/ContactList";
 import ContactListItem from "../models/ContactListItem";
@@ -11,8 +11,13 @@ import CampaignSetting from "../models/CampaignSetting";
 import CampaignShipping from "../models/CampaignShipping";
 import Whatsapp from "../models/Whatsapp";
 import { getMessageFileOptions } from "../services/WbotServices/SendWhatsAppMedia";
-import { getIO } from "../libs/socket";
-import ShowService from "../services/CampaignService/ShowService";
+import {
+  acceptedColumn,
+  messageIdColumn,
+  markPartFailed,
+  Part,
+  publishCampaignProgress
+} from "../services/CampaignService/CampaignDelivery";
 import sequelize from "../database";
 import { logger } from "../utils/logger";
 import { randomValue } from "../helpers/randomValue";
@@ -27,6 +32,7 @@ import { clearRepeatableJobsFromQueues } from "./repeatableJobs";
 const connection = process.env.REDIS_URI || "";
 export const campaignQueue = new Queue("CampaignQueue", connection);
 
+type CampaignVariables = { key: string; value: string }[];
 interface ProcessCampaignData {
   id: number;
   delay: number;
@@ -117,7 +123,7 @@ async function getSettings(campaign) {
   let messageInterval = 20;
   let longerIntervalAfter = 20;
   let greaterInterval = 60;
-  let variables: any[] = [];
+  let variables: CampaignVariables = [];
 
   settings.forEach(setting => {
     if (setting.key === "messageInterval") {
@@ -209,7 +215,11 @@ function getCampaignValidConfirmationMessages(campaign) {
   return messages;
 }
 
-function getProcessedMessage(msg: string, variables: any[], contact: any) {
+function getProcessedMessage(
+  msg: string,
+  variables: CampaignVariables,
+  contact: ContactListItem
+) {
   let finalMessage = msg;
 
   if (finalMessage.includes("{nome}")) {
@@ -234,29 +244,15 @@ function getProcessedMessage(msg: string, variables: any[], contact: any) {
   return finalMessage;
 }
 
-async function verifyAndFinalizeCampaign(campaign: Campaign) {
-  const data = await ShowService(campaign.id);
-
-  if (data.valids === data.delivered) {
-    await campaign.update({ status: "FINALIZADA", completedAt: moment() });
-  }
-
-  const io = getIO();
-  io.to(`company-${campaign.companyId}-mainchannel`).emit(
-    `company-${campaign.companyId}-campaign`,
-    data
-  );
-}
-
 async function prepareContact(
   campaign: Campaign,
-  variables: any[],
+  variables: CampaignVariables,
   contact: ContactListItem,
   delay: number,
-  messages: string | any[],
-  confirmationMessages: string | any[]
+  messages: string[],
+  confirmationMessages: string[]
 ) {
-  const campaignShipping: any = {};
+  const campaignShipping: Partial<CampaignShipping> = {};
   campaignShipping.number = contact.number.endsWith("@lid")
     ? contact.number
     : normalizePhone(contact.number).phone;
@@ -296,13 +292,18 @@ async function prepareContact(
   if (
     !created &&
     record.deliveredAt === null &&
-    record.confirmationRequestedAt === null
+    record.confirmationRequestedAt === null &&
+    !record.textMessageId
   ) {
     record.set(campaignShipping);
     await record.save();
   }
 
-  if (record.deliveredAt === null && record.confirmationRequestedAt === null) {
+  if (
+    !record.deliveredAt &&
+    record.confirmation !== false &&
+    (!record.confirmationRequestedAt || record.confirmation)
+  ) {
     const nextJob = await campaignQueue.add(
       "DispatchCampaign",
       {
@@ -334,6 +335,7 @@ async function handleProcessCampaign(job) {
         ? getCampaignValidConfirmationMessages(campaign)
         : null;
       if (isArray(contacts)) {
+        await campaign.update({ status: "EM_ANDAMENTO" });
         let index = 0;
         contacts.forEach(contact => {
           prepareContact(
@@ -359,7 +361,6 @@ async function handleProcessCampaign(job) {
             );
           }
         });
-        await campaign.update({ status: "EM_ANDAMENTO" });
       }
     }
   } catch (err) {
@@ -367,105 +368,128 @@ async function handleProcessCampaign(job) {
   }
 }
 
-async function sendCampaignMessage(
-  whatsappId: number,
+async function sendPart(
+  campaign: Campaign,
+  shipping: CampaignShipping,
+  part: Part,
   wbot: Session,
   jid: string,
-  content: AnyMessageContent
-) {
+  prepare: () => Promise<AnyMessageContent>
+): Promise<boolean> {
+  const key = messageIdColumn[part],
+    accepted = acceptedColumn[part];
+  if (shipping[accepted]) return true;
+  // Reserve the same id passed to the WhatsApp driver so an early receipt
+  // can be recorded even before sendMessage has returned.
+  const id = generateMessageIDV2(wbot.user?.id);
+  const where = { id: shipping.id, campaignId: campaign.id, deliveredAt: null };
+  const [claimed] = await CampaignShipping.update(
+    { [key]: id },
+    {
+      where: { ...where, [key]: null, [accepted]: null }
+    }
+  );
+  if (!claimed) return false;
+  let result: Awaited<ReturnType<Session["sendMessage"]>>;
   try {
-    const message = await wbot.sendMessage(jid, content);
-    wbot.cacheMessage(message);
-    OutOfTicketMessage.create({
-      id: message.key.id,
-      dataJson: JSON.stringify(message),
-      whatsappId
-    });
-    return message;
+    const content = await prepare();
+    if (!content || !Object.keys(content).length)
+      throw new Error("ERR_CAMPAIGN_MEDIA");
+    result = await wbot.sendMessage(jid, content, { messageId: id });
+    if (!result?.key?.id) throw new Error("ERR_SENDING_WAPP_MSG");
   } catch (err) {
-    logger.error({ message: err?.message }, "Error sending campaign message");
-    return null;
+    await markPartFailed(shipping, part, id);
+    throw err;
   }
+  const [saved] = await CampaignShipping.update(
+    {
+      [key]: result.key.id,
+      [accepted]: new Date()
+    },
+    { where: { id: shipping.id, [key]: id } }
+  );
+  if (!saved) return false;
+  await CampaignShipping.update(
+    { failedAt: null, failedPart: null },
+    { where: { id: shipping.id, failedPart: part } }
+  );
+  try {
+    wbot.cacheMessage(result);
+    await OutOfTicketMessage.create({
+      id: result.key.id,
+      dataJson: JSON.stringify(result),
+      whatsappId: campaign.whatsappId
+    });
+  } catch {
+    logger.warn(
+      { campaignId: campaign.id },
+      "Campaign message accepted, cache unavailable"
+    );
+  }
+  return true;
 }
 
-async function handleDispatchCampaign(job) {
+async function handleDispatchCampaign(job: { data: DispatchCampaignData }) {
+  const { campaignShippingId, campaignId } = job.data;
+  const campaign = await Campaign.findByPk(campaignId, {
+    include: [{ model: Whatsapp, as: "whatsapp" }]
+  });
+  if (!campaign || campaign.status !== "EM_ANDAMENTO") return;
+  const shipping = await CampaignShipping.findByPk(campaignShippingId);
+  if (
+    !shipping ||
+    shipping.campaignId !== campaignId ||
+    shipping.deliveredAt ||
+    shipping.confirmation === false ||
+    (shipping.confirmationRequestedAt && !shipping.confirmation)
+  )
+    return;
+  const number = String(shipping.number);
+  const jid = number.endsWith("@lid")
+    ? number
+    : getJidOf(number.replace(/\D/g, ""));
+  let wbot: Session;
   try {
-    const { data } = job;
-    const { campaignShippingId, campaignId }: DispatchCampaignData = data;
-    const campaign = await Campaign.findByPk(campaignId, {
-      include: ["contactList", { model: Whatsapp, as: "whatsapp" }]
-    });
-
-    if (!campaign) {
-      logger.error({ data }, "Campaign not found");
-      return;
-    }
-
-    const wbot = await GetWhatsappWbot(campaign.whatsapp);
-
-    logger.info(
-      `Disparo de campanha solicitado: Campanha=${campaignId};Registro=${campaignShippingId}`
-    );
-
-    const campaignShipping = await CampaignShipping.findByPk(
-      campaignShippingId,
-      {
-        include: [{ model: ContactListItem, as: "contact" }]
+    try {
+      wbot = await GetWhatsappWbot(campaign.whatsapp);
+    } catch (error) {
+      const part: Part =
+        campaign.confirmation && shipping.confirmation === null
+          ? "request"
+          : shipping.textAcceptedAt
+            ? "media"
+            : "text";
+      if (part !== "media" || campaign.mediaPath) {
+        await markPartFailed(shipping, part, null);
       }
-    );
-
-    if (
-      !campaignShipping ||
-      campaignShipping.campaignId !== campaignId ||
-      campaignShipping.deliveredAt ||
-      campaignShipping.confirmation === false ||
-      (campaignShipping.confirmationRequestedAt &&
-        !campaignShipping.confirmation)
-    )
-      return;
-    const shippingNumber = String(campaignShipping.number);
-    const chatId = shippingNumber.endsWith("@lid")
-      ? shippingNumber
-      : getJidOf(shippingNumber.replace(/\D/g, ""));
-
-    if (campaign.confirmation && campaignShipping.confirmation === null) {
-      await sendCampaignMessage(campaign.whatsappId, wbot, chatId, {
-        text: campaignShipping.confirmationMessage
-      });
-      await campaignShipping.update({ confirmationRequestedAt: moment() });
+      throw error;
+    }
+    if (campaign.confirmation && shipping.confirmation === null) {
+      await sendPart(campaign, shipping, "request", wbot, jid, async () => ({
+        text: shipping.confirmationMessage
+      }));
     } else {
-      await sendCampaignMessage(campaign.whatsappId, wbot, chatId, {
-        text: campaignShipping.message
-      });
-      if (campaign.mediaPath) {
-        const filePath = path.resolve("public", campaign.mediaPath);
-        const content = await getMessageFileOptions(
-          campaign.mediaName,
-          filePath
+      const ready = await sendPart(
+        campaign,
+        shipping,
+        "text",
+        wbot,
+        jid,
+        async () => ({ text: shipping.message })
+      );
+      if (ready && campaign.mediaPath) {
+        await sendPart(campaign, shipping, "media", wbot, jid, () =>
+          getMessageFileOptions(
+            campaign.mediaName,
+            path.resolve("public", campaign.mediaPath)
+          )
         );
-        if (Object.keys(content).length) {
-          await sendCampaignMessage(campaign.whatsappId, wbot, chatId, content);
-        }
       }
-      await campaignShipping.update({ deliveredAt: moment() });
     }
-
-    await verifyAndFinalizeCampaign(campaign);
-
-    const io = getIO();
-    io.to(`company-${campaign.companyId}-mainchannel`).emit(
-      `company-${campaign.companyId}-campaign`,
-      {
-        action: "update",
-        record: campaign
-      }
+  } finally {
+    await publishCampaignProgress(campaign.id).catch(() =>
+      logger.warn({ campaignId }, "Could not publish campaign progress")
     );
-
-    logger.info(
-      `Campanha enviada para: Campanha=${campaignId};Contato=${campaignShipping.contact.name}`
-    );
-  } catch (err: unknown) {
-    logger.error((err as Error).message);
   }
 }
 

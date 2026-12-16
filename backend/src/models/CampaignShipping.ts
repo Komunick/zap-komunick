@@ -54,6 +54,33 @@ class CampaignShipping extends Model<CampaignShipping> {
   @Column
   deliveredAt: Date;
 
+  @Column
+  requestMessageId: string;
+
+  @Column
+  textMessageId: string;
+
+  @Column
+  mediaMessageId: string;
+
+  @Column
+  failedPart: string;
+
+  @Column
+  textAcceptedAt: Date;
+
+  @Column
+  mediaAcceptedAt: Date;
+
+  @Column
+  textDeliveredAt: Date;
+
+  @Column
+  mediaDeliveredAt: Date;
+
+  @Column
+  failedAt: Date;
+
   @CreatedAt
   createdAt: Date;
 

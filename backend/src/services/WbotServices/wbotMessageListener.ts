@@ -50,6 +50,10 @@ import VerifyCurrentSchedule, {
   ScheduleResult
 } from "../CompanyService/VerifyCurrentSchedule";
 import Campaign from "../../models/Campaign";
+import {
+  publishCampaignProgress,
+  recordCampaignReceipt
+} from "../CampaignService/CampaignDelivery";
 import CampaignShipping from "../../models/CampaignShipping";
 import { campaignQueue } from "../../queues/campaign";
 import User from "../../models/User";
@@ -2377,12 +2381,11 @@ const handleMsgAck = async (
       ]
     });
 
-    if (
-      !messageToUpdate ||
-      (update.status > 0 && update.status <= messageToUpdate.ack)
-    ) {
+    if (!messageToUpdate) {
+      await recordCampaignReceipt(id, whatsappId, update.status);
       return;
     }
+    if (update.status > 0 && update.status <= messageToUpdate.ack) return;
 
     let error: MessageErrorPayload;
 
@@ -2520,6 +2523,8 @@ const verifyRecentCampaign = async (
       });
       if (pending.length !== 1) return false;
       const [shipping] = pending;
+      const quotedId = content.extendedTextMessage?.contextInfo?.stanzaId;
+      if (quotedId && shipping.requestMessageId !== quotedId) return false;
       const sentAt = Number(message.messageTimestamp);
       if (
         sentAt &&
@@ -2538,7 +2543,12 @@ const verifyRecentCampaign = async (
         { where }
       );
       if (!changed) return false;
-      if (!accepted) return true;
+      if (!accepted) {
+        await publishCampaignProgress(shipping.campaignId).catch(() =>
+          logger.warn("Could not publish campaign progress")
+        );
+        return true;
+      }
       try {
         await campaignQueue.add(
           "DispatchConfirmedCampaign",

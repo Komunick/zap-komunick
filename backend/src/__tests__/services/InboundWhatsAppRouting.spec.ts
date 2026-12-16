@@ -74,7 +74,10 @@ jest.mock("../../models/Whatsapp", () => ({
   findByPk: jest.fn()
 }));
 jest.mock("../../models/UserRating", () => ({ create: jest.fn() }));
-jest.mock("../../models/TicketTraking", () => ({ findOne: jest.fn() }));
+jest.mock("../../models/TicketTraking", () => ({
+  findOne: jest.fn(),
+  update: jest.fn().mockResolvedValue([1])
+}));
 jest.mock("../../helpers/saveMediaFile", () =>
   jest.fn().mockResolvedValue("test/media")
 );
@@ -95,6 +98,10 @@ jest.mock("../../helpers/GetTicketWbot", () => jest.fn());
 jest.mock("../../helpers/transcriber", () => ({}));
 jest.mock("../../queues/campaign", () => ({
   campaignQueue: { add: jest.fn() }
+}));
+jest.mock("../../services/CampaignService/CampaignDelivery", () => ({
+  publishCampaignProgress: jest.fn().mockResolvedValue(undefined),
+  recordCampaignReceipt: jest.fn()
 }));
 jest.mock("../../models/Campaign", () => ({ findAll: jest.fn() }));
 jest.mock("../../models/CampaignShipping", () => ({
@@ -851,6 +858,19 @@ describe("campaign replies", () => {
     );
     expect(campaignQueue.add).toHaveBeenCalledTimes(1);
     expect(messages.has("inbound-fixture")).toBe(false);
+  });
+  it("keeps a reply to an unrelated message in the conversation", async () => {
+    await deliver(
+      {
+        extendedTextMessage: {
+          text: "sim",
+          contextInfo: { stanzaId: "other-message" }
+        }
+      },
+      210
+    );
+    expect(messages.get("inbound-fixture")).toMatchObject({ body: "sim" });
+    expect(campaignQueue.add).not.toHaveBeenCalled();
   });
   it("records a refusal without dispatching", async () => {
     await deliver({ conversation: "Não" }, 210);
