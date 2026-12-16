@@ -242,7 +242,11 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
       action: "update",
       ticket
     },
+    // Zap Komunick (RF-028): an attendant is never in the "open" room of a
+    // queue, so the owner is addressed directly. Without it the conversation
+    // stays out of their list until a message arrives or the list reloads.
     [
+      `user-${ticket.userId}`,
       `company-${companyId}-${ticket.status}`,
       `queue-${ticket.queueId}-${ticket.status}`
     ]

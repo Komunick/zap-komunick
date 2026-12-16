@@ -10,12 +10,13 @@
 // under the contact's LID (convertlidDevice), so asking by LID keeps the
 // session where the library looks for it.
 //
-// Only devices of a direct-chat contact whose LID the library resolved for
-// this send are rewritten: group sends keep their sessions under the phone
-// number, and the account's own devices are never touched. A refused key
-// fetch is logged with the shape of what was asked (no numbers).
+// After a new pairing the library may also need the keys of the account's
+// other devices. Use the sending socket's own LID for those, never the
+// contact's. A refused key fetch is logged without phone numbers.
 
+import { AsyncLocalStorage } from "async_hooks";
 import path from "path";
+import type { WASocket } from "libzapitu-rf";
 
 type BinaryNode = {
   tag: string;
@@ -145,6 +146,25 @@ export class DirectTargets {
   }
 }
 
+type SendingSocket = Pick<WASocket, "user" | "sendMessage">;
+const currentSend = new AsyncLocalStorage<{
+  targets: DirectTargets;
+  owner?: SendingSocket["user"];
+}>();
+
+// libzapitu-rf shares the encoder between all connections. Keep the account
+// and any contact lookup local to this send, including across async uploads.
+export function scopeKeyFetch(socket: SendingSocket): void {
+  const send = socket.sendMessage.bind(socket) as SendingSocket["sendMessage"];
+  socket.sendMessage = (jid, content, options) => {
+    const direct = parseJid(jid)?.server === PN_SERVER;
+    return currentSend.run(
+      { targets: new DirectTargets(), owner: direct ? socket.user : undefined },
+      () => send(jid, content, options)
+    );
+  };
+}
+
 type Logger = {
   info: (obj: object, msg: string) => void;
   error: (obj: object, msg: string) => void;
@@ -160,6 +180,14 @@ type Modules = {
     assertNodeErrorFree: ((node: BinaryNode) => void) & { zkKeyFetch?: true };
   };
   lidCache: LidCache;
+  messages: {
+    convertlidDevice: (
+      jid: string,
+      contactLid: string,
+      myJid: string,
+      myLid: string
+    ) => string;
+  };
 };
 
 function loadModules(): Modules {
@@ -168,6 +196,7 @@ function loadModules(): Modules {
   return {
     encode: require(path.join(libDir, "WABinary", "encode.js")),
     generic: require(path.join(libDir, "WABinary", "generic-utils.js")),
+    messages: require(path.join(libDir, "Utils", "messages.js")),
     lidCache: require(path.join(libDir, "Utils", "cache-utils.js")).default
       .lidCache
   };
@@ -183,10 +212,11 @@ export function installKeyFetchAddressing(
   modules: Modules = loadModules(),
   targets: DirectTargets = new DirectTargets()
 ): boolean {
-  const { encode, generic, lidCache } = modules;
+  const { encode, generic, lidCache, messages } = modules;
   if (
     typeof encode?.encodeBinaryNode !== "function" ||
     typeof generic?.assertNodeErrorFree !== "function" ||
+    typeof messages?.convertlidDevice !== "function" ||
     typeof lidCache?.get !== "function" ||
     typeof lidCache?.set !== "function"
   ) {
@@ -194,16 +224,31 @@ export function installKeyFetchAddressing(
   }
   if (encode.encodeBinaryNode.zkKeyFetch) return true;
 
+  // In alpha.26/27 convertlidDevice compares a bare user to a full JID.
+  // A key reply already addressed to our LID would otherwise be stored
+  // under the contact's LID with the same device number.
+  const convert = messages.convertlidDevice;
+  messages.convertlidDevice = (jid, contactLid, myJid, myLid) => {
+    const device = parseJid(jid);
+    if (device?.server === LID_SERVER) {
+      const owner = parseJid(myLid);
+      if (owner?.server === LID_SERVER && device.user === owner.user)
+        return jid;
+    }
+    return convert(jid, contactLid, myJid, myLid);
+  };
+
+  const activeTargets = () => currentSend.getStore()?.targets ?? targets;
   if (!lidCache.zkTracked) {
     const originalGet = lidCache.get.bind(lidCache);
     const originalSet = lidCache.set.bind(lidCache);
     lidCache.get = (key: string) => {
       const value = originalGet(key);
-      if (value) targets.note(key, value);
+      if (value) activeTargets().note(key, value);
       return value;
     };
     lidCache.set = (key: string, value: unknown, ...rest: unknown[]) => {
-      targets.note(key, value);
+      activeTargets().note(key, value);
       return originalSet(key, value, ...rest);
     };
     lidCache.zkTracked = true;
@@ -216,7 +261,10 @@ export function installKeyFetchAddressing(
   const wrappedEncode = ((node: BinaryNode, ...rest: unknown[]) => {
     const users = keyFetchUsers(node);
     if (users) {
-      const rewritten = rewriteKeyFetchToLid(node, targets.current());
+      const active = activeTargets();
+      const owner = currentSend.getStore()?.owner;
+      if (owner) active.note(owner.id, owner.lid);
+      const rewritten = rewriteKeyFetchToLid(node, active.current());
       if (node.attrs?.id) {
         asked.set(node.attrs.id, {
           sent: describeJids(users.map(user => user.attrs?.jid)),

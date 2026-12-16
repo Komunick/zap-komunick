@@ -41,8 +41,24 @@ export function backoffDelay(attempt: number, random = Math.random): number {
 export function decideReconnect(
   statusCode: number | undefined,
   attempt: number,
-  random = Math.random
+  {
+    failureMessage,
+    random = Math.random
+  }: {
+    failureMessage?: string;
+    random?: () => number;
+  } = {}
 ): ReconnectDecision {
+  // WhatsApp also uses 500 when it cannot fetch a business name during
+  // login. Keep the credentials so we can retry after the outage.
+  if (statusCode === 500 && failureMessage === "biz vname fetch error") {
+    return {
+      action: "reconnect",
+      reason: "businessNameFetchFailed",
+      delayMs: backoffDelay(attempt, random)
+    };
+  }
+
   const reason = CLOSE_REASONS[statusCode] || `unknown(${statusCode ?? "-"})`;
 
   switch (statusCode) {

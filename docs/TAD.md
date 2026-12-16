@@ -439,11 +439,13 @@ de um contato `@lid`; um registro por número, nome salvo > nome verificado > no
 `syncPhoneContacts` (padrão `enabled`). No frontend, a paleta e o componente `ClientMatches` buscam `GET /contacts` e
 abrem a conversa pelo fluxo existente `window.mentionClick`.
 
-**Reconexão do WhatsApp:** cada queda do socket passa por `helpers/ReconnectPolicy` (código do `lastDisconnect`):
-401, 403, 411 e 500 apagam a sessão e pedem QR novo; 440 (sessão aberta por outro cliente com as mesmas credenciais,
-como outro servidor ou um backend duplicado) para a conexão sem apagar as credenciais e avisa os administradores, em
-vez de reconectar e brigar pela sessão; 515 reconecta em 0,5 s (normal depois de parear); o resto (408, 428, 503,
-desconhecido) reconecta com espera crescente de 2 s até 5 min, com até 20% de variação, zerada quando a conexão abre.
+**Reconexão do WhatsApp:** `helpers/ReconnectPolicy` examina o código e a mensagem de `lastDisconnect.error`.
+Quando o código é 500 e `data.message` é `biz vname fetch error`, o WhatsApp falhou ao buscar o nome comercial.
+O SuperChat preserva as credenciais e as chaves e tenta de novo com a mesma espera crescente usada para 408, 428,
+503 e códigos desconhecidos. A espera começa em 2 s, dobra até 5 min e recebe até 20% de variação. A contagem
+volta a zero quando a conexão abre. Os demais erros 500 e os códigos 401, 403 e 411 apagam a sessão e pedem novo QR.
+O código 440 indica que outro cliente abriu a mesma sessão. O SuperChat para a conexão, preserva as credenciais e
+avisa os administradores. O código 515, comum após o pareamento, reconecta em 0,5 s.
 Cada queda fica no log como `Socket <nome> closed: <motivo> -> <ação>`. Antes, toda queda que não fosse 401
 reconectava em 2 s fixos, inclusive 440, e o 403 apagava a sessão e ainda tentava reconectar. Se a tentativa em si
 falha (banco fora do ar, por exemplo), `helpers/ReconnectRetry` tenta de novo com espera crescente, até a conexão
@@ -501,11 +503,13 @@ o multithread (`useMultiThreadedWbot`) roda a biblioteca em outra thread e não 
 WhatsApp (`<iq xmlns="encrypt" type="get"><key><user jid=…/>`). Desde cerca de 19:00 UTC de 07/12/2026 o WhatsApp
 recusa esse pedido com 400 "bad-request" para alguns contatos quando os aparelhos vão pelo número
 (`…@s.whatsapp.net`), e um aparelho recusado derruba o envio inteiro. O Baileys 7 e o WhatsApp Web pedem pelo LID.
-`helpers/KeyFetchAddressing` reescreve para o LID só os aparelhos do contato de uma conversa individual cujo LID a
-biblioteca resolveu para esse envio (o `lidCache`, lido ou gravado pelo `relayMessage` nos últimos 15 s). Os próprios
-aparelhos da conta e os envios para grupos não mudam, porque a biblioteca guarda essas sessões pelo número e as da
-conversa individual pelo LID (`convertlidDevice`). Uma recusa vai para o log como erro com o formato do que foi
-pedido (`pn:0, lid:3`), sem números. Mesma limitação do multithread do item anterior.
+`helpers/KeyFetchAddressing` usa o LID do contato resolvido pela biblioteca para o envio individual e o LID da
+própria conta para os outros aparelhos dela. Cada chamada de `sendMessage` tem seu próprio contexto assíncrono.
+O número do aparelho é preservado e os grupos não usam a conversão da conta. Quando a resposta já traz o LID
+da conta, o adaptador o mantém. Na `libzapitu-rf` alpha.26, `convertlidDevice` compara um identificador sem domínio
+com um endereço completo e pode atribuir a chave de um aparelho da conta ao contato. Os testes simulam o envio e
+a resposta com aparelhos de mesmo número em contas distintas. Uma recusa fica no log com o formato do pedido
+(`pn:0, lid:3`), sem números de telefone. Vale a mesma limitação do multithread do item anterior.
 
 **Recuperação:** as migrações de avanço não removem dados existentes. As migrações têm `down`, mas a reversão pode
 perder dados (o `down` da `20261021130000` apaga os motivos cadastrados). Desligar `slaMinutes`, `walletAutoAssign` e

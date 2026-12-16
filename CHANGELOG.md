@@ -83,6 +83,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Alterado
 
+- Quem liga para o número da empresa não recebe mais a resposta automática "Voice and video calls are disabled for this
+  WhatsApp account…", que saía em inglês. Em **Configurações**, a opção **Chamadas de Voz e Vídeo** agora só decide se
+  a chamada perdida é anotada no atendimento aberto.
+- **Importar contatos de planilha** (botão de nuvem em Contatos): aceita `.csv`, `.xlsx`, `.xls` e `.ods`, lê o CSV
+  salvo pelo Excel (UTF-8 ou não) sem perder nome nem acento, reconhece cabeçalhos em português (nome, telefone,
+  celular, e-mail) e põe o 55 no número que vier sem código do país. No fim, mostra quantos contatos entraram, quantos
+  já existiam e quais linhas ficaram de fora e por quê. Limite de 5.000 linhas por arquivo (RF-038).
 - A conversa não mostra mais, no topo, o aviso "Há N mensagens anteriores deste cliente em setores que você não
   acompanha…". A regra do histórico por setor continua a mesma: só o aviso saiu (RF-027).
 - A conversa de quem ainda não escolheu o setor aparece na hora em **Aguardando**, com o rótulo **Sem setor**, para
@@ -124,6 +131,19 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   mudar o arquivo salvo nem o limite de velocidade.
 
 ### Corrigido
+
+- Conversa iniciada pelo próprio atendente podia não aparecer na lista dele: o aviso em tempo real só chegava aos
+  administradores. Enquanto nenhuma mensagem fosse enviada ou recebida, sair da conversa obrigava a pesquisar o cliente
+  de novo. Agora ela entra na lista do responsável assim que é aberta (RF-028).
+- Ao anexar um arquivo com a tela em zoom (ou em notebook de tela baixa), a prévia empurrava a barra de **enviar** e
+  **cancelar** para fora da tela e o arquivo não podia ser enviado. Agora a prévia encolhe para caber, a conversa e a
+  faixa de painéis cedem o espaço enquanto o arquivo espera, e a barra fica inteira na tela (medido até 200% de zoom
+  num notebook de 768 px); em tela alta nada muda (RF-023).
+- Depois de ler o QR Code, o envio individual podia falhar ao buscar as chaves de outro aparelho da mesma conta.
+  O SuperChat agora usa o identificador do WhatsApp (LID) da conta para esses aparelhos e o do contato para os dele.
+
+- Quando o WhatsApp falha ao consultar o nome comercial (`500`, `biz vname fetch error`), o SuperChat preserva
+  a sessão e tenta reconectar automaticamente. Canais que já perderam a sessão precisam de um novo QR Code.
 
 - Envio para alguns contatos continuava falhando com "Erro ao enviar mensagem do WhatsApp" mesmo depois da correção do
   aparelho hospedado. Desde 07/12/2026 o WhatsApp recusa a busca das chaves de criptografia de alguns contatos quando

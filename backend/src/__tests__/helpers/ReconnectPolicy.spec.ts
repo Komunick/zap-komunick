@@ -15,6 +15,32 @@ describe("decideReconnect", () => {
     }
   );
 
+  it("backs off on repeated business name failures without discarding the session", () => {
+    const options = {
+      failureMessage: "biz vname fetch error",
+      random: noJitter
+    };
+    expect(decideReconnect(500, 1, options)).toEqual({
+      action: "reconnect",
+      reason: "businessNameFetchFailed",
+      delayMs: 2 * BASE_DELAY_MS
+    });
+    expect(decideReconnect(500, 20, options)).toHaveProperty(
+      "delayMs",
+      MAX_DELAY_MS
+    );
+  });
+
+  it("keeps logout for other 500 errors and explicit revocations", () => {
+    expect(decideReconnect(500, 0, { failureMessage: "bad session" })).toEqual({
+      action: "logout",
+      reason: "badSession"
+    });
+    expect(
+      decideReconnect(401, 0, { failureMessage: "biz vname fetch error" })
+    ).toEqual({ action: "logout", reason: "loggedOut" });
+  });
+
   it("does not fight another client that took the session (440)", () => {
     expect(decideReconnect(440, 0)).toEqual({
       action: "stop",
@@ -33,7 +59,7 @@ describe("decideReconnect", () => {
   it.each([408, 428, 503, undefined, 999])(
     "reconnects network hiccups with backoff (%s)",
     code => {
-      const decision = decideReconnect(code, 0, noJitter);
+      const decision = decideReconnect(code, 0, { random: noJitter });
       expect(decision.action).toBe("reconnect");
       expect(decision).toHaveProperty("delayMs", BASE_DELAY_MS);
     }
