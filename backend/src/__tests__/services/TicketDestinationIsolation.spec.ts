@@ -265,72 +265,88 @@ describe("destination user belongs to the ticket office", () => {
     }
   );
 
-  it("publishes a pending transfer and note even if the acceptance text fails, once", async () => {
-    const ticket = await ShowTicketService(301, 10);
-    Object.assign(ticket, {
-      status: "pending",
-      userId: null,
-      channel: "whatsapp",
-      whatsappId: 501,
-      contact: { disableBot: false },
-      whatsapp: { status: "CONNECTED" }
-    });
-    const tracking = { startedAt: null, userId: null, save: jest.fn() };
-    (FindOrCreateATicketTrakingService as jest.Mock).mockResolvedValue(
-      tracking
-    );
-    (User.findOne as jest.Mock).mockResolvedValue({ id: 102, profile: "user" });
-    (Whatsapp.findOne as jest.Mock).mockResolvedValue({ id: 501 });
-    (GetCompanySetting as jest.Mock).mockImplementation(async (_, key) =>
-      key === "ticketAcceptedMessage" ? "Welcome" : "disabled"
-    );
-    const sendMessage = jest
-      .fn()
-      .mockRejectedValue(new Error("WhatsApp unavailable"));
-    (GetTicketWbot as jest.Mock).mockResolvedValue({ sendMessage });
-    update.mockImplementationOnce(async changes =>
-      Object.assign(ticket, changes)
-    );
-    const note = { id: "note" };
-    (CreateTransferNoteService as jest.Mock).mockResolvedValueOnce(note);
-    const request = {
-      ticketId: 301,
-      reqUserId: 101,
-      ticketData: {
-        queueId: 401,
-        userId: 102,
-        status: "open",
-        onlyIfPending: true
-      },
-      transferNote: { note: "context", messageIds: [] }
-    };
-    await expect(UpdateTicketService(request)).resolves.toMatchObject({
-      ticket: { status: "open", userId: 102 }
-    });
-    const { transaction } = update.mock.calls[0][1];
-    expect(tracking.save).toHaveBeenCalledWith({ transaction });
-    expect(tracking.startedAt).toEqual(expect.any(Date));
-    expect(tracking.userId).toBe(102);
-    expect(CreateTransferNoteService).toHaveBeenCalledWith(
-      expect.objectContaining({
-        transaction,
-        fromQueueId: 401,
-        fromUserId: null
-      })
-    );
-    expect(websocketCreateMessage).toHaveBeenCalledWith(note);
-    expect(
-      (emitTicketContext as jest.Mock).mock.invocationCallOrder[0]
-    ).toBeLessThan(sendMessage.mock.invocationCallOrder[0]);
-    expect(
-      (websocketCreateMessage as jest.Mock).mock.invocationCallOrder[0]
-    ).toBeLessThan(sendMessage.mock.invocationCallOrder[0]);
-    await expect(UpdateTicketService(request)).rejects.toMatchObject({
-      statusCode: 409
-    });
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-    expect(CreateTransferNoteService).toHaveBeenCalledTimes(1);
-  });
+  it.each(["unavailable", "stalled", "reassigned"])(
+    "publishes a transfer and note even with the greeting %s, once",
+    async scenario => {
+      const ticket = await ShowTicketService(301, 10);
+      Object.assign(ticket, {
+        status: "pending",
+        userId: null,
+        channel: "whatsapp",
+        whatsappId: 501,
+        contact: { disableBot: false },
+        whatsapp: { status: "CONNECTED" }
+      });
+      const tracking = { startedAt: null, userId: null, save: jest.fn() };
+      (FindOrCreateATicketTrakingService as jest.Mock).mockResolvedValue(
+        tracking
+      );
+      (User.findOne as jest.Mock).mockResolvedValue({
+        id: 102,
+        profile: "user"
+      });
+      (Whatsapp.findOne as jest.Mock).mockResolvedValue({ id: 501 });
+      (GetCompanySetting as jest.Mock).mockImplementation(async (_, key) =>
+        key === "ticketAcceptedMessage" ? "Welcome" : "disabled"
+      );
+      const sendMessage = jest.fn();
+      if (scenario === "stalled")
+        sendMessage.mockReturnValue(new Promise(() => {}));
+      else sendMessage.mockRejectedValue(new Error("WhatsApp unavailable"));
+      if (scenario === "reassigned")
+        (Ticket.findOne as jest.Mock)
+          .mockResolvedValueOnce({ id: 301 })
+          .mockResolvedValueOnce(null);
+      (GetTicketWbot as jest.Mock).mockResolvedValue({ sendMessage });
+      update.mockImplementationOnce(async changes =>
+        Object.assign(ticket, changes)
+      );
+      const note = { id: "note" };
+      (CreateTransferNoteService as jest.Mock).mockResolvedValueOnce(note);
+      const request = {
+        ticketId: 301,
+        reqUserId: 101,
+        ticketData: {
+          queueId: 401,
+          userId: 102,
+          status: "open",
+          onlyIfPending: true
+        },
+        transferNote: { note: "context", messageIds: [] }
+      };
+      await expect(UpdateTicketService(request)).resolves.toMatchObject({
+        ticket: { status: "open", userId: 102 }
+      });
+      const { transaction } = update.mock.calls[0][1];
+      expect(tracking.save).toHaveBeenCalledWith({ transaction });
+      expect(tracking.startedAt).toEqual(expect.any(Date));
+      expect(tracking.userId).toBe(102);
+      expect(CreateTransferNoteService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          transaction,
+          fromQueueId: 401,
+          fromUserId: null
+        })
+      );
+      expect(websocketCreateMessage).toHaveBeenCalledWith(note);
+      await new Promise(resolve => setImmediate(resolve));
+      if (scenario === "reassigned") {
+        expect(sendMessage).not.toHaveBeenCalled();
+        return;
+      }
+      expect(
+        (emitTicketContext as jest.Mock).mock.invocationCallOrder[0]
+      ).toBeLessThan(sendMessage.mock.invocationCallOrder[0]);
+      expect(
+        (websocketCreateMessage as jest.Mock).mock.invocationCallOrder[0]
+      ).toBeLessThan(sendMessage.mock.invocationCallOrder[0]);
+      await expect(UpdateTicketService(request)).rejects.toMatchObject({
+        statusCode: 409
+      });
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(CreateTransferNoteService).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("rejects a failed note inside the write transaction, before publication", async () => {
     (User.findOne as jest.Mock).mockResolvedValue({ id: 102, profile: "user" });
@@ -495,6 +511,7 @@ describe("destination user belongs to the ticket office", () => {
       expect.objectContaining({ status: "open", userId: 101 }),
       { transaction: expect.anything() }
     );
+    await new Promise(resolve => setImmediate(resolve));
     expect(sendMessage).not.toHaveBeenCalled();
   });
 });

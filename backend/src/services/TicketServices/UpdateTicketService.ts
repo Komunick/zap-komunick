@@ -87,6 +87,18 @@ const sendFormattedMessage = async (
   const messageText = formatBody(message, ticket, user);
 
   const wbot = await GetTicketWbot(ticket);
+  const current = await Ticket.findOne({
+    attributes: ["id"],
+    where: {
+      id: ticket.id,
+      companyId: ticket.companyId,
+      status: ticket.status,
+      userId: ticket.userId,
+      queueId: ticket.queueId,
+      whatsappId: ticket.whatsappId
+    }
+  });
+  if (!current) return;
   const queueChangedMessage = await wbot.sendMessage(getJidOf(ticket), {
     text: messageText
   });
@@ -155,6 +167,63 @@ export async function websocketUpdateTicket(
 // The transition is already durable and visible. Only its winning writer
 // may run these optional actions. Do not automatically retry a WhatsApp
 // send whose acknowledgement may have been lost.
+async function sendTransferGreeting(
+  ticket: Ticket,
+  oldUserId: number | undefined,
+  oldQueueId: number | null
+) {
+  const { companyId } = ticket;
+  try {
+    let accepted = false;
+    if (
+      ticket.userId &&
+      ticket.status === "open" &&
+      ticket.userId !== oldUserId
+    ) {
+      const acceptedMessage = await GetCompanySetting(
+        companyId,
+        "ticketAcceptedMessage",
+        ""
+      );
+
+      if (
+        acceptedMessage &&
+        ticket.whatsapp?.status === "CONNECTED" &&
+        (await canNotifyOnQueue(ticket))
+      ) {
+        const acceptUser = await User.findByPk(ticket.userId);
+        await sendFormattedMessage(acceptedMessage, ticket, acceptUser);
+        accepted = true;
+      }
+    }
+
+    if (
+      !accepted &&
+      oldQueueId &&
+      ticket.queueId &&
+      oldQueueId !== ticket.queueId &&
+      ticket.whatsapp?.status === "CONNECTED"
+    ) {
+      const systemTransferMessage = await GetCompanySetting(
+        companyId,
+        "transferMessage",
+        ""
+      );
+      const transferMessage =
+        ticket.whatsapp.transferMessage || systemTransferMessage;
+
+      if (transferMessage && (await canNotifyOnQueue(ticket))) {
+        await sendFormattedMessage(transferMessage, ticket);
+      }
+    }
+  } catch (error) {
+    logger.warn(
+      { ticketId: ticket.id, companyId, message: error?.message },
+      "Transfer saved but automatic notification failed"
+    );
+  }
+}
+
 async function notifyTransfer(
   ticket: Ticket,
   oldUserId: number | undefined,
@@ -185,6 +254,8 @@ async function notifyTransfer(
       }
     }
 
+    // Do not hold the HTTP update mutex while waiting for a remote greeting.
+    // Queue initialization above still finishes before returning its state.
     if (
       !isGroup &&
       !ticket.chatbot &&
@@ -192,53 +263,12 @@ async function notifyTransfer(
       !fromChatbot &&
       !dontRunChatbot
     ) {
-      let accepted = false;
-      if (
-        ticket.userId &&
-        ticket.status === "open" &&
-        ticket.userId !== oldUserId
-      ) {
-        const acceptedMessage = await GetCompanySetting(
-          companyId,
-          "ticketAcceptedMessage",
-          ""
-        );
-
-        if (
-          acceptedMessage &&
-          ticket.whatsapp?.status === "CONNECTED" &&
-          (await canNotifyOnQueue(ticket))
-        ) {
-          const acceptUser = await User.findByPk(ticket.userId);
-          await sendFormattedMessage(acceptedMessage, ticket, acceptUser);
-          accepted = true;
-        }
-      }
-
-      if (
-        !accepted &&
-        oldQueueId &&
-        ticket.queueId &&
-        oldQueueId !== ticket.queueId &&
-        ticket.whatsapp?.status === "CONNECTED"
-      ) {
-        const systemTransferMessage = await GetCompanySetting(
-          companyId,
-          "transferMessage",
-          ""
-        );
-        const transferMessage =
-          ticket.whatsapp.transferMessage || systemTransferMessage;
-
-        if (transferMessage && (await canNotifyOnQueue(ticket))) {
-          await sendFormattedMessage(transferMessage, ticket);
-        }
-      }
+      void sendTransferGreeting(ticket, oldUserId, oldQueueId);
     }
   } catch (error) {
     logger.warn(
       { ticketId: ticket.id, companyId, message: error?.message },
-      "Transfer saved but automatic notification failed"
+      "Transfer saved but queue initialization failed"
     );
   }
 }
@@ -680,6 +710,11 @@ const UpdateTicketService = async ({
       }
     });
 
+    const saved = {
+      status: ticket.status,
+      userId: ticket.userId,
+      queueId: ticket.queueId
+    };
     if (ticket.channel === "whatsapp" && status === "open") {
       try {
         await SetTicketMessagesAsRead(ticket);
@@ -781,16 +816,22 @@ const UpdateTicketService = async ({
         );
       }
     }
-    await notifyTransfer(
-      ticket,
-      oldUserId,
-      oldQueueId,
-      !!dontRunChatbot,
-      !!isGroup,
-      fromChatbot
-    );
+    const stillCurrent =
+      ticket.status === saved.status &&
+      ticket.userId === saved.userId &&
+      ticket.queueId === saved.queueId;
+    if (stillCurrent) {
+      await notifyTransfer(
+        ticket,
+        oldUserId,
+        oldQueueId,
+        !!dontRunChatbot,
+        !!isGroup,
+        fromChatbot
+      );
+    }
 
-    if (completionBody) {
+    if (completionBody && stillCurrent) {
       // SendWhatsAppMessage persists the sent message itself.
       try {
         await SendWhatsAppMessage({ body: completionBody, ticket });

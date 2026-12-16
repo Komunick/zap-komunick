@@ -162,7 +162,7 @@ const internalFindOrCreateTicketService = async (
   let justCreated = false;
   const singleInboundQueueId =
     inboundQueueIds?.length === 1 ? inboundQueueIds[0] : null;
-  const result = await sequelize.transaction(async () => {
+  const resolveTicket = async () => {
     // Defense in depth: a group contact must always belong to the same company
     // as the ticket being created. A cross-company group contact would leak
     // another company's contact into this company's ticket.
@@ -194,9 +194,20 @@ const internalFindOrCreateTicketService = async (
     // see, and it blocked "New ticket" for that client. When the ticket would
     // get a sector or a person (single-queue channel, client wallet), it is
     // still opened as before: the team sees it.
+    let cachedWallet: WalletAssignment | null | undefined;
+    const lookupWallet = async () => {
+      if (cachedWallet === undefined)
+        cachedWallet = await findWalletAssignment(
+          contact,
+          whatsappId,
+          companyId,
+          !!groupContact
+        );
+      return cachedWallet;
+    };
     const outgoingWallet =
       outgoing && !ticket && !groupContact && !findOnly && !queue?.id
-        ? await findWalletAssignment(contact, whatsappId, companyId, false)
+        ? await lookupWallet()
         : null;
     if (
       outgoing &&
@@ -263,44 +274,53 @@ const internalFindOrCreateTicketService = async (
         companyId,
         "autoReopenTimeout"
       );
-      ticket =
-        reopenTimeout &&
-        (await Ticket.findOne({
-          where: {
-            updatedAt: {
-              [Op.between]: [
-                +subMinutes(new Date(), reopenTimeout),
-                +new Date()
-              ]
+      if (reopenTimeout) {
+        const wallet = await lookupWallet();
+        ticket = await sequelize.transaction(async transaction => {
+          // A competing process may have accepted or reopened the ticket
+          // since the initial lookup. Never send an active ticket back to pending.
+          const recent = await Ticket.findOne({
+            where: {
+              updatedAt: {
+                [Op.between]: [
+                  +subMinutes(new Date(), reopenTimeout),
+                  +new Date()
+                ]
+              },
+              contactId: contact.id,
+              companyId,
+              whatsappId
             },
-            contactId: contact.id,
+            order: [["updatedAt", "DESC"]],
+            transaction,
+            lock: true
+          });
+          if (!recent) return null;
+          if (recent.status !== "closed") {
+            if (incrementUnread)
+              await recent.increment("unreadMessages", { transaction });
+            return recent;
+          }
+          await recent.update(
+            {
+              status: "pending",
+              userId: wallet?.userId ?? null,
+              ...(wallet?.queueId ? { queueId: wallet.queueId } : {}),
+              unreadMessages: incrementUnread
+                ? recent.unreadMessages + 1
+                : recent.unreadMessages,
+              companyId
+            },
+            { transaction }
+          );
+          await FindOrCreateATicketTrakingService({
+            ticketId: recent.id,
             companyId,
-            whatsappId
-          },
-          order: [["updatedAt", "DESC"]]
-        }));
-
-      if (ticket) {
-        const wallet = await findWalletAssignment(
-          contact,
-          whatsappId,
-          companyId,
-          false
-        );
-        await ticket.update({
-          status: "pending",
-          userId: wallet?.userId ?? null,
-          ...(wallet?.queueId ? { queueId: wallet.queueId } : {}),
-          unreadMessages: incrementUnread
-            ? ticket.unreadMessages + 1
-            : ticket.unreadMessages,
-          companyId
-        });
-        await FindOrCreateATicketTrakingService({
-          ticketId: ticket.id,
-          companyId,
-          whatsappId: ticket.whatsappId,
-          userId: ticket.userId
+            whatsappId: recent.whatsappId,
+            userId: recent.userId,
+            transaction
+          });
+          return recent;
         });
       }
     }
@@ -340,12 +360,7 @@ const internalFindOrCreateTicketService = async (
       : false;
 
     if (!ticket) {
-      const wallet = await findWalletAssignment(
-        contact,
-        whatsappId,
-        companyId,
-        !!groupContact
-      );
+      const wallet = await lookupWallet();
 
       ticket = await Ticket.create({
         contactId: groupContact ? groupContact.id : contact.id,
@@ -381,8 +396,9 @@ const internalFindOrCreateTicketService = async (
         (justCreated || queueRepaired) &&
         !ticket.userId
     };
-  });
+  };
 
+  const result = await resolveTicket();
   if (result.justCreated) {
     incrementCounter(companyId, "ticket-create");
   }
