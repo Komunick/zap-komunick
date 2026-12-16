@@ -4174,17 +4174,21 @@ Object.assign(es.backendErrors, {
 });
 
 Object.assign(pt.backendErrors, {
+  ERR_INVALID_TICKET_TIMEOUT:
+    "Informe um número inteiro de 0 a 525600 minutos.",
   ERR_GENERAL_TRIAGE_INVALID_QUEUE: "Escolha uma fila desta empresa.",
   ERR_GENERAL_TRIAGE_INVALID_TIMEOUT: "Informe um prazo de 1 a 1440 minutos.",
   ERR_SLA_ALERT_NOT_FOUND: "Este alerta já não está disponível."
 });
 Object.assign(en.backendErrors, {
+  ERR_INVALID_TICKET_TIMEOUT: "Enter a whole number from 0 to 525600 minutes.",
   ERR_GENERAL_TRIAGE_INVALID_QUEUE: "Choose a queue from this company.",
   ERR_GENERAL_TRIAGE_INVALID_TIMEOUT:
     "Enter a time between 1 and 1440 minutes.",
   ERR_SLA_ALERT_NOT_FOUND: "This alert is no longer available."
 });
 Object.assign(es.backendErrors, {
+  ERR_INVALID_TICKET_TIMEOUT: "Indica un número entero de 0 a 525600 minutos.",
   ERR_GENERAL_TRIAGE_INVALID_QUEUE: "Elige una cola de esta empresa.",
   ERR_GENERAL_TRIAGE_INVALID_TIMEOUT: "Indica un plazo de 1 a 1440 minutos.",
   ERR_SLA_ALERT_NOT_FOUND: "Este aviso ya no está disponible."

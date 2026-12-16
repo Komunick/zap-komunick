@@ -1,3 +1,7 @@
+import {
+  isTicketTimeout,
+  parseTicketTimeout
+} from "../../helpers/TicketTimeout";
 import AppError from "../../errors/AppError";
 import { getIO } from "../../libs/socket";
 import Setting from "../../models/Setting";
@@ -27,6 +31,8 @@ const UpdateSettingService = async ({
   value,
   companyId
 }: Request): Promise<Setting | undefined> => {
+  if (isTicketTimeout(key) && parseTicketTimeout(value) === null)
+    throw new AppError("ERR_INVALID_TICKET_TIMEOUT", 400);
   if (isCredentialKey(key)) {
     throw new AppError("ERR_USE_CREDENTIALS_ROUTE", 400);
   }
@@ -97,6 +103,7 @@ const UpdateSettingService = async ({
 
   // P1: legacy Settings allows duplicate keys. A successful toggle must converge them.
   if (
+    isTicketTimeout(key) ||
     [
       "aiAssistantEnabled",
       "acessoriasEnabled",

@@ -1,3 +1,4 @@
+import { readTicketTimeout } from "./helpers/TicketTimeout";
 import Queue, { Job } from "bull";
 import moment from "moment";
 import { Op, WhereOptions } from "sequelize";
@@ -42,7 +43,6 @@ import routeExpiredGeneralTriageTickets, {
 const connection = process.env.REDIS_URI || "";
 const limiterMax = process.env.REDIS_OPT_LIMITER_MAX || 1;
 const limiterDuration = process.env.REDIS_OPT_LIMITER_DURATION || 3000;
-const MAX_TIMEOUT_MINUTES = 365 * 24 * 60;
 
 export const userMonitor = new Queue("UserMonitor", connection);
 
@@ -236,24 +236,24 @@ async function handleRatingsTimeout() {
     ]
   });
 
-  const ratingThresholds = [];
+  const ratingThresholds = new Map<number, Date | null>();
   const currentTime = new Date();
 
   // eslint-disable-next-line no-restricted-syntax
   for await (const tracking of openTrackingRatings) {
-    if (!ratingThresholds[tracking.companyId]) {
-      const timeout = Math.min(
-        parseInt(
-          await GetCompanySetting(tracking.companyId, "ratingsTimeout", "5"),
-          10
-        ) || 5,
-        MAX_TIMEOUT_MINUTES
+    if (!ratingThresholds.has(tracking.companyId)) {
+      const timeout = await readTicketTimeout(
+        tracking.companyId,
+        "ratingsTimeout"
       );
-
-      ratingThresholds[tracking.companyId] = subMinutes(currentTime, timeout);
+      ratingThresholds.set(
+        tracking.companyId,
+        timeout ? subMinutes(currentTime, timeout) : null
+      );
     }
-    if (tracking.ratingAt < ratingThresholds[tracking.companyId]) {
-      await setRatingExpired(tracking, ratingThresholds[tracking.companyId]);
+    const threshold = ratingThresholds.get(tracking.companyId);
+    if (threshold && tracking.ratingAt < threshold) {
+      await setRatingExpired(tracking, threshold);
     }
   }
 }
@@ -582,9 +582,9 @@ async function handleTicketTimeouts() {
   // eslint-disable-next-line no-restricted-syntax
   for (const company of companies) {
     logger.trace({ companyId: company?.id }, "handleTicketTimeouts -> company");
-    const noQueueTimeout = Math.min(
-      Number(await GetCompanySetting(company.id, "noQueueTimeout", "0")),
-      MAX_TIMEOUT_MINUTES
+    const noQueueTimeout = await readTicketTimeout(
+      company.id,
+      "noQueueTimeout"
     );
     if (noQueueTimeout) {
       const noQueueTimeoutAction = Number(
@@ -597,9 +597,9 @@ async function handleTicketTimeouts() {
         noQueueTimeoutAction || 0
       );
     }
-    const openTicketTimeout = Math.min(
-      Number(await GetCompanySetting(company.id, "openTicketTimeout", "0")),
-      MAX_TIMEOUT_MINUTES
+    const openTicketTimeout = await readTicketTimeout(
+      company.id,
+      "openTicketTimeout"
     );
     if (openTicketTimeout) {
       const openTicketTimeoutAction = await GetCompanySetting(
@@ -608,15 +608,22 @@ async function handleTicketTimeouts() {
         "pending"
       );
 
-      await handleOpenTicketTimeout(
-        company,
-        openTicketTimeout,
-        openTicketTimeoutAction
-      );
+      if (["pending", "closed"].includes(openTicketTimeoutAction)) {
+        await handleOpenTicketTimeout(
+          company,
+          openTicketTimeout,
+          openTicketTimeoutAction
+        );
+      } else {
+        logger.warn(
+          { companyId: company.id },
+          "Invalid open ticket timeout action ignored"
+        );
+      }
     }
-    const chatbotTicketTimeout = Math.min(
-      Number(await GetCompanySetting(company.id, "chatbotTicketTimeout", "0")),
-      MAX_TIMEOUT_MINUTES
+    const chatbotTicketTimeout = await readTicketTimeout(
+      company.id,
+      "chatbotTicketTimeout"
     );
     if (chatbotTicketTimeout) {
       const chatbotTicketTimeoutAction =
@@ -630,9 +637,9 @@ async function handleTicketTimeouts() {
         chatbotTicketTimeoutAction
       );
     }
-    const pendingTicketTimeout = Math.min(
-      Number(await GetCompanySetting(company.id, "pendingTicketTimeout", "0")),
-      MAX_TIMEOUT_MINUTES
+    const pendingTicketTimeout = await readTicketTimeout(
+      company.id,
+      "pendingTicketTimeout"
     );
     if (pendingTicketTimeout) {
       const pendingTicketTimeoutAction =

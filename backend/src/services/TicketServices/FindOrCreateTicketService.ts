@@ -1,3 +1,4 @@
+import { readTicketTimeout } from "../../helpers/TicketTimeout";
 import { subMinutes } from "date-fns";
 import { Op } from "sequelize";
 import { Mutex } from "async-mutex";
@@ -258,9 +259,9 @@ const internalFindOrCreateTicketService = async (
     }
 
     if (!doNotReopen && !ticket && !groupContact) {
-      const reopenTimeout = parseInt(
-        await GetCompanySetting(companyId, "autoReopenTimeout", "0"),
-        10
+      const reopenTimeout = await readTicketTimeout(
+        companyId,
+        "autoReopenTimeout"
       );
       ticket =
         reopenTimeout &&
