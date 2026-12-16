@@ -177,6 +177,29 @@ describe("schedule route persistence through the HTTP controller", () => {
     (ShowService as jest.Mock).mockResolvedValue({ ...stored });
   });
 
+  it("stores a civil send time and end date with their calendar zone", async () => {
+    await ScheduleController.store(
+      request({
+        ...payload,
+        queueId: "31",
+        sendAt: "2027-01-08T23:30",
+        timezone: "America/Rio_Branco",
+        recurrence: "daily",
+        businessDaysOnly: true,
+        recurrenceEndAt: "2027-01-11"
+      }),
+      res
+    );
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        timezone: "America/Rio_Branco",
+        sendAt: new Date("2027-01-09T04:30Z"),
+        recurrenceAnchorAt: new Date("2027-01-09T04:30Z"),
+        recurrenceEndAt: new Date("2027-01-12T04:59:59.999Z")
+      })
+    );
+  });
+
   it("persists the authorized queue in a standalone schedule", async () => {
     await ScheduleController.store(request({ ...payload, queueId: "31" }), res);
 

@@ -247,3 +247,38 @@ it("keeps a failed upload blocked until the user explicitly drops it or selects 
   fireEvent.click(discard);
   expect(submit).toBeEnabled();
 });
+
+it("opens and saves the same civil time and calendar zone across browser zones", async () => {
+  api.get.mockResolvedValueOnce({
+    data: {
+      id: 23,
+      ticketId: 34,
+      queueId: fiscal.id,
+      contactId: contact.id,
+      contact,
+      timezone: "America/St_Johns",
+      body: "Documento teste",
+      sentAt: null,
+      status: "PENDENTE",
+      sendAt: "2027-01-11T13:30:00Z",
+      recurrence: "daily",
+      recurrenceEndAt: "2027-06-02T02:29:59.999Z"
+    }
+  });
+  renderModal({ scheduleId: 23 });
+  await screen.findByDisplayValue("Documento teste");
+  expect(document.querySelector('input[name="sendAt"]')).toHaveValue(
+    "2027-01-11T10:00"
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith(
+      "/schedules/23",
+      expect.objectContaining({
+        timezone: "America/St_Johns",
+        sendAt: "2027-01-11T10:00",
+        recurrenceEndAt: "2027-06-01"
+      })
+    )
+  );
+});

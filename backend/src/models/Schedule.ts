@@ -31,6 +31,10 @@ class Schedule extends Model<Schedule> {
   @Column
   sendAt: Date;
 
+  // Null for records created before the calendar zone was persisted.
+  @Column(DataType.STRING)
+  timezone: string | null;
+
   @Column
   sentAt: Date;
 

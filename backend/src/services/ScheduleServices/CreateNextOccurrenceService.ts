@@ -2,7 +2,7 @@ import { getIO } from "../../libs/socket";
 import Contact from "../../models/Contact";
 import Schedule from "../../models/Schedule";
 import { nextOccurrence } from "../../helpers/ScheduleRecurrence";
-import { nextBusinessDay } from "../../helpers/BusinessDays";
+import { businessDayInZone } from "../../helpers/ScheduleCalendar";
 
 // Zap Komunick: creates the next send of a recurring schedule after the current
 // one was processed (docs/PRD.md, RF-006)
@@ -23,7 +23,8 @@ const CreateNextOccurrenceService = async (
     anchor,
     schedule.recurrence,
     after,
-    schedule.recurrenceEndAt ? new Date(schedule.recurrenceEndAt) : null
+    schedule.recurrenceEndAt ? new Date(schedule.recurrenceEndAt) : null,
+    schedule.timezone
   );
 
   if (!sendAt) {
@@ -32,12 +33,13 @@ const CreateNextOccurrenceService = async (
 
   // Zap Komunick: business days (docs/PRD.md, RF-008)
   const finalSendAt = schedule.businessDaysOnly
-    ? nextBusinessDay(sendAt)
+    ? businessDayInZone(sendAt, schedule.timezone)
     : sendAt;
 
   const next = await Schedule.create({
     body: schedule.body,
     sendAt: finalSendAt,
+    timezone: schedule.timezone,
     contactId: schedule.contactId,
     ticketId: schedule.ticketId,
     queueId: schedule.queueId,

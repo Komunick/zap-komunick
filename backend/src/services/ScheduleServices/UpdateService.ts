@@ -1,5 +1,6 @@
 import * as Yup from "yup";
 
+import { scheduleInstant } from "../../helpers/ScheduleCalendar";
 import AppError from "../../errors/AppError";
 import Contact from "../../models/Contact";
 import Schedule from "../../models/Schedule";
@@ -20,7 +21,8 @@ import {
 interface ScheduleData {
   id?: number;
   body?: string;
-  sendAt?: Date;
+  sendAt?: Date | string;
+  timezone?: string;
   sentAt?: Date;
   contactId?: number | string | null;
   companyId?: number;
@@ -151,8 +153,13 @@ const UpdateUserService = async ({
     scheduleData.recurrenceEndAt !== undefined
       ? scheduleData.recurrenceEndAt
       : schedule.recurrenceEndAt;
-  const effectiveSendAt = sendAt || schedule.sendAt;
-  validateRecurrence(recurrence, effectiveSendAt, recurrenceEndAt);
+  const timezone = scheduleData.timezone ?? schedule.timezone ?? null;
+  const effectiveSendAt = scheduleInstant(sendAt ?? schedule.sendAt, timezone);
+  const endAt =
+    recurrence !== "none" && recurrenceEndAt
+      ? scheduleInstant(recurrenceEndAt, timezone, true)
+      : null;
+  validateRecurrence(recurrence, effectiveSendAt, endAt);
   // Zap Komunick: attachment and business days (docs/PRD.md, RF-008)
   const businessDaysOnly =
     scheduleData.businessDaysOnly ?? schedule.businessDaysOnly ?? false;
@@ -171,14 +178,16 @@ const UpdateUserService = async ({
   // other edits keep the original anchor (e.g. monthly on the 31st)
   const restartSeries =
     !schedule.recurrenceAnchorAt ||
+    timezone !== (schedule.timezone ?? null) ||
     recurrence !== (schedule.recurrence || "none") ||
     new Date(effectiveSendAt).getTime() !== new Date(schedule.sendAt).getTime();
 
   await schedule.update({
     body,
+    timezone,
     sendAt:
       sendAt || businessDaysChanged
-        ? businessSendAt(effectiveSendAt, businessDaysOnly)
+        ? businessSendAt(effectiveSendAt, businessDaysOnly, timezone)
         : undefined,
     sentAt,
     contactId: recipientId,
@@ -186,8 +195,7 @@ const UpdateUserService = async ({
     routingMode,
     userId: ownerId,
     recurrence,
-    recurrenceEndAt:
-      repeats && recurrenceEndAt ? new Date(recurrenceEndAt) : null,
+    recurrenceEndAt: endAt,
     recurrenceAnchorAt: repeats
       ? restartSeries
         ? effectiveSendAt
