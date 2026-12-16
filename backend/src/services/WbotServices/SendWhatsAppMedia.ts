@@ -160,10 +160,8 @@ export const sendWhatsappFile = async (
 
     return sentMessage;
   } catch (error) {
-    logger.error({ message: error.message }, "Error sending WhatsApp message");
-    throw new AppError("ERR_SENDING_WAPP_MSG");
-  } finally {
     // A connection error can happen before the adapter reads the file.
+    // On success the adapter owns the stream until it has consumed it.
     Object.values(options).forEach(value => {
       if (
         value &&
@@ -173,6 +171,8 @@ export const sendWhatsappFile = async (
       )
         value.stream.destroy();
     });
+    logger.error({ message: error.message }, "Error sending WhatsApp message");
+    throw new AppError("ERR_SENDING_WAPP_MSG");
   }
 };
 
