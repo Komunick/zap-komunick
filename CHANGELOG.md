@@ -108,6 +108,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Conversa iniciada pelo próprio atendente podia não aparecer na lista dele: o aviso em tempo real só chegava aos
+  administradores. Enquanto nenhuma mensagem fosse enviada ou recebida, sair da conversa obrigava a pesquisar o cliente
+  de novo. Agora ela entra na lista do responsável assim que é aberta (RF-028).
 - Ao anexar um arquivo com a tela em zoom (ou em notebook de tela baixa), a prévia empurrava a barra de **enviar** e
   **cancelar** para fora da tela e o arquivo não podia ser enviado. Agora a prévia encolhe para caber, a conversa e a
   faixa de painéis cedem o espaço enquanto o arquivo espera, e a barra fica inteira na tela (medido até 200% de zoom

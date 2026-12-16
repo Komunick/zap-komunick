@@ -974,6 +974,8 @@ carteira), pausado ou em outra fila dela, ele bloqueava.
 - Se o atendimento da pessoa está numa fila que ela não tem mais (e ela não é administradora), ele não é aberto por
   esse caminho: o aviso diz onde ele está, como em RF-026.
 - Atendimento com outra pessoa continua bloqueando, com o aviso de RF-026.
+- A conversa iniciada entra na hora na lista do responsável, mesmo sem nenhuma mensagem enviada ou recebida
+  (correção de 16/12/2026: o aviso em tempo real só chegava aos administradores).
 
 **Cenário de sucesso:**
 
