@@ -187,6 +187,11 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   Ao transferir um atendimento, a notificação é retirada da fila de origem.
 - Quando um WhatsApp atende uma única fila, a primeira mensagem recebida já fica registrada nela. Se o atendimento
   existente estiver em uma fila incompatível, a entrada corrige o vínculo antes de registrar a nova mensagem.
+- Agendamentos aguardam o anexo, mantêm o nome do documento separado da legenda e respeitam o fuso escolhido
+  no horário inicial, nas repetições e nos dias úteis. O texto de um áudio segue em mensagem complementar.
+- Uma interrupção da fila não interrompe a série. O próximo envio futuro continua sem repetir horários vencidos.
+  A edição preserva a preferência de salvar a mensagem. Uma ocorrência que falhou antes do envio pode ser
+  reagendada uma vez por tentativa, com horário futuro e sem criar uma segunda série.
 - Agendamentos usam o WhatsApp da fila selecionada ou o canal do atendimento de origem. Se o canal
   não estiver disponível ou o agendamento antigo tiver origem ambígua, o envio fica com erro.
 - Mensagens automáticas da fila só saem por um WhatsApp vinculado a ela. O sistema recusa
