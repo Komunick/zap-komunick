@@ -8,6 +8,7 @@ import {
   AutoIncrement,
   DataType,
   BelongsTo,
+  Default,
   ForeignKey
 } from "sequelize-typescript";
 import Company from "./Company";
@@ -40,6 +41,11 @@ class Announcement extends Model<Announcement> {
 
   @Column
   status: boolean;
+
+  // Zap Komunick: opens on the screen of every user, once each (RF-042)
+  @Default(false)
+  @Column
+  popup: boolean;
 
   @CreatedAt
   createdAt: Date;

@@ -8,6 +8,7 @@ interface Data {
   text: string;
   status: boolean;
   companyId: number;
+  popup?: boolean;
 }
 
 const UpdateService = async (data: Data): Promise<Announcement> => {

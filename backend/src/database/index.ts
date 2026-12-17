@@ -31,6 +31,7 @@ import CampaignSetting from "../models/CampaignSetting";
 import BaileysContact from "../models/BaileysContact";
 import CampaignShipping from "../models/CampaignShipping";
 import Announcement from "../models/Announcement";
+import AnnouncementRead from "../models/AnnouncementRead";
 import Chat from "../models/Chat";
 import ChatUser from "../models/ChatUser";
 import ChatMessage from "../models/ChatMessage";
@@ -97,6 +98,7 @@ const models = [
   BaileysKeys,
   CampaignShipping,
   Announcement,
+  AnnouncementRead,
   Chat,
   ChatUser,
   ChatMessage,

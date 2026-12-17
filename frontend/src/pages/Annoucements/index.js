@@ -140,7 +140,7 @@ const Announcements = () => {
   const fetchAnnouncements = async () => {
     try {
       const { data } = await api.get("/announcements/", {
-        params: { searchParam, pageNumber }
+        params: { searchParam, pageNumber, includeInactive: true }
       });
       dispatch({ type: "LOAD_ANNOUNCEMENTS", payload: data.records });
       setHasMore(data.hasMore);
@@ -211,7 +211,7 @@ const Announcements = () => {
         title={
           deletingAnnouncement &&
           `${i18n.t("announcements.confirmationModal.deleteTitle")} ${
-            deletingAnnouncement.name
+            deletingAnnouncement.title
           }?`
         }
         open={confirmModalOpen}
@@ -288,6 +288,9 @@ const Announcements = () => {
                 {i18n.t("announcements.table.status")}
               </TableCell>
               <TableCell align="center">
+                {i18n.t("announcementPopup.column")}
+              </TableCell>
+              <TableCell align="center">
                 {i18n.t("announcements.table.actions")}
               </TableCell>
             </TableRow>
@@ -305,6 +308,11 @@ const Announcements = () => {
                   </TableCell>
                   <TableCell align="center">
                     {announcement.status ? "ativo" : "inativo"}
+                  </TableCell>
+                  <TableCell align="center">
+                    {announcement.popup
+                      ? i18n.t("announcementPopup.yes")
+                      : i18n.t("announcementPopup.no")}
                   </TableCell>
                   <TableCell align="center">
                     <IconButton
@@ -326,7 +334,7 @@ const Announcements = () => {
                   </TableCell>
                 </TableRow>
               ))}
-              {loading && <TableRowSkeleton columns={5} />}
+              {loading && <TableRowSkeleton columns={6} />}
             </>
           </TableBody>
         </Table>

@@ -5787,3 +5787,64 @@ const conversationSearchMessages = {
   target.conversationSearch = conversationSearch;
   target.backendErrors.ERR_SEARCH_TERM_TOO_SHORT = tooShort;
 });
+
+// Zap Komunick: announcements in a pop-up for every user (RF-042)
+const announcementPopupMessages = {
+  pt: {
+    announcementPopup: {
+      confirm: "Entendi",
+      oneMore: "Há mais 1 aviso",
+      more: "Há mais {{total}} avisos",
+      option: "Mostrar em pop-up para todos os usuários",
+      optionHelp:
+        "Abre uma vez na tela de cada usuário, em todas as empresas: na hora para quem está online e na próxima entrada para os demais.",
+      optionHelpEdit:
+        "Quem já clicou em Entendi não vê o aviso de novo. Para avisar todos outra vez, crie um novo informativo.",
+      column: "Pop-up",
+      yes: "Sim",
+      no: "Não"
+    },
+    announcements: {
+      table: { title: "Título" },
+      dialog: { form: { title: "Título" } }
+    }
+  },
+  en: {
+    announcementPopup: {
+      confirm: "Got it",
+      oneMore: "1 more announcement",
+      more: "{{total}} more announcements",
+      option: "Show as a pop-up to all users",
+      optionHelp:
+        "Opens once on each user's screen, in every company: right away for those online and on the next visit for the others.",
+      optionHelpEdit:
+        "Whoever already clicked Got it does not see it again. To notify everyone once more, create a new announcement.",
+      column: "Pop-up",
+      yes: "Yes",
+      no: "No"
+    }
+  },
+  es: {
+    announcementPopup: {
+      confirm: "Entendido",
+      oneMore: "Hay 1 aviso más",
+      more: "Hay {{total}} avisos más",
+      option: "Mostrar en una ventana a todos los usuarios",
+      optionHelp:
+        "Se abre una vez en la pantalla de cada usuario, en todas las empresas: al instante para quien está en línea y en la próxima entrada para los demás.",
+      optionHelpEdit:
+        "Quien ya hizo clic en Entendido no vuelve a ver el aviso. Para avisar a todos otra vez, crea un aviso nuevo.",
+      column: "Ventana",
+      yes: "Sí",
+      no: "No"
+    }
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  Object.assign(target, announcementPopupMessages[language]);
+});
