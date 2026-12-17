@@ -7,9 +7,11 @@ import clsx from "clsx";
 import { IconButton, Paper, Tooltip, makeStyles } from "@material-ui/core";
 import ChevronLeftIcon from "@material-ui/icons/ChevronLeft";
 import ChevronRightIcon from "@material-ui/icons/ChevronRight";
+import SearchIcon from "@material-ui/icons/Search";
 import useMediaQuery from "@material-ui/core/useMediaQuery";
 
 import ContactDrawer from "../ContactDrawer";
+import ConversationSearch from "../ConversationSearch";
 import CustomerPanel from "../CustomerPanel";
 import MessageInput from "../MessageInputCustom/";
 import TicketHeader from "../TicketHeader";
@@ -155,6 +157,9 @@ const Ticket = () => {
   // Zap Komunick: on wide screens the customer panel is fixed beside the
   // conversation; below that the contact drawer keeps opening on click
   const wide = useMediaQuery("(min-width:1400px)");
+  // On a phone the buttons of the header already do not fit: the search goes
+  // to the line below, beside "Arquivos"
+  const narrow = useMediaQuery("(max-width:599px)");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [contact, setContact] = useState({});
@@ -167,6 +172,10 @@ const Ticket = () => {
   const [dropRequest, setDropRequest] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [mediaPreviewOpen, setMediaPreviewOpen] = useState(false);
+  // Zap Komunick (RF-041): search inside the conversation and the message it
+  // asks the conversation to show
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [focusTarget, setFocusTarget] = useState(null);
   const dragDepth = useRef(0);
   const { getSetting } = useSettings();
 
@@ -183,6 +192,8 @@ const Ticket = () => {
   // A drop belongs to the ticket on screen when it happened.
   useEffect(() => {
     setDropRequest(null);
+    setSearchOpen(false);
+    setFocusTarget(null);
   }, [ticketId]);
 
   const changePanelCollapsed = collapsed => {
@@ -331,6 +342,8 @@ const Ticket = () => {
     setDrawerOpen(false);
   };
 
+  const toggleSearch = () => setSearchOpen(current => !current);
+
   const renderTicketInfo = () => {
     if (ticket.user !== undefined) {
       return (
@@ -391,6 +404,7 @@ const Ticket = () => {
           }
           attachmentContextReady={attachmentContextReady}
           attachmentContextKey={attachmentContextKey}
+          focusTarget={focusTarget}
         ></MessagesList>
         {!loading &&
           Number.isSafeInteger(Number(ticket.id)) &&
@@ -429,7 +443,12 @@ const Ticket = () => {
         ></div>
         <TicketHeader loading={loading}>
           {renderTicketInfo()}
-          <TicketActionButtons ticket={ticket} showTabGroups={showTabGroups} />
+          <TicketActionButtons
+            ticket={ticket}
+            showTabGroups={showTabGroups}
+            searchOpen={searchOpen}
+            onToggleSearch={narrow ? undefined : toggleSearch}
+          />
           {wide && (
             <Tooltip
               title={i18n.t(
@@ -459,6 +478,17 @@ const Ticket = () => {
         >
           {attachmentContextReady && (
             <div className={classes.attachmentToolbar}>
+              {narrow && (
+                <IconButton
+                  size="small"
+                  aria-label={i18n.t("conversationSearch.open")}
+                  aria-expanded={searchOpen}
+                  color={searchOpen ? "primary" : "default"}
+                  onClick={toggleSearch}
+                >
+                  <SearchIcon />
+                </IconButton>
+              )}
               <AttachmentsPanel
                 ticketId={ticket.id}
                 contextKey={attachmentContextKey}
@@ -491,6 +521,16 @@ const Ticket = () => {
             ticketId={ticket?.id}
           />
         </Paper>
+        {searchOpen && attachmentContextReady && (
+          <ConversationSearch
+            key={ticket.id}
+            ticketId={ticket.id}
+            // a new object each time: choosing the same result again shows it
+            // again
+            onSelect={message => setFocusTarget({ ...message })}
+            onClose={() => setSearchOpen(false)}
+          />
+        )}
         <ReplyMessageProvider>
           <EditMessageProvider>{renderMessagesList()}</EditMessageProvider>
         </ReplyMessageProvider>

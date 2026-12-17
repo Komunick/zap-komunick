@@ -6,6 +6,11 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Buscar dentro da conversa** (RF-041): a lupa ao lado da seta de retornar procura uma palavra ou uma frase em todo o
+  histórico que a pessoa pode ler naquela conversa, sem diferenciar maiúsculas e acentos. Os resultados mostram data,
+  autor e o trecho; clicar leva até a mensagem, mesmo antiga, e a destaca. Sem migração. Em janelas de cerca de 1024 px,
+  o nome do cliente no cabeçalho passa a encolher, e os botões **Finalizar** e de opções deixam de ser cortados.
+
 - **WhatsApp pela API oficial da Meta** (RF-036): ao criar uma conexão, o administrador escolhe "API oficial da Meta" e,
   depois de salvar, informa o ID do número, o ID da conta do WhatsApp Business e o token. O servidor confere o número
   com a Meta e inscreve o app na conta antes de gravar; o token fica cifrado e não volta para a tela. A Meta entrega as
