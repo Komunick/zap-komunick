@@ -83,6 +83,10 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Alterado
 
+- **Conversa aberta antes de aceitar** (RF-039): em Atendimentos → Aguardando, clicar no atendimento abre a conversa com
+  o histórico do cliente, inclusive o de atendimentos já finalizados. A janela de prévia, que mostrava só o atendimento
+  atual, saiu. Abrir não aceita nem marca como lido; para responder, o atendente clica em **Aceitar conversa**, no
+  topo, ao lado do painel do contato. Se um colega aceitar antes, o sistema avisa e não troca o atendente.
 - Quem liga para o número da empresa não recebe mais a resposta automática "Voice and video calls are disabled for this
   WhatsApp account…", que saía em inglês. Em **Configurações**, a opção **Chamadas de Voz e Vídeo** agora só decide se
   a chamada perdida é anotada no atendimento aberto.
@@ -123,15 +127,14 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 - A consulta de um atendimento começa ao abrir a conversa, sem a espera fixa de 500 ms.
 - A abertura do SuperChat ganha fundo mais suave e uma barra de carregamento discreta. A assinatura oficial
   “Powered by Komunick” sai da logo e passa para o rodapé.
-- Em Atendimentos → Aguardando, **Ver prévia da mensagem** mostra a conversa inteira do atendimento, com
-  rolagem, das mensagens do cliente às respostas automáticas. A prévia só lê: o atendimento continua aguardando
-  até alguém clicar em **Aceitar e abrir**.
 - O download de mídia recebida pelo WhatsApp junta os pedaços uma única vez no fim, em vez de copiar o acumulado
   a cada pedaço. Em um arquivo de 15 MiB, o custo de CPU cai de cerca de 1,9 s para poucos milissegundos, sem
   mudar o arquivo salvo nem o limite de velocidade.
 
 ### Corrigido
 
+- A busca de conversas antigas ficava escondida: era a última aba de uma linha mais larga que a lista, e "Resolvidos"
+  aparecia cortado. Agora o campo de busca fica sempre no topo da lista e as visões cabem na largura (RF-040).
 - Conversa iniciada pelo próprio atendente podia não aparecer na lista dele: o aviso em tempo real só chegava aos
   administradores. Enquanto nenhuma mensagem fosse enviada ou recebida, sair da conversa obrigava a pesquisar o cliente
   de novo. Agora ela entra na lista do responsável assim que é aberta (RF-028).

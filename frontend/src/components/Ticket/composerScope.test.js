@@ -32,10 +32,11 @@ jest.mock("../CustomerPanel", () => () => null);
 jest.mock("../TicketHeader", () => ({ children }) => <div>{children}</div>);
 jest.mock("../TicketInfo", () => () => null);
 jest.mock("../TicketActionButtonsCustom", () => () => null);
-jest.mock("../MessagesList", () => ({ attachmentContextReady }) => (
+jest.mock("../MessagesList", () => ({ attachmentContextReady, markAsRead }) => (
   <div
     data-testid="attachment-context"
     data-ready={String(attachmentContextReady)}
+    data-mark-as-read={String(markAsRead)}
   />
 ));
 jest.mock("../AttachmentsPanel", () => ({ ticketId }) => (
@@ -178,3 +179,23 @@ test("an old ticket response cannot replace the next loaded conversation", async
     "302"
   );
 });
+
+// Zap Komunick: docs/PRD.md, RF-039.
+test.each([
+  ["pending", "false"],
+  ["open", "true"],
+  ["closed", "true"]
+])(
+  "a %s conversation is loaded with markAsRead=%s",
+  async (status, markAsRead) => {
+    api.get.mockResolvedValueOnce({
+      data: { ...row(301, "fixture-a"), status }
+    });
+    render(<Ticket />);
+    await screen.findByTestId("composer");
+    expect(screen.getByTestId("attachment-context")).toHaveAttribute(
+      "data-mark-as-read",
+      markAsRead
+    );
+  }
+);

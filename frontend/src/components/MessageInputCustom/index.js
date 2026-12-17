@@ -453,7 +453,8 @@ const CustomInput = props => {
     handleInputPaste,
     handleChangeMedias,
     handlePresenceUpdate,
-    disableOption
+    disableOption,
+    waitingAccept
   } = props;
   const classes = useStyles();
   const [quickMessages, setQuickMessages] = useState([]);
@@ -536,6 +537,9 @@ const CustomInput = props => {
     }
     if (ticketStatus === "open") {
       return i18n.t("messagesInput.placeholderOpen");
+    }
+    if (waitingAccept) {
+      return i18n.t("ticketAccept.placeholder");
     }
     return i18n.t("messagesInput.placeholderClosed");
   };
@@ -963,6 +967,9 @@ const MessageInputCustom = props => {
     useContext(ReplyMessageContext);
   const { setEditingMessage, editingMessage } = useContext(EditMessageContext);
   const { user } = useContext(AuthContext);
+  // Zap Komunick (RF-039): a waiting ticket can be read by anyone of the
+  // sector; only who accepts it answers. Groups keep answering as before.
+  const waitingAccept = ticketStatus === "pending" && !ticket.isGroup;
   assistantComposer.current = {
     ticketId,
     blocked:
@@ -972,7 +979,8 @@ const MessageInputCustom = props => {
       !!replyingMessage ||
       !!editingMessage ||
       ticketStatus === "closed" ||
-      ticketStatus === "paused"
+      ticketStatus === "paused" ||
+      waitingAccept
   };
 
   const useAssistantDraft = (text, sourceTicketId) => {
@@ -1275,6 +1283,7 @@ const MessageInputCustom = props => {
     recording ||
     ticketStatus === "closed" ||
     ticketStatus === "paused" ||
+    waitingAccept ||
     officialWindowClosed;
 
   // Zap Komunick: files dropped on the conversation or on this field follow
@@ -1439,6 +1448,7 @@ const MessageInputCustom = props => {
             handleChangeMedias={handleChangeMedias}
             handlePresenceUpdate={handlePresenceUpdate}
             disableOption={disableOption}
+            waitingAccept={waitingAccept}
           />
 
           <ActionButtons

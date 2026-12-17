@@ -337,8 +337,8 @@ referências do Dribbble (painéis de atendimento e CRMs de 2025 e 2026).
 - No desktop, passar o mouse sobre o trilho recolhido abre o menu imediatamente, sem clique ou espera adicional.
   O menu permanece aberto ao navegar pelos itens ou sair da área; botão, teclado e preferência salva continuam
   controlando o recolhimento. Toque e gaveta do celular mantêm o comportamento existente.
-- Atendimentos: uma linha de visões com contadores (em atendimento ou meus, aguardando, pausados, resolvidos) mais a
-  busca; filas como chips que o usuário liga e desliga (sempre fica ao menos uma); cada atendimento em uma linha enxuta;
+- Atendimentos: campo de busca sempre visível no topo da lista (RF-040); abaixo, uma linha de visões com contadores (em
+  atendimento ou meus, aguardando, pausados, resolvidos); filas como chips que o usuário liga e desliga (sempre fica ao menos uma); cada atendimento em uma linha enxuta;
   em telas de 1400 px ou mais, painel do cliente fixo à direita da conversa (carteira, fila, atendente, SLA, etiquetas,
   notas e edição do contato); abaixo disso, o contato continua abrindo numa gaveta.
 - Menu lateral legível: itens de 48 px, ícones de 26 px, texto de 15,5 px e títulos de seção de 12,5 px; largura de 264 px
@@ -1292,6 +1292,44 @@ quando o administrador a importa em Contatos,
 então 96 contatos são cadastrados com o 55 na frente do número e a empresa nas informações extras, e a janela de
 resultado diz "96 contato(s) cadastrado(s)", "3 já existia(m)" e "1 sem número válido", com o número da linha de cada
 um dos 4.
+
+### RF-039 — Abrir a conversa antes de aceitar
+
+**Pedido (16/12/2026):** "o preview das conversas não mostra todas as conversas anteriores após finalizar a conversa e
+reabrir, remova o botão de preview de tela e deixe o usuário acessar a conversa antes de aceitar". A prévia lia só o
+atendimento atual; quem volta depois de uma finalização ganha um atendimento novo, e o histórico ficava de fora.
+
+**Regras importantes:**
+- Em **Aguardando**, clicar no atendimento abre a conversa, com o histórico do cliente nas mesmas regras de acesso de
+  qualquer outra conversa (RF-017 e RF-027). O botão e a janela de prévia deixam de existir.
+- Abrir não aceita: o atendimento continua aguardando, sem atendente, disponível para os colegas do setor.
+- Abrir também não marca como lido: o cliente não recebe os tiques azuis e o contador de não lidas fica como estava.
+  Os dois acontecem no aceite.
+- Enquanto a conversa aguarda, o campo de resposta, os anexos, o áudio e os assistentes ficam desligados, com o aviso
+  "Aceite a conversa para responder.". Grupos seguem como antes, sem etapa de aceite para responder.
+- O botão **Aceitar conversa** fica no topo da conversa, ao lado do botão que abre e recolhe o painel do contato, em
+  qualquer largura de tela. O aceite rápido (✓) continua na lista.
+- Se um colega aceitar primeiro, o segundo aceite é recusado com aviso e o atendimento não troca de mão.
+
+**Cenário de sucesso:**
+
+Dado um cliente com um atendimento finalizado ontem que escreveu de novo hoje,
+quando o atendente clica nesse atendimento em Aguardando,
+então vê as mensagens de ontem e de hoje, sem que o cliente receba a confirmação de leitura; ao clicar em **Aceitar
+conversa**, o atendimento passa para ele e o campo de resposta é liberado.
+
+### RF-040 — Busca de conversas sempre visível
+
+**Pedido (16/12/2026, chamado de suporte):** uma atendente não encontrava onde pesquisar conversas antigas. A busca
+existia, mas era a última aba de uma linha que rola sem setas: a lista mostra 362 px e as abas ocupavam 452 px, então a
+lupa ficava inteira fora da tela.
+
+**Regras importantes:**
+- O campo **Buscar atendimento e mensagens** fica sempre no topo da lista, acima das visões. Procura por nome, número
+  e texto das mensagens, inclusive de atendimentos finalizados, dentro dos setores do usuário.
+- Clicar no campo ou digitar abre os resultados. O **X** limpa a busca e volta para a visão de antes; escolher uma visão
+  também sai da busca.
+- As visões cabem na largura da lista. Quando não couberem (aba de grupos ligada, contadores longos), aparecem setas.
 
 ## 4. Restrições e cuidados
 

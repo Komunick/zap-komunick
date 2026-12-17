@@ -26,7 +26,6 @@ import { v4 as uuidv4 } from "uuid";
 import AndroidIcon from "@material-ui/icons/Android";
 import VisibilityIcon from "@material-ui/icons/Visibility";
 import TicketMessagesDialog from "../TicketMessagesDialog";
-import TicketPreviewDialog from "../TicketPreviewDialog";
 import CloseTicketModal from "../CloseTicketModal";
 import DoneIcon from "@material-ui/icons/Done";
 import ClearOutlinedIcon from "@material-ui/icons/ClearOutlined";
@@ -35,7 +34,6 @@ import { getInitials } from "../../helpers/getInitials";
 import { BulkSelectionContext } from "../TicketsBulk";
 import CheckIcon from "@material-ui/icons/Check";
 import LocalOfferOutlinedIcon from "@material-ui/icons/LocalOfferOutlined";
-import SubjectIcon from "@material-ui/icons/Subject";
 import { TagPickerPopover } from "../TagPicker";
 import pastRelativeDate from "../../helpers/pastRelativeDate";
 
@@ -66,10 +64,6 @@ const useStyles = makeStyles(theme => ({
       backgroundColor: theme.komunick.selectedRow,
       boxShadow: `inset 0 0 0 2px ${theme.komunick.accent}`
     }
-  },
-
-  pendingTicket: {
-    cursor: "unset"
   },
 
   noTicketsDiv: {
@@ -264,11 +258,6 @@ const useStyles = makeStyles(theme => ({
     minWidth: 0,
     fontSize: 13
   },
-  rowMessagePreviewButton: {
-    flexShrink: 0,
-    padding: 5,
-    fontSize: 16
-  },
   rowUnread: {
     flex: "none",
     minWidth: 20,
@@ -384,7 +373,6 @@ const TicketListItemCustom = ({
   const [whatsAppName, setWhatsAppName] = useState(null);
 
   const [openTicketMessageDialog, setOpenTicketMessageDialog] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   const { ticketId } = useParams();
@@ -461,8 +449,7 @@ const TicketListItemCustom = ({
   const [tagAnchor, setTagAnchor] = useState(null);
 
   const showActions = groupActionButtons || !ticket.isGroup;
-  const canPreview = ticket.status === "pending" && !selecting;
-  const canAccept = canPreview && showActions;
+  const canAccept = ticket.status === "pending" && !selecting && showActions;
   const canClose =
     ["open", "pending"].includes(ticket.status) &&
     (showActions || ticket.status === "open");
@@ -484,14 +471,6 @@ const TicketListItemCustom = ({
         handleClose={() => setOpenTicketMessageDialog(false)}
         ticketId={ticket.id}
       ></TicketMessagesDialog>
-      {previewOpen && canPreview && (
-        <TicketPreviewDialog
-          ticket={ticket}
-          onClose={() => setPreviewOpen(false)}
-          onAccept={canAccept ? () => handleAcceptTicket(ticket.id) : undefined}
-          accepting={accepting}
-        />
-      )}
       <CloseTicketModal
         open={closeModalOpen}
         onClose={() => setCloseModalOpen(false)}
@@ -514,10 +493,8 @@ const TicketListItemCustom = ({
             bulk.toggle(ticket.id);
             return;
           }
-          if (canAccept) {
-            setPreviewOpen(true);
-            return;
-          }
+          // Zap Komunick (RF-039): a waiting ticket opens like any other;
+          // only the accept button takes it.
           handleSelectTicket(ticket);
         }}
         aria-pressed={selecting ? checked : undefined}
@@ -528,9 +505,7 @@ const TicketListItemCustom = ({
             : !!ticketId &&
               (ticketId === ticket.uuid || +ticketId === ticket.id)
         }
-        className={clsx(classes.ticket, classes.row, {
-          [classes.pendingTicket]: ticket.status === "pending"
-        })}
+        className={clsx(classes.ticket, classes.row)}
       >
         {selecting ? (
           <span
@@ -598,21 +573,6 @@ const TicketListItemCustom = ({
               )}
             </Typography>
             {unread > 0 && <span className={classes.rowUnread}>{unread}</span>}
-            {canPreview && (
-              <Tooltip title={i18n.t("ticketPreview.action")}>
-                <IconButton
-                  size="small"
-                  aria-label={i18n.t("ticketPreview.action")}
-                  className={classes.rowMessagePreviewButton}
-                  onClick={event => {
-                    event.stopPropagation();
-                    setPreviewOpen(true);
-                  }}
-                >
-                  <SubjectIcon fontSize="inherit" />
-                </IconButton>
-              </Tooltip>
-            )}
           </div>
           <div className={classes.rowBottom}>
             <span className={classes.rowQueue}>
