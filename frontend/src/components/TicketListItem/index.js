@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useContext } from "react";
 
 import { useHistory, useParams } from "react-router-dom";
 import { parseISO, format, isSameDay } from "date-fns";
-import clsx from "clsx";
 
 import { makeStyles } from "@material-ui/core/styles";
 import { green } from "@material-ui/core/colors";
@@ -13,15 +12,12 @@ import Typography from "@material-ui/core/Typography";
 import Avatar from "@material-ui/core/Avatar";
 import Divider from "@material-ui/core/Divider";
 import Badge from "@material-ui/core/Badge";
-import IconButton from "@material-ui/core/IconButton";
-import SubjectIcon from "@material-ui/icons/Subject";
 
 import { i18n } from "../../translate/i18n";
 import { formatWhatsappContactName } from "../../helpers/formatWhatsappDisplay";
 
 import api from "../../services/api";
 import ButtonWithSpinner from "../ButtonWithSpinner";
-import TicketPreviewDialog from "../TicketPreviewDialog";
 import WhatsMarked from "react-whatsmarked";
 import { Tooltip } from "@material-ui/core";
 import { AuthContext } from "../../context/Auth/AuthContext";
@@ -31,10 +27,6 @@ import { isWaitingForSector } from "../../helpers/generalTriage";
 const useStyles = makeStyles(theme => ({
   ticket: {
     position: "relative"
-  },
-
-  pendingTicket: {
-    cursor: "unset"
   },
 
   noTicketsDiv: {
@@ -101,10 +93,6 @@ const useStyles = makeStyles(theme => ({
     alignSelf: "center",
     marginLeft: 12
   },
-  previewButton: {
-    flexShrink: 0,
-    marginLeft: 4
-  },
 
   ticketQueueColor: {
     flex: "none",
@@ -120,12 +108,11 @@ const TicketListItem = ({ ticket, groupActionButtons }) => {
   const classes = useStyles();
   const history = useHistory();
   const [loading, setLoading] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const { ticketId } = useParams();
   const isMounted = useRef(true);
   const { user } = useContext(AuthContext);
-  const canPreview = ticket.status === "pending";
-  const canAccept = canPreview && (groupActionButtons || !ticket.isGroup);
+  const canAccept =
+    ticket.status === "pending" && (groupActionButtons || !ticket.isGroup);
 
   useEffect(() => {
     return () => {
@@ -156,28 +143,12 @@ const TicketListItem = ({ ticket, groupActionButtons }) => {
 
   return (
     <React.Fragment key={ticket.id}>
-      {previewOpen && canPreview && (
-        <TicketPreviewDialog
-          ticket={ticket}
-          onClose={() => setPreviewOpen(false)}
-          onAccept={canAccept ? handleAcceptTicket : undefined}
-          accepting={loading}
-        />
-      )}
       <ListItem
         dense
         button
-        onClick={() => {
-          if (canAccept) {
-            setPreviewOpen(true);
-            return;
-          }
-          handleSelectTicket(ticket);
-        }}
+        onClick={() => handleSelectTicket(ticket)}
         selected={ticketId && +ticketId === ticket.id}
-        className={clsx(classes.ticket, {
-          [classes.pendingTicket]: ticket.status === "pending"
-        })}
+        className={classes.ticket}
       >
         <Tooltip
           arrow
@@ -262,21 +233,6 @@ const TicketListItem = ({ ticket, groupActionButtons }) => {
             </span>
           }
         />
-        {canPreview && (
-          <Tooltip title={i18n.t("ticketPreview.action")}>
-            <IconButton
-              size="small"
-              aria-label={i18n.t("ticketPreview.action")}
-              className={classes.previewButton}
-              onClick={event => {
-                event.stopPropagation();
-                setPreviewOpen(true);
-              }}
-            >
-              <SubjectIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        )}
         {canAccept && (
           <ButtonWithSpinner
             color="primary"

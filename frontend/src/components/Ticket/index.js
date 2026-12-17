@@ -384,7 +384,11 @@ const Ticket = () => {
           ticket={ticket}
           ticketId={ticket.id}
           isGroup={ticket.isGroup}
-          markAsRead={true}
+          // Zap Komunick (RF-039): reading a waiting ticket sends no read
+          // receipt and keeps its unread count; accepting it does both.
+          markAsRead={
+            ticket.status !== "pending" || (showTabGroups && ticket.isGroup)
+          }
           attachmentContextReady={attachmentContextReady}
           attachmentContextKey={attachmentContextKey}
         ></MessagesList>

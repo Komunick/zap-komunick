@@ -8,6 +8,8 @@ import SearchIcon from "@material-ui/icons/Search";
 import InputBase from "@material-ui/core/InputBase";
 import Tabs from "@material-ui/core/Tabs";
 import Tab from "@material-ui/core/Tab";
+import IconButton from "@material-ui/core/IconButton";
+import CloseIcon from "@material-ui/icons/Close";
 
 import FormControlLabel from "@material-ui/core/FormControlLabel";
 import Switch from "@material-ui/core/Switch";
@@ -101,23 +103,23 @@ const useStyles = makeStyles(theme => ({
     "& .MuiTab-root": {
       minWidth: 0,
       minHeight: 44,
-      padding: "6px 12px",
+      padding: "6px 7px",
       textTransform: "none",
       fontWeight: 600,
-      fontSize: 14,
+      fontSize: 13,
       color: theme.palette.text.secondary
     },
     "& .Mui-selected": {
       color: theme.palette.text.primary
     },
+    // Arrows show only when the views do not fit (groups on, long counts)
+    "& .MuiTabScrollButton-root": {
+      width: 24
+    },
     "& .MuiTabs-indicator": {
       height: 2,
       backgroundColor: theme.komunick.accent
     }
-  },
-  visionSearch: {
-    minWidth: 44,
-    marginLeft: "auto"
   },
   count: {
     marginLeft: 6,
@@ -207,26 +209,38 @@ const useStyles = makeStyles(theme => ({
     padding: theme.spacing(1)
   },
 
-  serachInputWrapper: {
-    flex: 1,
-    // background: "#fff",
+  listHead: {
+    flex: "none"
+  },
+  // Zap Komunick: the search is always on screen, above the views. As the
+  // last tab it was pushed out of the list, which is 380 px wide.
+  searchBox: {
+    flex: "none",
     display: "flex",
-    borderRadius: 40,
-    padding: 4,
-    marginRight: theme.spacing(1)
+    alignItems: "center",
+    height: 40,
+    margin: theme.spacing(1, 1, 0.5),
+    padding: "0 4px 0 12px",
+    borderRadius: 10,
+    border: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.komunick.subtle,
+    "&:focus-within": {
+      borderColor: theme.komunick.accent
+    }
   },
-
   searchIcon: {
-    color: "grey",
-    marginLeft: 6,
-    marginRight: 6,
-    alignSelf: "center"
+    flex: "none",
+    marginRight: 8,
+    color: theme.palette.text.secondary
   },
-
   searchInput: {
     flex: 1,
-    border: "none",
-    borderRadius: 30
+    minWidth: 0,
+    fontSize: 14,
+    // The browser's own clear button would sit beside ours
+    "& input::-webkit-search-cancel-button": {
+      display: "none"
+    }
   },
 
   // Zap Komunick: the count sits after the label, not over its last letters
@@ -262,12 +276,13 @@ const TicketsManagerTabs = () => {
   const classes = useStyles();
   const history = useHistory();
 
+  const [searchText, setSearchText] = useState("");
   const [searchParam, setSearchParam] = useState("");
+  const searchTimeout = useRef();
   const [tab, setTab] = useState("open");
   const [tabOpen, setTabOpen] = useState("open");
   const [newTicketModalOpen, setNewTicketModalOpen] = useState(false);
   const [showAllTickets, setShowAllTickets] = useState(false);
-  const searchInputRef = useRef();
   const { user } = useContext(AuthContext);
   const { profile } = user;
 
@@ -300,25 +315,46 @@ const TicketsManagerTabs = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (tab === "search") {
-      searchInputRef.current.focus();
-    }
-  }, [tab]);
+  useEffect(() => () => clearTimeout(searchTimeout.current), []);
 
-  let searchTimeout;
+  // Zap Komunick: the search view opens on a click or when typing, not on
+  // focus, so that going through the page with Tab does not change the list.
+  // `viewBeforeSearch` is where the close button goes back to.
+  const viewBeforeSearch = useRef("open");
+  const openSearch = () => {
+    if (tab === "search") return;
+    viewBeforeSearch.current = tab;
+    setTab("search");
+  };
 
   const handleSearch = e => {
-    const searchedTerm = e.target.value.toLowerCase();
+    const { value } = e.target;
+    setSearchText(value);
+    openSearch();
 
-    clearTimeout(searchTimeout);
-
-    searchTimeout = setTimeout(() => {
-      setSearchParam(searchedTerm);
+    clearTimeout(searchTimeout.current);
+    searchTimeout.current = setTimeout(() => {
+      setSearchParam(value.toLowerCase());
     }, 500);
   };
 
+  // The contact and the tags chosen in the search view leave with it: their
+  // fields are unmounted and come back empty.
+  const leaveSearch = nextTab => {
+    clearTimeout(searchTimeout.current);
+    setSearchText("");
+    setSearchParam("");
+    setSelectedContact(null);
+    setSelectedTags([]);
+    setSelectedUsers([]);
+    setTab(nextTab);
+  };
+
   const handleChangeTab = (e, newValue) => {
+    if (tab === "search") {
+      leaveSearch(newValue);
+      return;
+    }
     setTab(newValue);
   };
 
@@ -359,7 +395,7 @@ const TicketsManagerTabs = () => {
 
   const handleChangeView = (e, newValue) => {
     if (newValue === "mine" || newValue === "waiting") {
-      setTab("open");
+      handleChangeTab(e, "open");
       setTabOpen(newValue === "mine" ? "open" : "pending");
       return;
     }
@@ -428,107 +464,109 @@ const TicketsManagerTabs = () => {
             handleCloseOrOpenTicket(ticket);
           }}
         />
-        <Tabs
-          value={view}
-          onChange={handleChangeView}
-          variant="scrollable"
-          scrollButtons="off"
-          indicatorColor="primary"
-          textColor="primary"
-          className={classes.visions}
-          aria-label={i18n.t("tickets.views.label")}
-          data-tour="tickets:tabs"
-        >
-          <Tab
-            value="mine"
-            label={visionLabel(
-              showAllTickets
-                ? i18n.t("tickets.views.inService")
-                : i18n.t("tickets.views.mine"),
-              openCount
+        <div className={classes.listHead} data-tour="tickets:tabs">
+          <div className={classes.searchBox} role="search">
+            <SearchIcon className={classes.searchIcon} fontSize="small" />
+            <InputBase
+              className={classes.searchInput}
+              placeholder={i18n.t("tickets.search.placeholder")}
+              inputProps={{
+                "aria-label": i18n.t("tickets.search.placeholder")
+              }}
+              type="search"
+              value={searchText}
+              onClick={openSearch}
+              onChange={handleSearch}
+            />
+            {tab === "search" && (
+              <IconButton
+                size="small"
+                aria-label={i18n.t("ticketSearch.close")}
+                onClick={() => leaveSearch(viewBeforeSearch.current)}
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
             )}
-          />
-          <Tab
-            value="waiting"
-            label={visionLabel(
-              i18n.t("tickets.views.waiting"),
-              pendingCount,
-              true
+          </div>
+          <Tabs
+            value={view === "search" ? false : view}
+            onChange={handleChangeView}
+            variant="scrollable"
+            scrollButtons="auto"
+            indicatorColor="primary"
+            textColor="primary"
+            className={classes.visions}
+            aria-label={i18n.t("tickets.views.label")}
+          >
+            <Tab
+              value="mine"
+              label={visionLabel(
+                showAllTickets
+                  ? i18n.t("tickets.views.inService")
+                  : i18n.t("tickets.views.mine"),
+                openCount
+              )}
+            />
+            <Tab
+              value="waiting"
+              label={visionLabel(
+                i18n.t("tickets.views.waiting"),
+                pendingCount,
+                true
+              )}
+            />
+            <Tab value="paused" label={i18n.t("tickets.tabs.paused.title")} />
+            {showTabGroups && (
+              <Tab value="groups" label={i18n.t("tickets.tabs.groups.title")} />
             )}
-          />
-          <Tab value="paused" label={i18n.t("tickets.tabs.paused.title")} />
-          {showTabGroups && (
-            <Tab value="groups" label={i18n.t("tickets.tabs.groups.title")} />
-          )}
-          <Tab value="closed" label={i18n.t("tickets.tabs.closed.title")} />
-          <Tab
-            value="search"
-            className={classes.visionSearch}
-            icon={<SearchIcon fontSize="small" />}
-            aria-label={i18n.t("tickets.tabs.search.title")}
-          />
-        </Tabs>
+            <Tab value="closed" label={i18n.t("tickets.tabs.closed.title")} />
+          </Tabs>
+        </div>
         <Paper
           square
           elevation={0}
           className={classes.ticketOptionsBox}
           data-tour="tickets:actions"
         >
-          {tab === "search" ? (
-            <div className={classes.serachInputWrapper}>
-              <SearchIcon className={classes.searchIcon} />
-              <InputBase
-                className={classes.searchInput}
-                inputRef={searchInputRef}
-                placeholder={i18n.t("tickets.search.placeholder")}
-                type="search"
-                onChange={handleSearch}
-              />
-              <TicketsFilterButton filters={filters} onChange={setFilters} />
-            </div>
-          ) : (
-            <>
-              <Button
-                variant="outlined"
-                color="primary"
-                onClick={() => setNewTicketModalOpen(true)}
-              >
-                {i18n.t("ticketsManager.buttons.newTicket")}
-              </Button>
-              <TicketsFilterButton filters={filters} onChange={setFilters} />
-              {bulkListKey && !selection.selecting && (
-                <Button
-                  size="small"
-                  className={classes.bulkButton}
-                  onClick={selection.start}
-                >
-                  {i18n.t("tickets.bulk.select")}
-                </Button>
-              )}
-              {tab === "open" && (
-                <Can
-                  role={user.profile}
-                  perform="tickets-manager:showall"
-                  yes={() => (
-                    <FormControlLabel
-                      label={i18n.t("tickets.buttons.showAll")}
-                      labelPlacement="start"
-                      control={
-                        <Switch
-                          size="small"
-                          checked={showAllTickets}
-                          onChange={() =>
-                            setShowAllTickets(prevState => !prevState)
-                          }
-                          name="showAllTickets"
-                          color="primary"
-                        />
+          <Button
+            variant="outlined"
+            color="primary"
+            onClick={() => setNewTicketModalOpen(true)}
+          >
+            {i18n.t("ticketsManager.buttons.newTicket")}
+          </Button>
+          <TicketsFilterButton filters={filters} onChange={setFilters} />
+          {bulkListKey && !selection.selecting && (
+            <Button
+              size="small"
+              className={classes.bulkButton}
+              onClick={selection.start}
+            >
+              {i18n.t("tickets.bulk.select")}
+            </Button>
+          )}
+          {tab === "open" && (
+            <Can
+              role={user.profile}
+              perform="tickets-manager:showall"
+              yes={() => (
+                <FormControlLabel
+                  label={i18n.t("tickets.buttons.showAll")}
+                  labelPlacement="start"
+                  control={
+                    <Switch
+                      size="small"
+                      checked={showAllTickets}
+                      onChange={() =>
+                        setShowAllTickets(prevState => !prevState)
                       }
+                      name="showAllTickets"
+                      color="primary"
                     />
-                  )}
+                  }
                 />
               )}
-            </>
+            />
           )}
         </Paper>
         {(user?.queues || []).length > 0 && (

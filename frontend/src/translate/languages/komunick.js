@@ -559,6 +559,7 @@ const pt = {
     basedOnTicketz: "Baseado no Ticketz (código original)"
   },
   tickets: {
+    search: { filterByTags: "Filtrar por etiquetas" },
     filters: {
       button: "Filtros",
       title: "Filtrar atendimentos",
@@ -2066,6 +2067,7 @@ const es = {
     basedOnTicketz: "Basado en Ticketz (código original)"
   },
   tickets: {
+    search: { filterByTags: "Filtrar por etiquetas" },
     filters: {
       button: "Filtros",
       title: "Filtrar atenciones",
@@ -4005,66 +4007,21 @@ en.backendErrors.ERR_TICKET_NOT_PENDING =
 es.backendErrors.ERR_TICKET_NOT_PENDING =
   "Esta conversación ya no está pendiente de aceptación.";
 
-pt.ticketPreview = {
-  action: "Ver prévia da mensagem",
-  title: "Prévia da conversa",
-  accept: "Aceitar e abrir",
-  loading: "Carregando a prévia…",
-  unavailable: "Não foi possível carregar a prévia.",
-  empty: "Ainda não há mensagens neste atendimento.",
-  conversation: "Mensagens do atendimento",
-  sent: "Enviada",
-  truncated: "Mostrando as 500 mensagens mais recentes deste atendimento.",
-  kinds: {
-    text: "Mensagem",
-    image: "Imagem",
-    video: "Vídeo",
-    audio: "Áudio",
-    attachment: "Anexo",
-    contact: "Contato",
-    location: "Localização"
-  }
+pt.ticketAccept = {
+  button: "Aceitar conversa",
+  placeholder: "Aceite a conversa para responder."
 };
-en.ticketPreview = {
-  action: "Preview message",
-  title: "Conversation preview",
-  accept: "Accept and open",
-  loading: "Loading preview…",
-  unavailable: "Could not load the preview.",
-  empty: "This ticket has no messages yet.",
-  conversation: "Ticket messages",
-  sent: "Sent",
-  truncated: "Showing the 500 most recent messages of this ticket.",
-  kinds: {
-    text: "Message",
-    image: "Image",
-    video: "Video",
-    audio: "Audio",
-    attachment: "Attachment",
-    contact: "Contact",
-    location: "Location"
-  }
+pt.ticketSearch = { close: "Fechar a busca" };
+en.ticketAccept = {
+  button: "Accept conversation",
+  placeholder: "Accept the conversation to reply."
 };
-es.ticketPreview = {
-  action: "Ver vista previa del mensaje",
-  title: "Vista previa de la conversación",
-  accept: "Aceptar y abrir",
-  loading: "Cargando vista previa…",
-  unavailable: "No se pudo cargar la vista previa.",
-  empty: "Aún no hay mensajes en esta conversación.",
-  conversation: "Mensajes de la conversación",
-  sent: "Enviado",
-  truncated: "Se muestran los 500 mensajes más recientes de esta conversación.",
-  kinds: {
-    text: "Mensaje",
-    image: "Imagen",
-    video: "Vídeo",
-    audio: "Audio",
-    attachment: "Adjunto",
-    contact: "Contacto",
-    location: "Ubicación"
-  }
+en.ticketSearch = { close: "Close search" };
+es.ticketAccept = {
+  button: "Aceptar conversación",
+  placeholder: "Acepta la conversación para responder."
 };
+es.ticketSearch = { close: "Cerrar la búsqueda" };
 
 pt.generalTriage = {
   title: "Triagem sem setor",
@@ -4752,7 +4709,7 @@ pt.featureTour = {
       title: "A lista de atendimentos",
       text: "As abas separam as conversas pela situação. Os botões logo abaixo abrem, filtram e agem em várias de uma vez.",
       points: [
-        'A primeira aba traz os atendimentos em andamento; depois vêm "Aguardando", "Pausados" e "Resolvidos". A lupa busca atendimentos e mensagens.',
+        'A primeira aba traz os atendimentos em andamento; depois vêm "Aguardando", "Pausados" e "Resolvidos". O campo no topo busca atendimentos e mensagens, inclusive das conversas antigas.',
         '"Novo" abre uma conversa com um contato, sem esperar ele escrever.',
         '"Filtros" restringe a lista por conexão, etiquetas, período, carteira, não lidas e SLA estourado.',
         '"Selecionar" marca vários atendimentos para aceitar, transferir, etiquetar ou finalizar juntos.'
@@ -4762,7 +4719,7 @@ pt.featureTour = {
       title: "A conversa",
       text: "Ao clicar em um atendimento, a conversa abre aqui, com o histórico do cliente.",
       points: [
-        '"Aceitar" assume a conversa. Escreva a mensagem e aperte Enter para enviar.',
+        'Dá para ler antes de aceitar. "Aceitar conversa" assume o atendimento e libera a resposta; Enter envia.',
         'Digite "/" no começo da mensagem para escolher uma resposta rápida.',
         "Arraste arquivos para cima da conversa para anexar; imagens mostram a prévia antes do envio.",
         'No topo ficam "Transferir", "Pausar atendimento" e "Finalizar".'
@@ -4944,7 +4901,7 @@ en.featureTour = {
       title: "The ticket list",
       text: "The tabs split the conversations by status. The buttons right below open, filter and act on several at once.",
       points: [
-        "The first tab has the tickets in progress; then come waiting, paused and resolved. The magnifier searches tickets and messages.",
+        "The first tab has the tickets in progress; then come waiting, paused and resolved. The field at the top searches tickets and messages, old conversations included.",
         '"New" starts a conversation with a contact, without waiting for them to write.',
         "The filters narrow the list by connection, tags, period, wallet, unread and breached SLA.",
         '"Select" marks several tickets to accept, transfer, tag or close together.'
@@ -5136,7 +5093,7 @@ es.featureTour = {
       title: "La lista de atenciones",
       text: "Las pestañas separan las conversaciones por situación. Los botones de abajo abren, filtran y actúan sobre varias a la vez.",
       points: [
-        "La primera pestaña trae las atenciones en curso; después vienen en espera, pausadas y resueltas. La lupa busca atenciones y mensajes.",
+        "La primera pestaña trae las atenciones en curso; después vienen en espera, pausadas y resueltas. El campo de arriba busca atenciones y mensajes, incluidas las conversaciones antiguas.",
         '"Nuevo" abre una conversación con un contacto, sin esperar a que escriba.',
         "Los filtros acotan la lista por conexión, etiquetas, período, cartera, no leídas y SLA vencido.",
         '"Seleccionar" marca varias atenciones para aceptar, transferir, etiquetar o finalizar juntas.'

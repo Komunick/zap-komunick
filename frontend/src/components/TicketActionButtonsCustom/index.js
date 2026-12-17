@@ -75,12 +75,13 @@ const TicketActionButtonsCustom = ({ ticket, showTabGroups }) => {
     setAnchorEl(null);
   };
 
-  const handleUpdateTicketStatus = async (e, status, userId) => {
+  const handleUpdateTicketStatus = async (e, status, userId, extra = {}) => {
     setLoading(true);
     try {
       await api.put(`/tickets/${ticket.id}`, {
         status: status,
-        userId: userId || null
+        userId: userId || null,
+        ...extra
       });
 
       setLoading(false);
@@ -275,9 +276,17 @@ const TicketActionButtonsCustom = ({ ticket, showTabGroups }) => {
           size="small"
           variant="contained"
           color="primary"
-          onClick={e => handleUpdateTicketStatus(e, "open", user?.id)}
+          className={classes.finishButton}
+          startIcon={<DoneRoundedIcon />}
+          // Zap Komunick (RF-039): never takes a ticket someone has just
+          // accepted while this one was being read
+          onClick={e =>
+            handleUpdateTicketStatus(e, "open", user?.id, {
+              onlyIfPending: true
+            })
+          }
         >
-          {i18n.t("messagesList.header.buttons.accept")}
+          {i18n.t("ticketAccept.button")}
         </ButtonWithSpinner>
       )}
     </div>

@@ -4,9 +4,10 @@ import { Router } from "react-router-dom";
 import { createMemoryHistory } from "history";
 import { ThemeProvider } from "@material-ui/core/styles";
 import { AuthContext } from "../../context/Auth/AuthContext";
-import { TicketsContext } from "../../context/Tickets/TicketsContext";
+import { TicketsContextProvider } from "../../context/Tickets/TicketsContext";
 import { createKomunickTheme } from "../../theme/komunick";
 import api from "../../services/api";
+import toastError from "../../errors/toastError";
 import TicketListItem from ".";
 import TicketListItemCustom from "../TicketListItemCustom";
 
@@ -41,15 +42,15 @@ const ticket = {
   queue: { name: "Fila fictícia" }
 };
 
-function renderPendingTicket(Component = TicketListItem, mode = "light") {
+function renderWaitingTicket(Component, mode = "light") {
   const history = createMemoryHistory({ initialEntries: ["/tickets"] });
   render(
     <ThemeProvider theme={createKomunickTheme({ mode })}>
       <AuthContext.Provider value={{ user: { id: 101, profile: "user" } }}>
         <Router history={history}>
-          <TicketsContext.Provider value={{ setCurrentTicket: jest.fn() }}>
+          <TicketsContextProvider>
             <Component ticket={ticket} setTabOpen={jest.fn()} />
-          </TicketsContext.Provider>
+          </TicketsContextProvider>
         </Router>
       </AuthContext.Provider>
     </ThemeProvider>
@@ -59,35 +60,32 @@ function renderPendingTicket(Component = TicketListItem, mode = "light") {
 
 beforeEach(() => {
   jest.resetAllMocks();
-  api.get.mockResolvedValue({
-    data: { preview: { kind: "text", text: "Mensagem fictícia" } }
-  });
 });
 
-test.each([
-  ["notification list", TicketListItem, "light"],
+// Zap Komunick: docs/PRD.md, RF-039.
+describe.each([
+  ["legacy list", TicketListItem, "light"],
   ["ticket list", TicketListItemCustom, "dark"]
-])(
-  "%s preview opens the ticket only after acceptance",
-  async (_, Component, mode) => {
-    const history = renderPendingTicket(Component, mode);
+])("%s", (_, Component, mode) => {
+  test("a click opens the waiting conversation without accepting it", () => {
+    const history = renderWaitingTicket(Component, mode);
+
+    fireEvent.click(screen.getByText(/Contato fictício/));
+
+    expect(history.location.pathname).toBe("/tickets/fixture-ticket");
+    expect(api.put).not.toHaveBeenCalled();
+    expect(api.get).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("the accept button takes it, only if it is still waiting", async () => {
+    const history = renderWaitingTicket(Component, mode);
     api.put.mockResolvedValue({});
 
     fireEvent.click(
-      screen.getByRole("button", { name: "ticketPreview.action" })
+      screen.getByRole("button", { name: "ticketsList.buttons.accept" })
     );
-    await screen.findByText("Mensagem fictícia");
 
-    expect(api.get).toHaveBeenCalledWith(
-      "/messages/301/preview",
-      expect.objectContaining({ signal: expect.anything() })
-    );
-    expect(api.put).not.toHaveBeenCalled();
-    expect(history.location.pathname).toBe("/tickets");
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "ticketPreview.accept" })
-    );
     await waitFor(() =>
       expect(history.location.pathname).toBe("/tickets/fixture-ticket")
     );
@@ -96,19 +94,17 @@ test.each([
       onlyIfPending: true,
       userId: 101
     });
-  }
-);
+  });
 
-test("a failed acceptance keeps the ticket in the preview", async () => {
-  const history = renderPendingTicket();
-  api.put.mockRejectedValue(new Error("Fixture rejection"));
-  fireEvent.click(screen.getByRole("button", { name: "ticketPreview.action" }));
-  await screen.findByText("Mensagem fictícia");
+  test("a refused accept leaves the ticket where it was", async () => {
+    const history = renderWaitingTicket(Component, mode);
+    api.put.mockRejectedValue(new Error("Fixture rejection"));
 
-  const accept = screen.getByRole("button", { name: "ticketPreview.accept" });
-  fireEvent.click(accept);
-  await waitFor(() => expect(accept.disabled).toBe(false));
+    fireEvent.click(
+      screen.getByRole("button", { name: "ticketsList.buttons.accept" })
+    );
 
-  expect(history.location.pathname).toBe("/tickets");
-  expect(screen.getByRole("dialog")).toBeTruthy();
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(history.location.pathname).toBe("/tickets");
+  });
 });
