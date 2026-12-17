@@ -958,6 +958,19 @@ robô externo vem primeiro; o canal oficial, depois.
   `ExternalBotOfficialChannel.spec.ts`). Nenhum teste chama a Meta nem um robô real. Ponta a ponta só na homologação,
   com o número de teste da Meta.
 
+## Busca dentro da conversa — RF-041
+
+- `GET /messages/:ticketId/search?searchParam=&offset=` (`SearchMessagesService`): páginas de 50, da mais recente para a
+  mais antiga, com total e trecho (`helpers/ConversationSearch`). Compara com `strpos` sobre o texto sem acento e em
+  minúsculas, então `%` e `_` são texto comum. O termo não vai para o log.
+- `ConversationHistoryScope` guarda a regra do histórico visível (RF-017 e RF-027), usada pela lista e pela busca: as duas
+  não podem divergir.
+- `GET /messages/:ticketId` aceita `aroundId`/`aroundTicketId` (janela em volta de uma mensagem) e
+  `afterId`/`afterTicketId` (página seguinte), e devolve `newerCursor` enquanto houver mensagem mais nova. O par leva o
+  atendimento porque o ID da mensagem pode se repetir entre atendimentos.
+- Sem migração nem índice novo: a busca lê só as mensagens do cliente. No Postgres 16 local, com dados fictícios, levou
+  cerca de 15 ms com 600 mensagens e 0,6 s com 50 mil.
+
 ## 5. Decisões e pendências
 
 **Escolhas que precisam de explicação:**

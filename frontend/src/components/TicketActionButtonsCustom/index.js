@@ -25,6 +25,7 @@ import PauseCircleOutlineIcon from "@material-ui/icons/PauseCircleOutline";
 import PlayArrowRoundedIcon from "@material-ui/icons/PlayArrowRounded";
 import SwapHorizIcon from "@material-ui/icons/SwapHoriz";
 import DoneRoundedIcon from "@material-ui/icons/DoneRounded";
+import SearchIcon from "@material-ui/icons/Search";
 import CloseTicketModal from "../CloseTicketModal";
 import TransferTicketModalCustom from "../TransferTicketModalCustom";
 import useSettings from "../../hooks/useSettings";
@@ -46,7 +47,12 @@ const useStyles = makeStyles(theme => ({
   }
 }));
 
-const TicketActionButtonsCustom = ({ ticket, showTabGroups }) => {
+const TicketActionButtonsCustom = ({
+  ticket,
+  showTabGroups,
+  searchOpen = false,
+  onToggleSearch
+}) => {
   const classes = useStyles();
   const history = useHistory();
   const [anchorEl, setAnchorEl] = useState(null);
@@ -125,6 +131,20 @@ const TicketActionButtonsCustom = ({ ticket, showTabGroups }) => {
     </Button>
   );
 
+  // Zap Komunick (RF-041): search inside this conversation
+  const searchButton = onToggleSearch && (
+    <Tooltip title={i18n.t("conversationSearch.open")}>
+      <IconButton
+        aria-label={i18n.t("conversationSearch.open")}
+        aria-expanded={searchOpen}
+        color={searchOpen ? "primary" : "default"}
+        onClick={onToggleSearch}
+      >
+        <SearchIcon />
+      </IconButton>
+    </Tooltip>
+  );
+
   const optionsMenu = (
     <>
       <IconButton onClick={handleOpenTicketOptionsMenu}>
@@ -175,6 +195,7 @@ const TicketActionButtonsCustom = ({ ticket, showTabGroups }) => {
       />
       {ticket.status === "closed" && (!showTabGroups || !ticket.isGroup) && (
         <>
+          {searchButton}
           <Tooltip title={i18n.t("ticketsManager.buttons.newTicket")}>
             <IconButton
               onClick={() =>
@@ -225,6 +246,7 @@ const TicketActionButtonsCustom = ({ ticket, showTabGroups }) => {
               </Tooltip>
             )}
 
+          {searchButton}
           {(!showTabGroups || !ticket.isGroup) && (
             <>
               <Tooltip title={i18n.t("messagesList.header.buttons.return")}>
@@ -256,6 +278,7 @@ const TicketActionButtonsCustom = ({ ticket, showTabGroups }) => {
       )}
       {ticket.status === "paused" && (!showTabGroups || !ticket.isGroup) && (
         <>
+          {searchButton}
           <ButtonWithSpinner
             loading={loading}
             size="small"
@@ -270,6 +293,9 @@ const TicketActionButtonsCustom = ({ ticket, showTabGroups }) => {
           {optionsMenu}
         </>
       )}
+      {ticket.status === "pending" &&
+        (!showTabGroups || !ticket.isGroup) &&
+        searchButton}
       {ticket.status === "pending" && (!showTabGroups || !ticket.isGroup) && (
         <ButtonWithSpinner
           loading={loading}

@@ -33,6 +33,13 @@ messageRoutes.get(
 );
 
 messageRoutes.get(
+  "/messages/:ticketId/search",
+  isAuth,
+  isCompliant,
+  MessageController.search
+);
+
+messageRoutes.get(
   "/messages/:ticketId/preview",
   isAuth,
   isCompliant,

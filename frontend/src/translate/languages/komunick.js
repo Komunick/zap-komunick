@@ -5719,3 +5719,71 @@ const officialChannelMessages = {
   target.officialChannel = officialChannel;
   Object.assign(target.backendErrors, backendErrors);
 });
+
+// Zap Komunick: the search inside one conversation (RF-041)
+const conversationSearchMessages = {
+  pt: {
+    conversationSearch: {
+      open: "Buscar na conversa",
+      placeholder: "Buscar palavra ou frase nesta conversa",
+      loading: "Buscando",
+      total: "Resultados: {{total}}",
+      position: "{{position}} de {{total}}",
+      older: "Resultado mais antigo",
+      newer: "Resultado mais recente",
+      close: "Fechar busca",
+      empty: "Nenhuma mensagem encontrada nesta conversa.",
+      failed: "Não foi possível buscar agora.",
+      retry: "Tentar de novo",
+      more: "Mostrar mais resultados",
+      backToPresent: "Voltar às mensagens recentes"
+    },
+    tooShort: "Digite pelo menos 2 letras ou números para buscar."
+  },
+  en: {
+    conversationSearch: {
+      open: "Search in conversation",
+      placeholder: "Search for a word or phrase in this conversation",
+      loading: "Searching",
+      total: "Results: {{total}}",
+      position: "{{position}} of {{total}}",
+      older: "Older result",
+      newer: "Newer result",
+      close: "Close search",
+      empty: "No message found in this conversation.",
+      failed: "The search is not available right now.",
+      retry: "Try again",
+      more: "Show more results",
+      backToPresent: "Back to recent messages"
+    },
+    tooShort: "Type at least 2 letters or numbers to search."
+  },
+  es: {
+    conversationSearch: {
+      open: "Buscar en la conversación",
+      placeholder: "Buscar una palabra o frase en esta conversación",
+      loading: "Buscando",
+      total: "Resultados: {{total}}",
+      position: "{{position}} de {{total}}",
+      older: "Resultado más antiguo",
+      newer: "Resultado más reciente",
+      close: "Cerrar búsqueda",
+      empty: "No se encontró ningún mensaje en esta conversación.",
+      failed: "No se pudo buscar ahora.",
+      retry: "Intentar de nuevo",
+      more: "Mostrar más resultados",
+      backToPresent: "Volver a los mensajes recientes"
+    },
+    tooShort: "Escribe al menos 2 letras o números para buscar."
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  const { conversationSearch, tooShort } = conversationSearchMessages[language];
+  target.conversationSearch = conversationSearch;
+  target.backendErrors.ERR_SEARCH_TERM_TOO_SHORT = tooShort;
+});

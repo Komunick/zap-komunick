@@ -31,13 +31,14 @@ jest.mock("../CloseTicketModal", () => () => null);
 jest.mock("../TransferTicketModalCustom", () => () => null);
 
 const setCurrentTicket = jest.fn();
-const renderButtons = status =>
+const renderButtons = (status, props = {}) =>
   render(
     <MemoryRouter>
       <AuthContext.Provider value={{ user: { id: 101, profile: "user" } }}>
         <TicketsContext.Provider value={{ setCurrentTicket }}>
           <TicketActionButtons
             ticket={{ id: 301, uuid: "fixture", status, contact: {} }}
+            {...props}
           />
         </TicketsContext.Provider>
       </AuthContext.Provider>
@@ -79,3 +80,20 @@ test("is not offered on a conversation already in progress", () => {
     screen.queryByRole("button", { name: "ticketAccept.button" })
   ).toBeNull();
 });
+
+// Zap Komunick: search inside the conversation (docs/PRD.md, RF-041)
+test.each(["open", "paused", "pending", "closed"])(
+  "offers the search on a conversation that is %s",
+  status => {
+    const onToggleSearch = jest.fn();
+    renderButtons(status, { onToggleSearch });
+    const button = screen.getByRole("button", {
+      name: "conversationSearch.open"
+    });
+    // the first of the row: on an open one, beside the arrow that returns it
+    expect(screen.getAllByRole("button")[0]).toBe(button);
+    fireEvent.click(button);
+    expect(onToggleSearch).toHaveBeenCalledTimes(1);
+    expect(api.put).not.toHaveBeenCalled();
+  }
+);

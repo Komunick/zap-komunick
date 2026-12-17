@@ -10,6 +10,7 @@ import DeleteWhatsAppMessage from "../../services/WbotServices/DeleteWhatsAppMes
 import SendWhatsAppMedia from "../../services/WbotServices/SendWhatsAppMedia";
 import SendWhatsAppMessage from "../../services/WbotServices/SendWhatsAppMessage";
 import ListMessagesService from "../../services/MessageServices/ListMessagesService";
+import SearchMessagesService from "../../services/MessageServices/SearchMessagesService";
 import ShowPendingMessagePreviewService from "../../services/MessageServices/ShowPendingMessagePreviewService";
 import BindDefaultWhatsapp from "../../helpers/BindDefaultWhatsapp";
 import SetTicketMessagesAsRead from "../../helpers/SetTicketMessagesAsRead";
@@ -31,6 +32,9 @@ jest.mock("../../models/Message", () => ({ findOne: jest.fn() }));
 jest.mock("../../models/Contact", () => ({}));
 jest.mock("../../models/Ticket", () => ({}));
 jest.mock("../../models/OldMessage", () => ({ findAll: jest.fn() }));
+jest.mock("../../services/MessageServices/SearchMessagesService", () =>
+  jest.fn()
+);
 jest.mock("../../services/MessageServices/ListMessagesService", () =>
   jest.fn()
 );
@@ -108,6 +112,42 @@ describe("message authorization before side effects", () => {
       })
     );
     expect(SetTicketMessagesAsRead).not.toHaveBeenCalled();
+  });
+
+  // Zap Komunick: search inside the conversation (RF-041)
+  it("searches as the signed-in user, uncached and without marking read", async () => {
+    (SearchMessagesService as jest.Mock).mockRejectedValueOnce(denied);
+    await expect(MessageController.search(req, res)).rejects.toBe(denied);
+
+    const found = { results: [], total: 0, hasMore: false };
+    (SearchMessagesService as jest.Mock).mockResolvedValue(found);
+    const set = jest.fn().mockReturnValue(res);
+    req.query = { searchParam: "boleto", offset: "50", companyId: "99" };
+    await MessageController.search(req, { ...res, set } as never);
+    expect(SearchMessagesService).toHaveBeenLastCalledWith({
+      ticketId: "301",
+      companyId: 10,
+      userId: "101",
+      term: "boleto",
+      offset: "50"
+    });
+    expect(set).toHaveBeenCalledWith("Cache-Control", "private, no-store");
+    expect(res.json).toHaveBeenCalledWith(found);
+    expect(SetTicketMessagesAsRead).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { aroundId: "a" },
+    { aroundId: "a", aroundTicketId: "x" },
+    { aroundId: ["a", "b"], aroundTicketId: "301" },
+    { afterTicketId: "301" }
+  ])("refuses the incomplete message cursor %p", async query => {
+    req.query = query as never;
+    await expect(MessageController.index(req, res)).rejects.toMatchObject({
+      message: "ERR_MESSAGE_NOT_FOUND",
+      statusCode: 404
+    });
+    expect(ListMessagesService).not.toHaveBeenCalled();
   });
 
   it("returns an uncached preview without marking read even when requested", async () => {

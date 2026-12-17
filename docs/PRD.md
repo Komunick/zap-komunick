@@ -1331,6 +1331,24 @@ lupa ficava inteira fora da tela.
   também sai da busca.
 - As visões cabem na largura da lista. Quando não couberem (aba de grupos ligada, contadores longos), aparecem setas.
 
+### RF-041 — Buscar dentro da conversa
+
+**Pedido (17/12/2026):** uma lupa ao lado da seta de retornar, para procurar uma palavra ou uma frase dentro da
+conversa aberta. A busca da lista (RF-040) diz em qual conversa está o texto, mas não leva até a mensagem.
+
+**Regras importantes:**
+- A lupa fica no cabeçalho da conversa, antes da seta de retornar, também nas conversas pausadas, aguardando e
+  finalizadas. No celular, onde o cabeçalho não tem espaço, fica na linha de **Arquivos**.
+- Procura a partir de 2 caracteres, no histórico do cliente que aparece naquela conversa, inclusive no que ainda não foi
+  carregado na tela. Maiúsculas, acentos e quebras de linha não fazem diferença; a frase é procurada inteira.
+- Acha texto, legenda ou nome do arquivo e nota de transferência. Não lê o conteúdo de PDF, imagem ou áudio.
+- Cada pessoa encontra só o que já pode ler: vale a mesma regra do histórico (RF-017 e RF-027), no servidor.
+- Os resultados vêm do mais recente para o mais antigo, com data, autor e o trecho marcado. Clicar leva até a mensagem e
+  a destaca; as setas e o Enter passam para o resultado seguinte, e o Esc fecha.
+- Numa mensagem antiga, a conversa carrega só o trecho em volta dela. Rolar para baixo traz o restante até o presente, e
+  **Voltar às mensagens recentes** volta direto. Enquanto isso, mensagem nova do cliente não aparece no meio das antigas;
+  a que a equipe envia traz a conversa de volta ao presente.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos

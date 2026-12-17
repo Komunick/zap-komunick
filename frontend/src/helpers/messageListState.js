@@ -47,6 +47,9 @@ export const messageListReducer = (state, action) => {
     });
     return [...prepended, ...next];
   }
+  // Zap Komunick (RF-041): the page that comes after the ones on screen
+  if (action.type === "APPEND_MESSAGES")
+    return action.payload.reduce(upsertAtEnd, state);
   if (action.type === "ADD_MESSAGE") {
     const message = action.payload;
     const next = upsertAtEnd(state, message);

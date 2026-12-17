@@ -122,6 +122,16 @@ const useStyles = makeStyles(theme => ({
     ...theme.scrollbarStyles
   },
 
+  // Zap Komunick (RF-041): leaves an old stretch of the conversation
+  backToPresent: {
+    position: "absolute",
+    bottom: theme.spacing(1.5),
+    left: "50%",
+    transform: "translateX(-50%)",
+    whiteSpace: "nowrap",
+    zIndex: 11
+  },
+
   circleLoading: {
     color: green[500],
     position: "absolute",
@@ -702,7 +712,9 @@ const MessagesList = ({
   markAsRead,
   readOnly,
   attachmentContextReady = true,
-  attachmentContextKey
+  attachmentContextKey,
+  // Zap Komunick (RF-041): { id, ticketId } of a message to show
+  focusTarget
 }) => {
   const classes = useStyles();
 
@@ -716,6 +728,22 @@ const MessagesList = ({
   const [loading, setLoading] = useState(false);
   // Zap Komunick: context of the client history (RF-027)
   const [historyTickets, setHistoryTickets] = useState({});
+  // Zap Komunick (RF-041): showing an old message loads only the messages
+  // around it. Until the newest page is reached, `newerCursor` says where the
+  // next one starts; null means the conversation is up to date.
+  const [newerCursor, setNewerCursorState] = useState(null);
+  const newerCursorRef = useRef(null);
+  const setNewerCursor = cursor => {
+    newerCursorRef.current = cursor || null;
+    setNewerCursorState(newerCursorRef.current);
+  };
+  // Each time the list is emptied: the answer of an earlier request is dropped
+  const viewRef = useRef(0);
+  const [highlighted, setHighlighted] = useState(null);
+  const highlightTimer = useRef(null);
+  useEffect(() => () => clearTimeout(highlightTimer.current), []);
+  // Messages that arrive while a page that may be the newest is on its way
+  const arrivedRef = useRef(null);
   const scrollRef = useRef();
   const stickedRef = useRef();
 
@@ -745,6 +773,7 @@ const MessagesList = ({
     }
 
     setLoading(true);
+    const view = viewRef.current;
     const thisNextId = incrementPage ? nextId : undefined;
     const delayDebounceFn = setTimeout(() => {
       const fetchMessages = async () => {
@@ -753,6 +782,7 @@ const MessagesList = ({
           const { data } = await api.get("/messages/" + ticketId, {
             params: { nextId: thisNextId, markAsRead }
           });
+          if (view !== viewRef.current) return;
 
           if (currentTicketId.current === ticketId) {
             dispatch({ type: "LOAD_MESSAGES", payload: data.messages });
@@ -772,6 +802,7 @@ const MessagesList = ({
             scrollToBottom();
           }
         } catch (err) {
+          if (view !== viewRef.current) return;
           setLoading(false);
           toastError(err);
         }
@@ -784,6 +815,9 @@ const MessagesList = ({
   }
 
   function refreshMessagesList() {
+    viewRef.current += 1;
+    arrivedRef.current = null;
+    setNewerCursor(null);
     dispatch({ type: "RESET" });
     setNextId(null);
     setHasMore(false);
@@ -791,6 +825,9 @@ const MessagesList = ({
   }
 
   useEffect(async () => {
+    viewRef.current += 1;
+    arrivedRef.current = null;
+    setNewerCursor(null);
     dispatch({ type: "RESET" });
     setContactPresence("available");
     setHistoryTickets({});
@@ -822,6 +859,17 @@ const MessagesList = ({
         setContactPresence("available");
         if (data.action === "create") {
           const message = data.message;
+          if (arrivedRef.current) arrivedRef.current.push(message);
+          // Zap Komunick (RF-041): far from the newest messages, a new one
+          // would look like the answer to an old one. What the team sends
+          // brings the conversation back to the present.
+          if (
+            newerCursorRef.current &&
+            message.mediaType !== "reactionMessage"
+          ) {
+            if (message.fromMe) refreshMessagesList();
+            return;
+          }
           const { scrollTop, clientHeight, scrollHeight } = scrollRef.current;
           const isAtBottom =
             scrollTop + clientHeight >= scrollHeight - clientHeight / 4;
@@ -849,6 +897,8 @@ const MessagesList = ({
       if (!refreshRequired || !currentTicketId.current) {
         return;
       }
+      // the next pages bring what was missed
+      if (newerCursorRef.current) return;
 
       loadPageMutex.runExclusive(async () => {
         const currentList = messagesListRef.current;
@@ -930,7 +980,7 @@ const MessagesList = ({
       if (data?.ticketId === ticket.id) {
         setContactPresence(data.presence);
         if (["composing", "recording"].includes(data.presence)) {
-          if (isAtBottom) {
+          if (isAtBottom && !newerCursorRef.current) {
             scrollToBottom();
           }
         }
@@ -947,6 +997,108 @@ const MessagesList = ({
       loadData(true);
     });
   };
+
+  const keepHistoryTickets = (items, replace) => {
+    const pageTickets = {};
+    (items || []).forEach(item => {
+      pageTickets[item.id] = item;
+    });
+    setHistoryTickets(prev =>
+      replace ? pageTickets : { ...prev, ...pageTickets }
+    );
+  };
+
+  // The newest page is on screen: adds what arrived while it was loading.
+  const finishNewerPage = cursor => {
+    setNewerCursor(cursor);
+    if (!cursor && arrivedRef.current?.length) {
+      dispatch({
+        type: "MERGE_MESSAGES",
+        payload: arrivedRef.current.filter(
+          message => message.mediaType !== "reactionMessage"
+        )
+      });
+    }
+    arrivedRef.current = null;
+  };
+
+  const loadNewer = async () => {
+    const view = viewRef.current;
+    const cursor = newerCursorRef.current;
+    if (!cursor) return;
+    setLoading(true);
+    arrivedRef.current = [];
+    try {
+      const { data } = await api.get("/messages/" + ticketId, {
+        params: {
+          afterId: cursor.id,
+          afterTicketId: cursor.ticketId,
+          markAsRead
+        }
+      });
+      if (view !== viewRef.current) return;
+      dispatch({ type: "APPEND_MESSAGES", payload: data.messages });
+      keepHistoryTickets(data.historyTickets, false);
+      finishNewerPage(data.newerCursor);
+      setLoading(false);
+    } catch (err) {
+      if (view !== viewRef.current) return;
+      arrivedRef.current = null;
+      setLoading(false);
+      toastError(err);
+    }
+  };
+
+  // Message IDs repeat between the tickets of one client, so the search is by
+  // ticket and ID. The first match is the row of the conversation (the strip
+  // of new messages at the bottom repeats rows).
+  const showMessage = target => {
+    const element = Array.from(
+      scrollRef.current?.querySelectorAll("[data-message-key]") || []
+    ).find(row => row.dataset.messageKey === messageIdentity(target));
+    if (!element) return false;
+    element.scrollIntoView({ block: "center" });
+    // in the state: the next render would take a class put by hand away
+    setHighlighted(messageIdentity(target));
+    clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => setHighlighted(null), 2500);
+    return true;
+  };
+
+  const focusMessage = async target => {
+    if (showMessage(target)) return;
+    viewRef.current += 1;
+    const view = viewRef.current;
+    setLoading(true);
+    arrivedRef.current = [];
+    try {
+      const { data } = await api.get("/messages/" + ticketId, {
+        params: { aroundId: target.id, aroundTicketId: target.ticketId }
+      });
+      if (view !== viewRef.current) return;
+      dispatch({ type: "RESET" });
+      dispatch({ type: "LOAD_MESSAGES", payload: data.messages });
+      setHasMore(data.hasMore);
+      setNextId(data.nextId || null);
+      keepHistoryTickets(data.historyTickets, true);
+      finishNewerPage(data.newerCursor);
+      showMessage(target);
+      setLoading(false);
+    } catch (err) {
+      if (view !== viewRef.current) return;
+      arrivedRef.current = null;
+      setLoading(false);
+      toastError(err);
+      // the first page may have been given up for this one
+      if (!messagesListRef.current.length) refreshMessagesList();
+    }
+  };
+
+  useEffect(() => {
+    if (focusTarget && validTicketId(ticketId)) focusMessage(focusTarget);
+    // Only a new choice moves the conversation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusTarget]);
 
   const scrollToBottom = () => {
     if (scrollRef.current) {
@@ -970,6 +1122,14 @@ const MessagesList = ({
       // If any part of sticky is visible at the bottom
       if (scrollTop + clientHeight >= scrollHeight - stickyHeight) {
         dispatch({ type: "RESET_STICKY" });
+      }
+    }
+
+    if (newerCursor && !loading) {
+      const { scrollTop, clientHeight, scrollHeight } = messagesList;
+      if (scrollTop + clientHeight >= scrollHeight - 50) {
+        loadNewer();
+        return;
       }
     }
 
@@ -1122,7 +1282,13 @@ const MessagesList = ({
     const from = info.from?.queue?.name || info.from?.user?.name;
     const to = info.to?.queue?.name || info.to?.user?.name;
     return (
-      <div className={classes.transferNote} id={message.id}>
+      <div
+        className={clsx(classes.transferNote, {
+          [classes.messageHighlighted]: highlighted === messageIdentity(message)
+        })}
+        id={message.id}
+        data-message-key={messageIdentity(message)}
+      >
         <div className={classes.transferNoteHead}>
           <span>{i18n.t("history.transferNote")}</span>
           {from && to && (
@@ -1729,9 +1895,12 @@ const MessagesList = ({
             {renderMessageDivider(message, index)}
             <div
               id={message.id}
+              data-message-key={messageIdentity(message)}
               className={[
                 clsx(classes.messageContainer, classes.messageLeft, {
-                  [classes.messageMediaSticker]: isSticker
+                  [classes.messageMediaSticker]: isSticker,
+                  [classes.messageHighlighted]:
+                    highlighted === messageIdentity(message)
                 })
               ]}
               title={message.queueId && message.queue?.name}
@@ -1849,9 +2018,12 @@ const MessagesList = ({
             {renderMessageDivider(message, index)}
             <div
               id={message.id}
+              data-message-key={messageIdentity(message)}
               className={[
                 clsx(classes.messageContainer, classes.messageRight, {
-                  [classes.messageMediaSticker]: isSticker
+                  [classes.messageMediaSticker]: isSticker,
+                  [classes.messageHighlighted]:
+                    highlighted === messageIdentity(message)
                 })
               ]}
               title={message.queueId && message.queue?.name}
@@ -2025,6 +2197,18 @@ const MessagesList = ({
             </span>
           </div>
         ))}
+      {newerCursor && (
+        <Button
+          size="small"
+          variant="contained"
+          color="primary"
+          className={classes.backToPresent}
+          endIcon={<ExpandMore />}
+          onClick={refreshMessagesList}
+        >
+          {i18n.t("conversationSearch.backToPresent")}
+        </Button>
+      )}
       {loading && (
         <div>
           <CircularProgress className={classes.circleLoading} />

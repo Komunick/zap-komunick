@@ -12,7 +12,10 @@ import Queue from "../models/Queue";
 import User from "../models/User";
 import Whatsapp from "../models/Whatsapp";
 
-import ListMessagesService from "../services/MessageServices/ListMessagesService";
+import ListMessagesService, {
+  MessageCursor
+} from "../services/MessageServices/ListMessagesService";
+import SearchMessagesService from "../services/MessageServices/SearchMessagesService";
 import ShowPendingMessagePreviewService from "../services/MessageServices/ShowPendingMessagePreviewService";
 import ShowTicketService from "../services/TicketServices/ShowTicketService";
 import DeleteWhatsAppMessage from "../services/WbotServices/DeleteWhatsAppMessage";
@@ -41,6 +44,28 @@ type IndexQuery = {
   nextId?: string;
   markAsRead: string;
   minUpdatedAt?: string;
+  aroundId?: string;
+  aroundTicketId?: string;
+  afterId?: string;
+  afterTicketId?: string;
+};
+
+// Zap Komunick (RF-041): message IDs repeat between tickets of one client
+const messageCursor = (
+  id: unknown,
+  ticketId: unknown
+): MessageCursor | undefined => {
+  if (id === undefined && ticketId === undefined) return undefined;
+  const sourceTicketId = Number(ticketId);
+  if (
+    typeof id !== "string" ||
+    !id ||
+    !Number.isSafeInteger(sourceTicketId) ||
+    sourceTicketId <= 0
+  ) {
+    throw new AppError("ERR_MESSAGE_NOT_FOUND", 404);
+  }
+  return { id, ticketId: sourceTicketId };
 };
 
 type ForwardData = {
@@ -52,7 +77,15 @@ type ForwardData = {
 
 export const index = async (req: Request, res: Response): Promise<Response> => {
   const { ticketId } = req.params;
-  const { nextId, markAsRead, minUpdatedAt } = req.query as IndexQuery;
+  const {
+    nextId,
+    markAsRead,
+    minUpdatedAt,
+    aroundId,
+    aroundTicketId,
+    afterId,
+    afterTicketId
+  } = req.query as IndexQuery;
   const { companyId } = req.user;
 
   const {
@@ -61,6 +94,7 @@ export const index = async (req: Request, res: Response): Promise<Response> => {
     ticket,
     hasMore,
     nextId: responseNextId,
+    newerCursor,
     hiddenHistory,
     historyTickets
   } = await ListMessagesService({
@@ -68,7 +102,9 @@ export const index = async (req: Request, res: Response): Promise<Response> => {
     ticketId,
     companyId,
     userId: req.user.id,
-    minUpdatedAt
+    minUpdatedAt,
+    around: messageCursor(aroundId, aroundTicketId),
+    after: messageCursor(afterId, afterTicketId)
   });
 
   if (ticket.channel === "whatsapp" && markAsRead === "true") {
@@ -83,9 +119,27 @@ export const index = async (req: Request, res: Response): Promise<Response> => {
     ticket,
     hasMore,
     nextId: responseNextId,
+    newerCursor,
     hiddenHistory,
     historyTickets
   });
+};
+
+// Zap Komunick: a word or a phrase inside the conversation (RF-041)
+export const search = async (
+  req: Request,
+  res: Response
+): Promise<Response> => {
+  const { results, total, hasMore } = await SearchMessagesService({
+    ticketId: req.params.ticketId,
+    companyId: req.user.companyId,
+    userId: req.user.id,
+    term: req.query.searchParam,
+    offset: req.query.offset
+  });
+  return res
+    .set("Cache-Control", "private, no-store")
+    .json({ results, total, hasMore });
 };
 
 export const historyByMessageId = async (
