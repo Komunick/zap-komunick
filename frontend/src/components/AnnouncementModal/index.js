@@ -24,10 +24,13 @@ import api from "../../services/api";
 import toastError from "../../errors/toastError";
 import {
   FormControl,
+  FormControlLabel,
+  FormHelperText,
   Grid,
   InputLabel,
   MenuItem,
-  Select
+  Select,
+  Switch
 } from "@material-ui/core";
 import ConfirmationModal from "../ConfirmationModal";
 
@@ -77,7 +80,8 @@ const AnnouncementModal = ({ open, onClose, announcementId, reload }) => {
     title: "",
     text: "",
     priority: 3,
-    status: true
+    status: true,
+    popup: true
   };
 
   const [confirmationOpen, setConfirmationOpen] = useState(false);
@@ -204,7 +208,7 @@ const AnnouncementModal = ({ open, onClose, announcementId, reload }) => {
             }, 400);
           }}
         >
-          {({ touched, errors, isSubmitting, values }) => (
+          {({ touched, errors, isSubmitting, values, setFieldValue }) => (
             <Form>
               <DialogContent dividers>
                 <Grid spacing={2} container>
@@ -275,6 +279,29 @@ const AnnouncementModal = ({ open, onClose, announcementId, reload }) => {
                       </Field>
                     </FormControl>
                   </Grid>
+                  {/* Zap Komunick: pop-up for every user (RF-042) */}
+                  <Grid xs={12} item>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          color="primary"
+                          checked={Boolean(values.popup)}
+                          onChange={event =>
+                            setFieldValue("popup", event.target.checked)
+                          }
+                          inputProps={{
+                            "aria-describedby": "announcement-popup-help"
+                          }}
+                        />
+                      }
+                      label={i18n.t("announcementPopup.option")}
+                    />
+                    <FormHelperText id="announcement-popup-help">
+                      {announcementId
+                        ? i18n.t("announcementPopup.optionHelpEdit")
+                        : i18n.t("announcementPopup.optionHelp")}
+                    </FormHelperText>
+                  </Grid>
                   {(announcement.mediaPath || attachment) && (
                     <Grid xs={12} item>
                       <Button startIcon={<AttachFileIcon />}>
@@ -317,8 +344,8 @@ const AnnouncementModal = ({ open, onClose, announcementId, reload }) => {
                   className={classes.btnWrapper}
                 >
                   {announcementId
-                    ? `${i18n.t("announcements.dialog.buttons.add")}`
-                    : `${i18n.t("announcements.dialog.buttons.edit")}`}
+                    ? `${i18n.t("announcements.dialog.buttons.edit")}`
+                    : `${i18n.t("announcements.dialog.buttons.add")}`}
                   {isSubmitting && (
                     <CircularProgress
                       size={24}

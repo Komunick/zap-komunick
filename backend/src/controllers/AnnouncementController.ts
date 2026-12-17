@@ -11,6 +11,10 @@ import ShowService from "../services/AnnouncementService/ShowService";
 import UpdateService from "../services/AnnouncementService/UpdateService";
 import DeleteService from "../services/AnnouncementService/DeleteService";
 import FindService from "../services/AnnouncementService/FindService";
+import {
+  listPendingPopups,
+  markPopupRead
+} from "../services/AnnouncementService/PopupService";
 
 import Announcement from "../models/Announcement";
 
@@ -20,6 +24,7 @@ type IndexQuery = {
   searchParam: string;
   pageNumber: string;
   companyId: string | number;
+  includeInactive?: string;
 };
 
 type StoreData = {
@@ -28,6 +33,7 @@ type StoreData = {
   text: string;
   status: boolean;
   companyId: number;
+  popup?: boolean;
   mediaPath?: string;
   mediaName?: string;
 };
@@ -37,11 +43,13 @@ type FindParams = {
 };
 
 export const index = async (req: Request, res: Response): Promise<Response> => {
-  const { searchParam, pageNumber } = req.query as IndexQuery;
+  const { searchParam, pageNumber, includeInactive } = req.query as IndexQuery;
 
   const { records, count, hasMore } = await ListService({
     searchParam,
-    pageNumber
+    pageNumber,
+    // Zap Komunick: only who manages the announcements sees the inactive ones
+    includeInactive: includeInactive === "true" && req.user.isSuper
   });
 
   return res.json({ records, count, hasMore });
@@ -120,20 +128,34 @@ export const remove = async (
   res: Response
 ): Promise<Response> => {
   const { id } = req.params;
-  const { companyId } = req.user;
 
   await DeleteService(id);
 
   const io = getIO();
-  io.to(`company-${companyId}-mainchannel`).emit(
-    `company-${companyId}-announcement`,
-    {
-      action: "delete",
-      id
-    }
-  );
+  io.emit(`company-announcement`, {
+    action: "delete",
+    id
+  });
 
   return res.status(200).json({ message: "Announcement deleted" });
+};
+
+// Zap Komunick: announcements shown as a pop-up (RF-042)
+export const popups = async (req: Request, res: Response): Promise<Response> =>
+  res.json(await listPendingPopups(Number(req.user.id)));
+
+export const markRead = async (
+  req: Request,
+  res: Response
+): Promise<Response> => {
+  const id = Number(req.params.id);
+
+  await markPopupRead(id, Number(req.user.id));
+
+  // closes the same pop-up in the person's other tabs
+  getIO().to(`user-${req.user.id}`).emit("announcement-read", { id });
+
+  return res.status(204).send();
 };
 
 export const findList = async (
