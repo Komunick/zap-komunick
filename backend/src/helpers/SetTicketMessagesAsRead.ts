@@ -10,6 +10,26 @@ import Ticket from "../models/Ticket";
 import { logger } from "../utils/logger";
 import GetTicketWbot from "./GetTicketWbot";
 
+// Zap Komunick: the read receipt goes out on its own. A connection that is
+// waiting for the QR code or reconnecting takes almost a minute to give up, and
+// accepting a ticket waited for it inside the lock shared by every ticket.
+const sendReadReceipts = async (
+  wbot: WASocket,
+  batches: proto.IMessageKey[][]
+): Promise<void> => {
+  try {
+    // One batch at a time, newest first, stopping at the first failure
+    for (let i = 0; i < batches.length; i += 1) {
+      await wbot.readMessages(batches[i]);
+    }
+  } catch (err) {
+    logger.error(
+      { error: err as Error },
+      `Could not mark messages as read. Err: ${err?.message}`
+    );
+  }
+};
+
 const SetTicketMessagesAsRead = async (ticket: Ticket): Promise<void> => {
   let hadUnread = ticket.unreadMessages > 0;
   await ticket.update({ unreadMessages: 0 }, { silent: true });
@@ -26,6 +46,7 @@ const SetTicketMessagesAsRead = async (ticket: Ticket): Promise<void> => {
       let hasMore = true;
       let lastCreatedAt: Date = null;
       let isFirstBatch = true;
+      const batches: proto.IMessageKey[][] = [];
 
       while (hasMore) {
         const whereClause: WhereOptions<Message> = {
@@ -86,20 +107,14 @@ const SetTicketMessagesAsRead = async (ticket: Ticket): Promise<void> => {
           `Marking ${messageKeys.length} messages of ticket ${ticket.id} as read`
         );
 
-        try {
-          await (wbot as WASocket).readMessages(messageKeys);
-        } catch (err) {
-          logger.error(
-            { error: err as Error },
-            `Could not mark messages as read. Err: ${err?.message}`
-          );
-          break;
-        }
+        batches.push(messageKeys);
 
         const lastMsg = messages[messages.length - 1];
         lastCreatedAt = lastMsg.createdAt;
         hasMore = messages.length === batchSize;
       }
+
+      sendReadReceipts(wbot as WASocket, batches);
     }
 
     await Message.update(
