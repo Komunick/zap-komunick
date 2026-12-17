@@ -52,6 +52,7 @@ import { i18n } from "../translate/i18n";
 import { messages } from "../translate/languages";
 import toastError from "../errors/toastError";
 import AnnouncementsPopover from "../components/AnnouncementsPopover";
+import AnnouncementPopup from "../components/AnnouncementPopup";
 
 import { SocketContext } from "../context/Socket/SocketContext";
 import ChatPopover from "../pages/Chat/ChatPopover";
@@ -683,6 +684,9 @@ const LoggedInLayout = ({ children, themeToggle }) => {
   // while it runs the side menu stays open so every item shows its name.
   const [welcomeSettled, setWelcomeSettled] = useState(null);
   const [tourActive, setTourActive] = useState(false);
+  // Zap Komunick: announcements in a pop-up (RF-042) come after the beta notice
+  // and before the tour invitation, one dialog at a time.
+  const [popupsSettled, setPopupsSettled] = useState(false);
   const drawerBeforeTour = useRef(null);
   // Zap Komunick: a newer SuperChat than the one on screen was published
   // (RF-032).
@@ -1115,9 +1119,20 @@ const LoggedInLayout = ({ children, themeToggle }) => {
         onClose={() => setAboutModalOpen(false)}
       />
       <WelcomeBetaDialog userId={user?.id} onSettled={setWelcomeSettled} />
+      {user?.id && (
+        <AnnouncementPopup
+          key={user.id}
+          userId={user.id}
+          enabled={welcomeSettled !== null && !tourActive}
+          onSettled={() => setPopupsSettled(true)}
+        />
+      )}
       <FeatureTour
         user={user}
-        canOffer={welcomeSettled === "seen" || welcomeSettled === "dismissed"}
+        canOffer={
+          popupsSettled &&
+          (welcomeSettled === "seen" || welcomeSettled === "dismissed")
+        }
         onActiveChange={setTourActive}
       />
       <CommandPalette

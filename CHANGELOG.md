@@ -6,6 +6,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Aviso em pop-up para todos os usuários** (RF-042): em Informativos, o superadministrador escreve o aviso com a chave
+  **Mostrar em pop-up para todos os usuários** ligada, e ele abre na tela de todos, em todas as empresas: na hora para
+  quem está online e na próxima entrada para os demais. Cada pessoa vê uma vez e fecha em **Entendi**. Os informativos
+  antigos continuam só na lista. A página passa a mostrar também os inativos, para poder reativá-los, e apagar um
+  informativo agora o tira da tela de quem está online. A imagem aberta pelo ícone da barra voltou a carregar. Migração
+  nova: coluna `Announcements.popup` e tabela `AnnouncementReads`.
+
 - **Buscar dentro da conversa** (RF-041): a lupa ao lado da seta de retornar procura uma palavra ou uma frase em todo o
   histórico que a pessoa pode ler naquela conversa, sem diferenciar maiúsculas e acentos. Os resultados mostram data,
   autor e o trecho; clicar leva até a mensagem, mesmo antiga, e a destaca. Sem migração. Em janelas de cerca de 1024 px,

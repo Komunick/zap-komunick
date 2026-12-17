@@ -1349,6 +1349,23 @@ conversa aberta. A busca da lista (RF-040) diz em qual conversa está o texto, m
   **Voltar às mensagens recentes** volta direto. Enquanto isso, mensagem nova do cliente não aparece no meio das antigas;
   a que a equipe envia traz a conversa de volta ao presente.
 
+### RF-042 — Aviso em pop-up para todos os usuários
+
+**Pedido (17/12/2026):** o administrador precisa avisar todos os usuários sobre atualizações e mudanças, com uma
+mensagem que aparece na tela. Os Informativos já existiam, mas ficavam num ícone da barra, sem abrir para ninguém.
+
+**Regras importantes:**
+- O aviso é um Informativo com a chave **Mostrar em pop-up para todos os usuários**, que já vem ligada num informativo
+  novo. Os que existiam antes continuam só na lista.
+- Só o superadministrador da instalação cria, edita e apaga, porque o aviso chega a todas as empresas.
+- Quem está online vê na hora; os demais, na próxima entrada. Quem teve a conta criada depois do aviso não o recebe.
+- Cada pessoa vê o aviso uma vez. A leitura fica no servidor, então ele não volta em outra aba ou computador.
+- Só o botão **Entendi** fecha. Havendo mais de um, aparecem um por vez, do mais antigo para o mais novo.
+- O aviso espera 3 segundos sem digitação para abrir, e o texto que a pessoa escrevia continua no campo.
+- Vem depois das boas-vindas e antes do convite para o tour; não abre durante o tour.
+- No acesso do suporte como outro usuário, o aviso não aparece e não conta como lido.
+- Editar não mostra de novo a quem já leu. Desativar ou apagar fecha o aviso de quem ainda não leu.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos

@@ -14,6 +14,11 @@ routes.get("/announcements/list", isAuth, AnnouncementController.findList);
 
 routes.get("/announcements", isAuth, AnnouncementController.index);
 
+// Zap Komunick: announcements shown as a pop-up (RF-042)
+routes.get("/announcements/popups", isAuth, AnnouncementController.popups);
+
+routes.post("/announcements/:id/read", isAuth, AnnouncementController.markRead);
+
 routes.get("/announcements/:id", isAuth, AnnouncementController.show);
 
 routes.post("/announcements", isAuth, isSuper, AnnouncementController.store);
