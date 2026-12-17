@@ -91,11 +91,12 @@ test("keeps the reply field open inside the window", async () => {
   windowAnswer = {
     official: true,
     open: true,
-    closesAt: "2999-01-01T00:00:00Z"
+    // within the 24 hours: a timer of centuries overflows and fires at once
+    closesAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
   };
   render(view(true));
   await waitFor(() => expect(windowCalls()).toHaveLength(1));
-  await waitFor(() => expect(field()).toBeEnabled());
+  expect(field()).toBeEnabled();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
