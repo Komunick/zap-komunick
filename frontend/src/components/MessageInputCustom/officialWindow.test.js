@@ -95,7 +95,7 @@ test("keeps the reply field open inside the window", async () => {
   };
   render(view(true));
   await waitFor(() => expect(windowCalls()).toHaveLength(1));
-  expect(field()).toBeEnabled();
+  await waitFor(() => expect(field()).toBeEnabled());
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
