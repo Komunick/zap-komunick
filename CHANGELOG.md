@@ -133,6 +133,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Aceitar um atendimento podia levar quase um minuto quando o WhatsApp da conexão estava aguardando o QR code ou
+  reconectando, e nesse tempo os outros aceites, transferências e finalizações esperavam na fila. A confirmação de
+  leitura agora é enviada à parte, sem segurar o atendimento.
 - A busca de conversas antigas ficava escondida: era a última aba de uma linha mais larga que a lista, e "Resolvidos"
   aparecia cortado. Agora o campo de busca fica sempre no topo da lista e as visões cabem na largura (RF-040).
 - Conversa iniciada pelo próprio atendente podia não aparecer na lista dele: o aviso em tempo real só chegava aos

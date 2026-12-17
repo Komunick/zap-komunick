@@ -91,6 +91,55 @@ it("invalidates notifications when stored unread messages exist despite a zero c
   });
 });
 
+// Zap Komunick: accepting a ticket holds the lock shared by every ticket
+// while this runs, so a connection that does not answer cannot hold it.
+describe("the read receipt on WhatsApp", () => {
+  const unread = (size: number, prefix: string) =>
+    Array.from({ length: size }, (_, i) => ({
+      dataJson: JSON.stringify({ key: { id: `${prefix}${i}` } }),
+      createdAt: new Date()
+    }));
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+
+  it("does not wait for a connection that never answers", async () => {
+    const readMessages = jest.fn(() => new Promise(() => undefined));
+    (GetTicketWbot as jest.Mock).mockResolvedValue({ readMessages });
+    (Message.findAll as jest.Mock).mockResolvedValue(unread(1, "a"));
+
+    await SetTicketMessagesAsRead(fictionalTicket(401, 1) as unknown as Ticket);
+
+    expect(readMessages).toHaveBeenCalledWith([{ id: "a0" }]);
+    expect(Message.update).toHaveBeenCalledWith(
+      { read: true },
+      { where: { ticketId: 301, read: false } }
+    );
+    expect(emit).toHaveBeenCalled();
+  });
+
+  it("sends every batch, and stops at the first failure", async () => {
+    const readMessages = jest.fn().mockResolvedValue(undefined);
+    (GetTicketWbot as jest.Mock).mockResolvedValue({ readMessages });
+    const twoBatches = () =>
+      (Message.findAll as jest.Mock)
+        .mockResolvedValueOnce(unread(250, "a"))
+        .mockResolvedValueOnce(unread(3, "b"));
+
+    twoBatches();
+    await SetTicketMessagesAsRead(fictionalTicket(401, 1) as unknown as Ticket);
+    await flush();
+    expect(readMessages.mock.calls.map(([keys]) => keys.length)).toEqual([
+      250, 3
+    ]);
+
+    readMessages.mockClear();
+    readMessages.mockRejectedValue(new Error("Fixture failure"));
+    twoBatches();
+    await SetTicketMessagesAsRead(fictionalTicket(401, 1) as unknown as Ticket);
+    await flush();
+    expect(readMessages).toHaveBeenCalledTimes(1);
+  });
+});
+
 // Zap Komunick (RF-029): history imported from the previous system has no
 // channel; opening it must not save the default connection on it
 it("does not touch WhatsApp for a ticket without channel", async () => {

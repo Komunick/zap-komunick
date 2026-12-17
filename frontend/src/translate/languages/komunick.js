@@ -559,7 +559,10 @@ const pt = {
     basedOnTicketz: "Baseado no Ticketz (código original)"
   },
   tickets: {
-    search: { filterByTags: "Filtrar por etiquetas" },
+    search: {
+      filterByTags: "Filtrar por etiquetas",
+      filterByUsers: "Filtrar por atendentes"
+    },
     filters: {
       button: "Filtros",
       title: "Filtrar atendimentos",
@@ -2067,7 +2070,10 @@ const es = {
     basedOnTicketz: "Basado en Ticketz (código original)"
   },
   tickets: {
-    search: { filterByTags: "Filtrar por etiquetas" },
+    search: {
+      filterByTags: "Filtrar por etiquetas",
+      filterByUsers: "Filtrar por agentes"
+    },
     filters: {
       button: "Filtros",
       title: "Filtrar atenciones",
