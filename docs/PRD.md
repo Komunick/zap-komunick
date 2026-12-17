@@ -1349,6 +1349,21 @@ conversa aberta. A busca da lista (RF-040) diz em qual conversa está o texto, m
   **Voltar às mensagens recentes** volta direto. Enquanto isso, mensagem nova do cliente não aparece no meio das antigas;
   a que a equipe envia traz a conversa de volta ao presente.
 
+### RF-042 — Corrigir palavra ao escrever
+
+**Pedido (17/12/2026):** ao selecionar uma palavra escrita errada na mensagem, ter acesso a um corretor, como no
+aplicativo do WhatsApp.
+
+**Regras importantes:**
+- No campo de mensagem da conversa, selecionar uma palavra (duplo clique, arrastar ou teclado) mostra até 4 sugestões
+  acima da barra de formatação, quando ela não está no dicionário. Para palavra certa, aparece só a barra.
+- Clicar na sugestão troca aquela palavra no texto. Nada é trocado sozinho nem enviado; Ctrl+Z desfaz.
+- O dicionário é o português do Brasil, em qualquer idioma da tela. Siglas de até 5 letras em maiúsculas, e-mails, links,
+  códigos e palavras comuns da equipe (Pix, WhatsApp, vc) não são apontados.
+- A conferência é feita no navegador: o texto que a pessoa escreve não é enviado a nenhum serviço.
+- Confere a escrita de cada palavra, não a gramática nem palavra certa usada no lugar errado ("agente" e "a gente").
+- O sublinhado vermelho continua sendo o do navegador e depende do corretor dele estar ligado.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos

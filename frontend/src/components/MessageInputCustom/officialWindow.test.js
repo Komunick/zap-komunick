@@ -91,7 +91,8 @@ test("keeps the reply field open inside the window", async () => {
   windowAnswer = {
     official: true,
     open: true,
-    closesAt: "2999-01-01T00:00:00Z"
+    // within the 24 hours: a timer does not hold more than 24 days
+    closesAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
   };
   render(view(true));
   await waitFor(() => expect(windowCalls()).toHaveLength(1));

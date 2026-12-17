@@ -19,10 +19,12 @@
     "context": "^4.0.0",
     "currency-codes": "^2.2.0",
     "date-fns": "^2.16.1",
+    "dictionary-pt": "4.0.0",
     "emoji-mart": "^3.0.0",
     "formik": "^2.2.0",
     "formik-material-ui": "^3.0.1",
     "gn-api-sdk-node": "^3.0.2",
+    "hunspell-asm": "4.0.2",
     "i18next": "^19.8.2",
     "i18next-browser-languagedetector": "^6.0.1",
     "libphonenumber-js": "^1.11.0",
@@ -81,6 +83,7 @@
   },
   "jest": {
     "moduleNameMapper": {
+      "^\\./createWorker$": "<rootDir>/src/services/spellchecker/__mocks__/createWorker.js",
       "^yet-another-react-lightbox/plugins/([^/.]+)$": "<rootDir>/node_modules/yet-another-react-lightbox/dist/plugins/$1/index.js",
       "^yet-another-react-lightbox/plugins/(captions|thumbnails)\\.css$": "<rootDir>/node_modules/yet-another-react-lightbox/dist/plugins/$1/$1.css",
       "^yet-another-react-lightbox/styles\\.css$": "<rootDir>/node_modules/yet-another-react-lightbox/dist/styles.css"

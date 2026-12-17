@@ -71,6 +71,8 @@ import IntegratedAssistant from "../IntegratedAssistant";
 import useTicketDraft from "../../hooks/useTicketDraft";
 import useOfficialWindow from "../../hooks/useOfficialWindow";
 import OfficialWindowNotice from "../OfficialWindowNotice";
+import SpellSuggestions from "../SpellSuggestions";
+import { selectedWord } from "../../helpers/spelling";
 
 const Mp3Recorder = new MicRecorder({ bitRate: 128 });
 
@@ -460,6 +462,8 @@ const CustomInput = props => {
   const [quickMessages, setQuickMessages] = useState([]);
   const [options, setOptions] = useState([]);
   const [popupOpen, setPopupOpen] = useState(false);
+  // Zap Komunick (RF-042): the selected word, for the spelling suggestions
+  const [spelling, setSpelling] = useState(null);
 
   const { user } = useContext(AuthContext);
 
@@ -556,11 +560,33 @@ const CustomInput = props => {
     const menuElement = document.getElementById("format-menu");
     if (!selection?.toString()) {
       menuElement.style.display = "none";
+      setSpelling(null);
     } else {
+      const { value, selectionStart, selectionEnd } = inputRef.current;
+      setSpelling(selectedWord(value, selectionStart, selectionEnd));
       menuElement.style.display = "flex";
       menuElement.style.top = `${selection.anchorNode.offsetTop - 40}px`;
       menuElement.style.left = `${selection.anchorNode.offsetLeft}px`;
     }
+  };
+
+  // Zap Komunick (RF-042)
+  const replaceWord = suggestion => {
+    const textArea = inputRef.current;
+    const { start, end } = spelling;
+    document.getElementById("format-menu").style.display = "none";
+    setSpelling(null);
+    textArea.focus();
+    textArea.setSelectionRange(start, end);
+    // as if typed, so that Ctrl+Z brings the word back
+    if (document.execCommand?.("insertText", false, suggestion)) return;
+    setInputMessage(
+      current => current.slice(0, start) + suggestion + current.slice(end)
+    );
+    setTimeout(() => {
+      const caret = start + suggestion.length;
+      textArea.setSelectionRange(caret, caret);
+    }, 0);
   };
 
   const formatText = (prefix, suffix) => {
@@ -815,7 +841,12 @@ const CustomInput = props => {
                 id="format-menu"
                 className={classes.formatMenu}
                 style={{ display: "none", position: "absolute", zIndex: 1000 }}
+                // Zap Komunick: Enter on a button here is the button's; the
+                // field around it would send the message
+                onKeyPress={event => event.stopPropagation()}
+                onKeyDown={event => event.stopPropagation()}
               >
+                <SpellSuggestions word={spelling?.word} onPick={replaceWord} />
                 <IconButton
                   size="small"
                   onClick={() => formatText("*", "*")}

@@ -971,6 +971,16 @@ robô externo vem primeiro; o canal oficial, depois.
 - Sem migração nem índice novo: a busca lê só as mensagens do cliente. No Postgres 16 local, com dados fictícios, levou
   cerca de 15 ms com 600 mensagens e 0,6 s com 50 mil.
 
+## Corretor de palavras — RF-042
+
+- `hunspell-asm` (MIT, Hunspell em WebAssembly) com `dictionary-pt` (VERO, LGPL-3.0 ou MPL-2.0), num Web Worker
+  (`services/spellchecker`). Não há endpoint: nada do texto sai do navegador.
+- O dicionário (cerca de 5,5 MB sem compressão) e a biblioteca (cerca de 0,8 MB) só são baixados na primeira palavra
+  selecionada; em `/static`, o navegador os guarda por um ano. Se o download falhar, a próxima palavra tenta de novo.
+- O worker aponta para os arquivos do pacote por caminho, porque ele só exporta um carregador para Node.
+- `helpers/spelling.js` guarda as regras: que palavra conferir, as palavras da equipe e a ordem das sugestões.
+- O Jest não lê `import.meta`: `createWorker` é trocado pelo de `__mocks__` (`moduleNameMapper`).
+
 ## 5. Decisões e pendências
 
 **Escolhas que precisam de explicação:**
