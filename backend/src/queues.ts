@@ -7,7 +7,7 @@ import { MessageData, SendMessage } from "./helpers/SendMessage";
 import IsWhatsAppQueueLinked from "./helpers/IsWhatsAppQueueLinked";
 import Whatsapp from "./models/Whatsapp";
 import { logger } from "./utils/logger";
-import Schedule from "./models/Schedule";
+import reconcileSchedules from "./services/ScheduleServices/ReconcileSchedulesService";
 import Contact from "./models/Contact";
 import User from "./models/User";
 import Company from "./models/Company";
@@ -87,41 +87,10 @@ async function handleSendMessage(job) {
   }
 }
 
+const scheduleWorkerStartedAt = Date.now();
+
 async function handleVerifySchedules() {
-  try {
-    const { count, rows: schedules } = await Schedule.findAndCountAll({
-      where: {
-        status: "PENDENTE",
-        sentAt: null,
-        sendAt: {
-          [Op.gte]: moment().format("YYYY-MM-DD HH:mm:ss"),
-          [Op.lte]: moment().add("30", "seconds").format("YYYY-MM-DD HH:mm:ss")
-        }
-      }
-    });
-    if (count > 0) {
-      schedules.map(async schedule => {
-        await schedule.update({
-          status: "AGENDADA"
-        });
-        sendScheduledMessages.add(
-          "SendMessage",
-          { scheduleId: schedule.id },
-          { delay: 40000, removeOnComplete: true, removeOnFail: 100 }
-        );
-        logger.info(
-          { scheduleId: schedule.id },
-          "Message scheduled for delivery"
-        );
-      });
-    }
-  } catch (e) {
-    logger.error(
-      { message: e?.message },
-      "SendScheduledMessage -> Verify: error"
-    );
-    throw e;
-  }
+  await reconcileSchedules(sendScheduledMessages);
 }
 
 async function handleExpireOutOfTicketMessages() {
@@ -139,7 +108,13 @@ async function handleSendScheduledMessage(job) {
   // Jobs already waiting in Redis may still have the old payload.
   const scheduleId = job.data.scheduleId ?? job.data.schedule?.id;
   try {
-    if (await SendScheduledMessageService(scheduleId)) {
+    if (
+      await SendScheduledMessageService(
+        scheduleId,
+        job.data.expectedAt,
+        scheduleWorkerStartedAt
+      )
+    ) {
       logger.info({ scheduleId }, "Scheduled message sent");
       sendScheduledMessages.clean(15000, "completed");
     }
