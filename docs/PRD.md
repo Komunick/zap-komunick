@@ -1366,6 +1366,21 @@ mensagem que aparece na tela. Os Informativos já existiam, mas ficavam num íco
 - No acesso do suporte como outro usuário, o aviso não aparece e não conta como lido.
 - Editar não mostra de novo a quem já leu. Desativar ou apagar fecha o aviso de quem ainda não leu.
 
+### RF-043 — Corrigir palavra ao escrever
+
+**Pedido (17/12/2026):** ao selecionar uma palavra escrita errada na mensagem, ter acesso a um corretor, como no
+aplicativo do WhatsApp.
+
+**Regras importantes:**
+- No campo de mensagem da conversa, selecionar uma palavra (duplo clique, arrastar ou teclado) mostra até 4 sugestões
+  acima da barra de formatação, quando ela não está no dicionário. Para palavra certa, aparece só a barra.
+- Clicar na sugestão troca aquela palavra no texto. Nada é trocado sozinho nem enviado; Ctrl+Z desfaz.
+- O dicionário é o português do Brasil, em qualquer idioma da tela. Siglas de até 5 letras em maiúsculas, e-mails, links,
+  códigos e palavras comuns da equipe (Pix, WhatsApp, vc) não são apontados.
+- A conferência é feita no navegador: o texto que a pessoa escreve não é enviado a nenhum serviço.
+- Confere a escrita de cada palavra, não a gramática nem palavra certa usada no lugar errado ("agente" e "a gente").
+- O sublinhado vermelho continua sendo o do navegador e depende do corretor dele estar ligado.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos

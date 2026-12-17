@@ -5721,6 +5721,28 @@ const officialChannelMessages = {
 });
 
 // Zap Komunick: the search inside one conversation (RF-041)
+// Zap Komunick: spelling suggestions of the composer (RF-043)
+const spellingMessages = {
+  pt: {
+    label: "Sugestões para {{word}}",
+    loading: "Procurando sugestões...",
+    none: "Nenhuma sugestão para esta palavra",
+    unavailable: "Não foi possível abrir o corretor"
+  },
+  en: {
+    label: "Suggestions for {{word}}",
+    loading: "Looking for suggestions...",
+    none: "No suggestions for this word",
+    unavailable: "The spelling checker could not be opened"
+  },
+  es: {
+    label: "Sugerencias para {{word}}",
+    loading: "Buscando sugerencias...",
+    none: "Sin sugerencias para esta palabra",
+    unavailable: "No se pudo abrir el corrector"
+  }
+};
+
 const conversationSearchMessages = {
   pt: {
     conversationSearch: {
@@ -5783,6 +5805,7 @@ const conversationSearchMessages = {
   ["en", en],
   ["es", es]
 ].forEach(([language, target]) => {
+  target.spelling = spellingMessages[language];
   const { conversationSearch, tooShort } = conversationSearchMessages[language];
   target.conversationSearch = conversationSearch;
   target.backendErrors.ERR_SEARCH_TERM_TOO_SHORT = tooShort;
