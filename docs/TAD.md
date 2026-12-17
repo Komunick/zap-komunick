@@ -971,7 +971,7 @@ robô externo vem primeiro; o canal oficial, depois.
 - Sem migração nem índice novo: a busca lê só as mensagens do cliente. No Postgres 16 local, com dados fictícios, levou
   cerca de 15 ms com 600 mensagens e 0,6 s com 50 mil.
 
-## Corretor de palavras — RF-042
+## Corretor de palavras — RF-043
 
 - `hunspell-asm` (MIT, Hunspell em WebAssembly) com `dictionary-pt` (VERO, LGPL-3.0 ou MPL-2.0), num Web Worker
   (`services/spellchecker`). Não há endpoint: nada do texto sai do navegador.

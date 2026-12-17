@@ -40,7 +40,7 @@ const useStyles = makeStyles(theme => ({
   }
 }));
 
-// Zap Komunick (RF-042): what to write in place of the misspelled word that is
+// Zap Komunick (RF-043): what to write in place of the misspelled word that is
 // selected in the composer. Shows nothing for a word that is right.
 const SpellSuggestions = ({ word, onPick }) => {
   const classes = useStyles();

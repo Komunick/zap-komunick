@@ -1,6 +1,6 @@
 import { komunickMessages } from "./languages/komunick";
 
-// Zap Komunick: the spelling suggestions (RF-042) have their texts in every
+// Zap Komunick: the spelling suggestions (RF-043) have their texts in every
 // language
 test.each(Object.keys(komunickMessages))("texts in %s", language => {
   const { spelling } = komunickMessages[language].translations;

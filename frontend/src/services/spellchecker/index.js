@@ -1,6 +1,6 @@
 import { createWorker } from "./createWorker";
 
-// Zap Komunick (RF-042): the dictionary (about 5 MB, kept by the browser's
+// Zap Komunick (RF-043): the dictionary (about 5 MB, kept by the browser's
 // cache) is only downloaded when the first word is checked.
 let worker = null;
 let lastId = 0;

@@ -5721,7 +5721,7 @@ const officialChannelMessages = {
 });
 
 // Zap Komunick: the search inside one conversation (RF-041)
-// Zap Komunick: spelling suggestions of the composer (RF-042)
+// Zap Komunick: spelling suggestions of the composer (RF-043)
 const spellingMessages = {
   pt: {
     label: "Sugestões para {{word}}",

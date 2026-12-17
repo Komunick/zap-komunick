@@ -462,7 +462,7 @@ const CustomInput = props => {
   const [quickMessages, setQuickMessages] = useState([]);
   const [options, setOptions] = useState([]);
   const [popupOpen, setPopupOpen] = useState(false);
-  // Zap Komunick (RF-042): the selected word, for the spelling suggestions
+  // Zap Komunick (RF-043): the selected word, for the spelling suggestions
   const [spelling, setSpelling] = useState(null);
 
   const { user } = useContext(AuthContext);
@@ -570,7 +570,7 @@ const CustomInput = props => {
     }
   };
 
-  // Zap Komunick (RF-042)
+  // Zap Komunick (RF-043)
   const replaceWord = suggestion => {
     const textArea = inputRef.current;
     const { start, end } = spelling;

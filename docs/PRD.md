@@ -1349,7 +1349,7 @@ conversa aberta. A busca da lista (RF-040) diz em qual conversa está o texto, m
   **Voltar às mensagens recentes** volta direto. Enquanto isso, mensagem nova do cliente não aparece no meio das antigas;
   a que a equipe envia traz a conversa de volta ao presente.
 
-### RF-042 — Corrigir palavra ao escrever
+### RF-043 — Corrigir palavra ao escrever
 
 **Pedido (17/12/2026):** ao selecionar uma palavra escrita errada na mensagem, ter acesso a um corretor, como no
 aplicativo do WhatsApp.

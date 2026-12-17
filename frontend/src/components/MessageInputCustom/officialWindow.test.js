@@ -91,7 +91,7 @@ test("keeps the reply field open inside the window", async () => {
   windowAnswer = {
     official: true,
     open: true,
-    // within the 24 hours: a timer does not hold more than 24 days
+    // within the 24 hours: a timer of centuries overflows and fires at once
     closesAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
   };
   render(view(true));

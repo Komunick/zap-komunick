@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals */
-// Zap Komunick (RF-042): Hunspell with the Brazilian Portuguese dictionary
+// Zap Komunick (RF-043): Hunspell with the Brazilian Portuguese dictionary
 // (VERO), in the browser and off the main thread. What the person writes never
 // leaves the computer.
 import { loadModule } from "hunspell-asm";

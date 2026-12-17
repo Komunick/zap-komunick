@@ -15,7 +15,7 @@ import api from "../../services/api";
 import { checkWord } from "../../services/spellchecker";
 
 // Zap Komunick: spelling suggestions for the selected word (docs/PRD.md,
-// RF-042).
+// RF-043).
 
 jest.mock("../IntegratedAssistant", () => () => null);
 jest.mock("../TicketAssistant", () => () => null);

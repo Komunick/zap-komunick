@@ -1,4 +1,4 @@
-// Zap Komunick (RF-042): rules of the spelling suggestions of the composer.
+// Zap Komunick (RF-043): rules of the spelling suggestions of the composer.
 
 // Words of the team that the Portuguese dictionary does not have.
 export const KNOWN_WORDS = [
