@@ -459,6 +459,7 @@ describe("buildExternalBotEvent", () => {
     connection: { id: 9, channel: "whatsapp" },
     ticketId: 81234,
     contact: { number: "5571900000000", name: "Maria" },
+    company: { id: 4, name: "Contábil Exemplo", robotProfile: null },
     queues: [
       { id: 2, name: "Fiscal" },
       { id: 7, name: "Atendimento geral" }
@@ -486,6 +487,7 @@ describe("buildExternalBotEvent", () => {
       conexao: { id: 9, canal: "whatsapp" },
       atendimento: { id: 81234 },
       contato: { numero: "5571900000000", nome: "Maria" },
+      empresa: { id: 4, nome: "Contábil Exemplo", robo: null },
       setores: [
         { id: 2, nome: "Fiscal" },
         { id: 7, nome: "Atendimento geral" }
@@ -507,6 +509,56 @@ describe("buildExternalBotEvent", () => {
     });
     expect(event.mensagem).toBeUndefined();
     expect(event.id).toMatch(/^evt_[0-9a-f-]{36}$/);
+  });
+
+  it("sends the niche and the data of the company (RF-044)", () => {
+    const company = {
+      id: 4,
+      name: "Contábil Exemplo",
+      robotProfile: {
+        niche: "contabilidade",
+        displayName: "Exemplo Contabilidade",
+        hours: "segunda a sexta, das 8h às 17h",
+        notes: "Atendemos MEI e pequenas empresas."
+      }
+    };
+    const message = buildExternalBotEvent({
+      ...common,
+      company,
+      evento: "mensagem",
+      message: { id: "3EB1", type: "texto", text: "oi" }
+    });
+    const left = buildExternalBotEvent({
+      ...common,
+      company,
+      evento: "atendimento_encerrado"
+    });
+    const expected = {
+      id: 4,
+      nome: "Contábil Exemplo",
+      robo: {
+        nicho: "contabilidade",
+        nomeExibido: "Exemplo Contabilidade",
+        horario: "segunda a sexta, das 8h às 17h",
+        informacoes: "Atendemos MEI e pequenas empresas."
+      }
+    };
+    expect(message.empresa).toEqual(expected);
+    expect(left.empresa).toEqual(expected);
+  });
+
+  it("sends robo null when the company has no niche", () => {
+    expect(
+      buildExternalBotEvent({
+        ...common,
+        company: {
+          id: 4,
+          name: "Contábil Exemplo",
+          robotProfile: { niche: "" }
+        },
+        evento: "atendimento_assumido"
+      }).empresa
+    ).toEqual({ id: 4, nome: "Contábil Exemplo", robo: null });
   });
 });
 

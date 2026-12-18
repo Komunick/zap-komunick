@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "crypto";
 import { isIP } from "net";
 import AppError from "../errors/AppError";
+import { robotProfileForEvent } from "./RobotProfileRules";
 
 // Zap Komunick: rules of the external robot of a connection (docs/PRD.md,
 // RF-037; contract in docs/specs/api-oficial-meta-e-robo-externo.md). Pure
@@ -429,6 +430,8 @@ export interface ExternalBotEventInput {
   connection: { id: number; channel: string };
   ticketId: number;
   contact: { number: string; name: string };
+  /** The company of the ticket, with its robot profile (RF-044). */
+  company: { id: number; name: string; robotProfile?: unknown };
   queues: { id: number; name: string }[];
   message?: {
     id: string;
@@ -451,6 +454,11 @@ export function buildExternalBotEvent(
     conexao: { id: input.connection.id, canal: input.connection.channel },
     atendimento: { id: input.ticketId },
     contato: { numero: input.contact.number, nome: input.contact.name },
+    empresa: {
+      id: input.company.id,
+      nome: input.company.name,
+      robo: robotProfileForEvent(input.company.robotProfile)
+    },
     setores: input.queues.map(queue => ({ id: queue.id, nome: queue.name }))
   };
   if (input.evento === "mensagem" && input.message) {

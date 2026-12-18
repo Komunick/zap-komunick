@@ -16,6 +16,7 @@ import {
   signExternalBotBody
 } from "../../helpers/ExternalBotRules";
 import { cacheLayer } from "../../libs/cache";
+import Company from "../../models/Company";
 import Contact from "../../models/Contact";
 import ExternalBot from "../../models/ExternalBot";
 import Ticket from "../../models/Ticket";
@@ -243,11 +244,20 @@ export const notifyExternalBot = async (
     (await Contact.findOne({
       where: { id: ticket.contactId, companyId: ticket.companyId }
     }));
+  // the niche and the data of the company go in every event (RF-044)
+  const company = await Company.findByPk(ticket.companyId, {
+    attributes: ["id", "name", "robotProfile"]
+  });
   const event = buildExternalBotEvent({
     evento,
     connection: { id: whatsapp.id, channel: whatsapp.channel || "whatsapp" },
     ticketId: ticket.id,
     contact: { number: contact?.number || "", name: contact?.name || "" },
+    company: {
+      id: ticket.companyId,
+      name: company?.name || "",
+      robotProfile: company?.robotProfile
+    },
     queues: (whatsapp.queues || []).map(queue => ({
       id: queue.id,
       name: queue.name
