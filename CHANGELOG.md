@@ -6,6 +6,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Robô configurável por empresa** (RF-044, proposta): em Configurações → Empresas, o super administrador escolhe o
+  nicho do robô externo (advocacia, contabilidade, clínicas e saúde, restaurantes e alimentação, transporte e
+  logística ou atendimento geral) e preenche nome exibido, assistente, horário, endereço, site, telefone e informações
+  para o robô. Todo evento ao robô passa a levar o bloco `empresa` com esses dados (`robo: null` sem nicho); robôs que
+  não conhecem o bloco continuam funcionando. Migração nova: coluna `Companies.robotProfile`.
+
 - **Corretor de palavras no campo de mensagem** (RF-043): selecionar uma palavra escrita errada mostra sugestões em
   português; clicar em uma troca a palavra, e Ctrl+Z desfaz. Funciona no próprio navegador, sem enviar o texto a nenhum
   serviço. O dicionário é baixado na primeira vez que a pessoa usa. Enter em um botão da barra de formatação deixa de

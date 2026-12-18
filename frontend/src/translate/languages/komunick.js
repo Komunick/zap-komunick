@@ -5871,3 +5871,114 @@ const announcementPopupMessages = {
 ].forEach(([language, target]) => {
   Object.assign(target, announcementPopupMessages[language]);
 });
+
+// Zap Komunick: niche and data of the company for the external robot
+// (docs/PRD.md, RF-044).
+const robotProfileMessages = {
+  pt: {
+    robotProfile: {
+      title: "Robô de atendimento",
+      help: "O robô externo dos canais desta empresa segue o nicho escolhido e usa estes dados. Os setores para onde ele encaminha são as filas de cada canal.",
+      niche: "Nicho",
+      none: "Não usar (perfil do próprio robô)",
+      chooseNiche: "Escolha um nicho para preencher os dados do robô.",
+      niches: {
+        advocacia: "Advocacia",
+        contabilidade: "Contabilidade",
+        saude: "Clínicas e saúde",
+        alimentacao: "Restaurantes e alimentação",
+        transporte: "Transporte e logística",
+        geral: "Atendimento geral"
+      },
+      displayName: "Nome exibido",
+      displayNameHelp: "Vazio: o nome da empresa.",
+      assistantName: "Nome do assistente",
+      hours: "Horário de atendimento",
+      hoursHelp: "Ex.: segunda a sexta, das 8h às 18h.",
+      address: "Endereço",
+      site: "Site",
+      phone: "Telefone",
+      notes: "Informações para o robô",
+      notesHelp:
+        "O que o robô pode contar aos clientes: formas de atendimento, cidades atendidas, documentos necessários. Até 1.500 caracteres."
+    },
+    backendErrors: {
+      ERR_ROBOT_PROFILE_INVALID:
+        "Dados do robô inválidos: escolha um nicho da lista e respeite o tamanho de cada campo."
+    }
+  },
+  en: {
+    robotProfile: {
+      title: "Service robot",
+      help: "The external robot of this company's connections follows the chosen niche and uses this data. It forwards to the queues of each connection.",
+      niche: "Niche",
+      none: "Do not use (the robot's own profile)",
+      chooseNiche: "Choose a niche to fill in the robot's data.",
+      niches: {
+        advocacia: "Law firm",
+        contabilidade: "Accounting",
+        saude: "Clinics and health",
+        alimentacao: "Restaurants and food",
+        transporte: "Transport and logistics",
+        geral: "General service"
+      },
+      displayName: "Display name",
+      displayNameHelp: "Empty: the company name.",
+      assistantName: "Assistant name",
+      hours: "Opening hours",
+      hoursHelp: "E.g. Monday to Friday, 8 am to 6 pm.",
+      address: "Address",
+      site: "Website",
+      phone: "Phone",
+      notes: "Information for the robot",
+      notesHelp:
+        "What the robot may tell customers: how you serve them, cities covered, documents needed. Up to 1,500 characters."
+    },
+    backendErrors: {
+      ERR_ROBOT_PROFILE_INVALID:
+        "Invalid robot data: choose a niche from the list and keep each field within its size."
+    }
+  },
+  es: {
+    robotProfile: {
+      title: "Robot de atención",
+      help: "El robot externo de las conexiones de esta empresa sigue el nicho elegido y usa estos datos. Deriva a las colas de cada conexión.",
+      niche: "Nicho",
+      none: "No usar (perfil del propio robot)",
+      chooseNiche: "Elige un nicho para completar los datos del robot.",
+      niches: {
+        advocacia: "Abogacía",
+        contabilidade: "Contabilidad",
+        saude: "Clínicas y salud",
+        alimentacao: "Restaurantes y alimentación",
+        transporte: "Transporte y logística",
+        geral: "Atención general"
+      },
+      displayName: "Nombre visible",
+      displayNameHelp: "Vacío: el nombre de la empresa.",
+      assistantName: "Nombre del asistente",
+      hours: "Horario de atención",
+      hoursHelp: "Ej.: lunes a viernes, de 8 a 18 h.",
+      address: "Dirección",
+      site: "Sitio web",
+      phone: "Teléfono",
+      notes: "Información para el robot",
+      notesHelp:
+        "Lo que el robot puede contar a los clientes: formas de atención, ciudades atendidas, documentos necesarios. Hasta 1.500 caracteres."
+    },
+    backendErrors: {
+      ERR_ROBOT_PROFILE_INVALID:
+        "Datos del robot no válidos: elige un nicho de la lista y respeta el tamaño de cada campo."
+    }
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  const { robotProfile, backendErrors } = robotProfileMessages[language];
+  target.robotProfile = robotProfile;
+  Object.assign(target.backendErrors, backendErrors);
+});

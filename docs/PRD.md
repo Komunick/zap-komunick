@@ -1381,6 +1381,20 @@ aplicativo do WhatsApp.
 - Confere a escrita de cada palavra, não a gramática nem palavra certa usada no lugar errado ("agente" e "a gente").
 - O sublinhado vermelho continua sendo o do navegador e depende do corretor dele estar ligado.
 
+### RF-044 — Robô configurável por empresa (proposta)
+
+**Pedido (18/12/2026):** o robô deve ser personalizável dentro do SuperChat, para se adaptar a empresas diferentes;
+na aba Empresa, definir o nicho que o robô atende ou escolher entre nichos prontos. A escolha entre as duas opções foi
+delegada ao agente. Análise, contrato e critérios em `docs/specs/robo-por-nicho.md`.
+
+**Regras propostas (aguardam o aceite do responsável):**
+- Em Configurações → Empresas, o super administrador escolhe o nicho do robô num catálogo (advocacia, contabilidade,
+  clínicas e saúde, restaurantes e alimentação, transporte e logística, atendimento geral) ou "Não usar".
+- Com um nicho, preenche os dados da empresa para o robô: nome exibido, nome do assistente, horário, endereço, site,
+  telefone e informações (até 1.500 caracteres). O tema e as regras vêm do nicho; os dados, da empresa.
+- Todo evento ao robô externo leva a empresa e o perfil escolhido. Os setores do robô são as filas do canal.
+- Sem nicho, o robô segue o próprio perfil, como hoje. O administrador da empresa não muda essa seção.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos
