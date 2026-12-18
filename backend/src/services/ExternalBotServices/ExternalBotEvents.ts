@@ -128,21 +128,15 @@ export const setExternalBotFallback = (fn: Fallback): void => {
 const giveUp = async ({ companyId, ticketId }: EventJob): Promise<void> => {
   const [released] = await Ticket.update(
     { externalBot: false },
-    {
-      where: {
-        id: ticketId,
-        companyId,
-        externalBot: true,
-        status: "pending",
-        queueId: null,
-        userId: null
-      }
-    }
+    { where: { id: ticketId, companyId, externalBot: true } }
   );
   if (!released) return;
   await clearExternalBotOptions(ticketId);
   if (!fallback) return;
   const ticket = await ShowTicketService(ticketId, companyId);
+  // the sector menu is for a ticket without sector and without attendant; one
+  // that has them (robot scope "all", KOM-539) only leaves the robot
+  if (ticket.status !== "pending" || ticket.queueId || ticket.userId) return;
   await fallback(ticket);
 };
 

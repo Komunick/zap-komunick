@@ -13,11 +13,13 @@ import {
   isExternalBotActive,
   isPrivateAddress,
   matchExternalBotOption,
+  normalizeExternalBotScope,
   normalizeExternalBotUrl,
   parseExternalBotClose,
   parseExternalBotForward,
   parseExternalBotReply,
   readExternalBotKey,
+  readExternalBotScope,
   shouldExternalBotHandle,
   signExternalBotBody
 } from "../../helpers/ExternalBotRules";
@@ -181,6 +183,69 @@ describe("shouldExternalBotHandle", () => {
     expect(
       shouldExternalBotHandle({ ...base, externalBot: true, botActive: false })
     ).toBe(false);
+  });
+
+  describe("with the scope all (KOM-539)", () => {
+    const all = { ...base, scope: "all" };
+
+    it("takes waiting and open tickets, with or without sector or attendant", () => {
+      expect(shouldExternalBotHandle(all)).toBe(true);
+      expect(shouldExternalBotHandle({ ...all, queueId: 2 })).toBe(true);
+      expect(
+        shouldExternalBotHandle({
+          ...all,
+          status: "open",
+          queueId: 2,
+          userId: 6
+        })
+      ).toBe(true);
+      expect(
+        shouldExternalBotHandle({ ...all, externalBot: true, queueId: 2 })
+      ).toBe(true);
+    });
+
+    it("still leaves closed tickets, groups and the sector menu alone", () => {
+      expect(shouldExternalBotHandle({ ...all, status: "closed" })).toBe(false);
+      expect(shouldExternalBotHandle({ ...all, status: "paused" })).toBe(false);
+      expect(shouldExternalBotHandle({ ...all, isGroup: true })).toBe(false);
+      expect(shouldExternalBotHandle({ ...all, fromMe: true })).toBe(false);
+      expect(shouldExternalBotHandle({ ...all, disableBot: true })).toBe(false);
+      expect(shouldExternalBotHandle({ ...all, botActive: false })).toBe(false);
+      expect(shouldExternalBotHandle({ ...all, chatbot: true })).toBe(false);
+      expect(
+        shouldExternalBotHandle({
+          ...all,
+          generalTriageStartedAt: new Date("2026-12-18T12:00:00Z")
+        })
+      ).toBe(false);
+    });
+
+    it("treats an unknown stored scope as new", () => {
+      expect(
+        shouldExternalBotHandle({ ...base, scope: "everyone", queueId: 2 })
+      ).toBe(false);
+      expect(shouldExternalBotHandle({ ...base, scope: null })).toBe(true);
+    });
+  });
+});
+
+describe("robot scope (KOM-539)", () => {
+  it("reads new for anything that is not all", () => {
+    expect(readExternalBotScope("all")).toBe("all");
+    expect(readExternalBotScope("new")).toBe("new");
+    expect(readExternalBotScope(null)).toBe("new");
+    expect(readExternalBotScope("ALL")).toBe("new");
+  });
+
+  it("accepts only the known scopes from the screen", () => {
+    expect(normalizeExternalBotScope("all")).toBe("all");
+    expect(normalizeExternalBotScope("new")).toBe("new");
+    expect(errorCode(() => normalizeExternalBotScope("everyone"))).toBe(
+      "400 ERR_EXTERNAL_BOT_SCOPE"
+    );
+    expect(errorCode(() => normalizeExternalBotScope(undefined))).toBe(
+      "400 ERR_EXTERNAL_BOT_SCOPE"
+    );
   });
 });
 

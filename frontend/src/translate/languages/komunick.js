@@ -5449,11 +5449,20 @@ const externalBotMessages = {
       statusMissingUrl: "Falta o endereço",
       statusOff: "Desligado",
       withRobot: "Com o robô",
-      robot: "Robô"
+      robot: "Robô",
+      scope: "Quais atendimentos o robô atende",
+      scopeNew: "Só os novos, sem setor",
+      scopeAll: "Todos, inclusive em atendimento",
+      scopeNewHelp:
+        "O robô só pega quem escreve e ainda não tem setor nem atendente.",
+      scopeAllHelp:
+        "O robô responde toda mensagem de cliente, aguardando ou em atendimento, mesmo com setor ou atendente. Use para testes.",
+      scopeSaved: "Atendimentos do robô salvos."
     },
     backendErrors: {
       ERR_EXTERNAL_BOT_URL:
-        "Use um endereço https completo, sem usuário e senha, fora da rede interna do servidor."
+        "Use um endereço https completo, sem usuário e senha, fora da rede interna do servidor.",
+      ERR_EXTERNAL_BOT_SCOPE: "Escolha quais atendimentos o robô atende."
     }
   },
   en: {
@@ -5480,11 +5489,20 @@ const externalBotMessages = {
       statusMissingUrl: "Address missing",
       statusOff: "Off",
       withRobot: "With the robot",
+      scope: "Which tickets the robot takes",
+      scopeNew: "Only new ones, without a sector",
+      scopeAll: "All, including tickets in service",
+      scopeNewHelp:
+        "The robot only takes people who write and have no sector or attendant yet.",
+      scopeAllHelp:
+        "The robot answers every client message, waiting or in service, even with a sector or attendant. Use it for tests.",
+      scopeSaved: "Robot tickets saved.",
       robot: "Robot"
     },
     backendErrors: {
       ERR_EXTERNAL_BOT_URL:
-        "Use a full https address, without user and password, outside the internal network of the server."
+        "Use a full https address, without user and password, outside the internal network of the server.",
+      ERR_EXTERNAL_BOT_SCOPE: "Choose which tickets the robot takes."
     }
   },
   es: {
@@ -5512,11 +5530,20 @@ const externalBotMessages = {
       statusMissingUrl: "Falta la dirección",
       statusOff: "Apagado",
       withRobot: "Con el robot",
+      scope: "Qué atenciones toma el robot",
+      scopeNew: "Solo las nuevas, sin sector",
+      scopeAll: "Todas, incluso las en atención",
+      scopeNewHelp:
+        "El robot solo toma a quien escribe y todavía no tiene sector ni agente.",
+      scopeAllHelp:
+        "El robot responde todo mensaje del cliente, en espera o en atención, aunque tenga sector o agente. Úsalo para pruebas.",
+      scopeSaved: "Atenciones del robot guardadas.",
       robot: "Robot"
     },
     backendErrors: {
       ERR_EXTERNAL_BOT_URL:
-        "Usa una dirección https completa, sin usuario ni contraseña, fuera de la red interna del servidor."
+        "Usa una dirección https completa, sin usuario ni contraseña, fuera de la red interna del servidor.",
+      ERR_EXTERNAL_BOT_SCOPE: "Elige qué atenciones toma el robot."
     }
   }
 };

@@ -1,0 +1,162 @@
+import { Op } from "sequelize";
+import ExternalBot from "../../models/ExternalBot";
+import Ticket from "../../models/Ticket";
+import Whatsapp from "../../models/Whatsapp";
+import HandleExternalBotMessage from "../../services/ExternalBotServices/HandleExternalBotMessage";
+import { updateExternalBotScope } from "../../services/ExternalBotServices/ExternalBotSettingsService";
+import { notifyExternalBot } from "../../services/ExternalBotServices/ExternalBotEvents";
+
+// Zap Komunick: which tickets the external robot takes (KOM-539).
+
+jest.mock("../../models/ExternalBot", () => ({
+  findOne: jest.fn(),
+  build: jest.fn()
+}));
+jest.mock("../../models/Ticket", () => ({ update: jest.fn() }));
+jest.mock("../../models/Whatsapp", () => ({ findOne: jest.fn() }));
+jest.mock("../../models/Contact", () => ({}));
+jest.mock("../../helpers/CredentialCipher", () => ({
+  encryptCredential: jest.fn()
+}));
+jest.mock("../../services/TicketServices/UpdateTicketService", () => ({
+  websocketUpdateTicket: jest.fn()
+}));
+jest.mock("../../services/ExternalBotServices/ExternalBotEvents", () => ({
+  clearExternalBotOptions: jest.fn(),
+  externalBotKeyName: (id: number) => `externalBot:${id}`,
+  notifyExternalBot: jest.fn(),
+  readExternalBotOptions: jest.fn()
+}));
+
+const findBot = ExternalBot.findOne as jest.Mock;
+
+const activeBot = (scope: string) => ({
+  url: "https://robo.example.com/superchat/eventos",
+  keyHash: "hash",
+  keyEncrypted: "encrypted",
+  scope
+});
+
+const inService = () => ({
+  id: 79,
+  companyId: 1,
+  status: "open",
+  queueId: 34,
+  userId: 6,
+  externalBot: false,
+  chatbot: false,
+  generalTriageStartedAt: null,
+  update: jest.fn()
+});
+
+const message = (ticket: ReturnType<typeof inService>, isGroup = false) =>
+  HandleExternalBotMessage({
+    ticket: ticket as never,
+    contact: { disableBot: false } as never,
+    whatsapp: { id: 13 } as never,
+    isGroup,
+    fromMe: false,
+    messageId: "msg-1",
+    msgType: "conversation",
+    body: "oi"
+  });
+
+describe("robot scope on a client message", () => {
+  beforeEach(() => {
+    (notifyExternalBot as jest.Mock).mockResolvedValue(undefined);
+  });
+
+  it("with the scope all, takes a ticket in service with sector and attendant", async () => {
+    findBot.mockResolvedValue(activeBot("all"));
+    const ticket = inService();
+
+    await expect(message(ticket)).resolves.toBe(true);
+
+    expect(findBot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attributes: expect.arrayContaining(["scope"])
+      })
+    );
+    expect(ticket.update).toHaveBeenCalledWith(
+      expect.objectContaining({ externalBot: true })
+    );
+    expect(notifyExternalBot).toHaveBeenCalledWith(
+      ticket,
+      "mensagem",
+      expect.objectContaining({ id: "msg-1" })
+    );
+  });
+
+  it("with the scope new, leaves the same ticket to the attendant", async () => {
+    findBot.mockResolvedValue(activeBot("new"));
+    const ticket = inService();
+
+    await expect(message(ticket)).resolves.toBe(false);
+
+    expect(notifyExternalBot).not.toHaveBeenCalled();
+    expect(ticket.update).not.toHaveBeenCalled();
+  });
+
+  it("does not look for the robot of a group", async () => {
+    await expect(message(inService(), true)).resolves.toBe(false);
+
+    expect(findBot).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving the robot scope", () => {
+  const bot = { scope: "new", save: jest.fn() };
+
+  beforeEach(() => {
+    bot.scope = "new";
+    (Whatsapp.findOne as jest.Mock).mockResolvedValue({
+      id: 13,
+      companyId: 1
+    });
+    findBot.mockResolvedValue(bot);
+  });
+
+  it("saves the scope all and keeps the tickets with the robot", async () => {
+    await expect(updateExternalBotScope(1, "13", "all")).resolves.toEqual(
+      expect.objectContaining({ scope: "all" })
+    );
+
+    expect(bot.save).toHaveBeenCalled();
+    expect(Ticket.update).not.toHaveBeenCalled();
+  });
+
+  it("back to new, releases the tickets that are out of that scope", async () => {
+    bot.scope = "all";
+
+    await expect(updateExternalBotScope(1, "13", "new")).resolves.toEqual(
+      expect.objectContaining({ scope: "new" })
+    );
+
+    expect(Ticket.update).toHaveBeenCalledWith(
+      { externalBot: false },
+      {
+        where: expect.objectContaining({
+          companyId: 1,
+          whatsappId: 13,
+          externalBot: true,
+          [Op.or]: [
+            { status: { [Op.ne]: "pending" } },
+            { queueId: { [Op.ne]: null } },
+            { userId: { [Op.ne]: null } }
+          ]
+        })
+      }
+    );
+  });
+
+  it("refuses a scope it does not know", async () => {
+    await expect(updateExternalBotScope(1, "13", "everyone")).rejects.toEqual(
+      expect.objectContaining({
+        message: "ERR_EXTERNAL_BOT_SCOPE",
+        statusCode: 400
+      })
+    );
+
+    expect(bot.save).not.toHaveBeenCalled();
+  });
+});

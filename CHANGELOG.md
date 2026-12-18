@@ -6,6 +6,15 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Robô externo em todos os atendimentos do canal** (RF-037, KOM-539): na configuração do robô de cada canal entra
+  **Quais atendimentos o robô atende**. **Só os novos, sem setor** é o padrão e mantém o comportamento de antes.
+  **Todos, inclusive em atendimento** manda ao robô toda mensagem de cliente em atendimento aguardando ou em
+  atendimento, com ou sem setor ou atendente. Grupos, contatos com o robô desligado e quem está no menu de setores
+  continuam fora. Se o robô não responder num atendimento com setor ou atendente, o atendimento só sai do robô, sem
+  menu de setores. Nessa opção, a próxima mensagem do cliente volta ao robô mesmo depois de encaminhar ou de um
+  atendente assumir. Voltar para **Só os novos** tira do robô os atendimentos fora dessa regra. Migração nova: coluna
+  `ExternalBots.scope`.
+
 - **Corretor de palavras no campo de mensagem** (RF-043): selecionar uma palavra escrita errada mostra sugestões em
   português; clicar em uma troca a palavra, e Ctrl+Z desfaz. Funciona no próprio navegador, sem enviar o texto a nenhum
   serviço. O dicionário é baixado na primeira vez que a pessoa usa. Enter em um botão da barra de formatação deixa de

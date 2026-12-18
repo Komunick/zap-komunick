@@ -55,6 +55,12 @@ externalBotRoutes.put(
   isAdmin,
   ExternalBotController.update
 );
+externalBotRoutes.put(
+  "/whatsapp/:whatsappId/external-bot/scope",
+  isAuth,
+  isAdmin,
+  ExternalBotController.updateScope
+);
 externalBotRoutes.post(
   "/whatsapp/:whatsappId/external-bot/key",
   isAuth,

@@ -8,6 +8,7 @@ import {
   AutoIncrement,
   AllowNull,
   DataType,
+  Default,
   ForeignKey,
   BelongsTo
 } from "sequelize-typescript";
@@ -48,6 +49,12 @@ class ExternalBot extends Model<ExternalBot> {
 
   @Column(DataType.TEXT)
   keyEncrypted: string | null;
+
+  /** which tickets the robot takes: "new" or "all" (KOM-539) */
+  @AllowNull(false)
+  @Default("new")
+  @Column(DataType.STRING(16))
+  scope: string;
 
   @CreatedAt
   createdAt: Date;
