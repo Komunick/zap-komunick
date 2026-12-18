@@ -1,10 +1,14 @@
+import { Op } from "sequelize";
 import AppError from "../../errors/AppError";
 import { encryptCredential } from "../../helpers/CredentialCipher";
 import {
   generateExternalBotKey,
   hashExternalBotKey,
+  ExternalBotScope,
   isExternalBotActive,
-  normalizeExternalBotUrl
+  normalizeExternalBotScope,
+  normalizeExternalBotUrl,
+  readExternalBotScope
 } from "../../helpers/ExternalBotRules";
 import ExternalBot from "../../models/ExternalBot";
 import Ticket from "../../models/Ticket";
@@ -19,6 +23,7 @@ export interface ExternalBotView {
   url: string | null;
   hasKey: boolean;
   active: boolean;
+  scope: ExternalBotScope;
 }
 
 const production = process.env.NODE_ENV === "production";
@@ -42,7 +47,8 @@ const requireConnection = async (
 const view = (bot: ExternalBot | null): ExternalBotView => ({
   url: bot?.url || null,
   hasKey: !!bot?.keyHash,
-  active: isExternalBotActive(bot)
+  active: isExternalBotActive(bot),
+  scope: readExternalBotScope(bot?.scope)
 });
 
 const findOrBuild = async (
@@ -60,6 +66,31 @@ const releaseTickets = async (
   await Ticket.update(
     { externalBot: false },
     { where: { companyId, whatsappId, externalBot: true } }
+  );
+};
+
+/**
+ * With the scope back to "new", the tickets the robot holds that have a
+ * sector, an attendant or are open go back to the flow of today.
+ */
+const releaseOutOfScope = async (
+  companyId: number,
+  whatsappId: number
+): Promise<void> => {
+  await Ticket.update(
+    { externalBot: false },
+    {
+      where: {
+        companyId,
+        whatsappId,
+        externalBot: true,
+        [Op.or]: [
+          { status: { [Op.ne]: "pending" } },
+          { queueId: { [Op.ne]: null } },
+          { userId: { [Op.ne]: null } }
+        ]
+      }
+    }
   );
 };
 
@@ -87,6 +118,21 @@ export const updateExternalBotUrl = async (
   bot.url = normalized;
   await bot.save();
   if (!normalized) await releaseTickets(companyId, whatsapp.id);
+  return view(bot);
+};
+
+/** Which tickets the robot takes (KOM-539). */
+export const updateExternalBotScope = async (
+  companyId: number,
+  whatsappId: unknown,
+  scope: unknown
+): Promise<ExternalBotView> => {
+  const whatsapp = await requireConnection(companyId, whatsappId);
+  const normalized = normalizeExternalBotScope(scope);
+  const bot = await findOrBuild(companyId, whatsapp.id);
+  bot.scope = normalized;
+  await bot.save();
+  if (normalized === "new") await releaseOutOfScope(companyId, whatsapp.id);
   return view(bot);
 };
 

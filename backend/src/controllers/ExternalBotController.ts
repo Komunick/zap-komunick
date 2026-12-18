@@ -9,6 +9,7 @@ import {
   regenerateExternalBotKey,
   removeExternalBot,
   showExternalBot,
+  updateExternalBotScope,
   updateExternalBotUrl
 } from "../services/ExternalBotServices/ExternalBotSettingsService";
 
@@ -44,6 +45,18 @@ export const update = async (req: Request, res: Response): Promise<Response> =>
       req.user.companyId,
       req.params.whatsappId,
       req.body?.url
+    )
+  );
+
+export const updateScope = async (
+  req: Request,
+  res: Response
+): Promise<Response> =>
+  res.json(
+    await updateExternalBotScope(
+      req.user.companyId,
+      req.params.whatsappId,
+      req.body?.scope
     )
   );
 

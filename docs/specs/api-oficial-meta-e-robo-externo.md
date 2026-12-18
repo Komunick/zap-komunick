@@ -104,6 +104,16 @@ Nesse caso, o robô entra no lugar do menu de setores e da triagem geral. O aten
 "Com o robô". Só o administrador o vê, como acontece hoje com quem está no menu, e o relógio da triagem geral não
 corre.
 
+**Todos os atendimentos (KOM-539).** Na configuração do robô, **Quais atendimentos o robô atende** tem duas opções:
+- **Só os novos, sem setor** (padrão): a regra acima.
+- **Todos, inclusive em atendimento**: o robô recebe toda mensagem de cliente em atendimento aguardando ou em
+  atendimento, com ou sem setor ou atendente. Grupos, contatos com o robô desligado e quem está no menu de setores ou
+  na triagem geral ficam de fora. O atendimento continua visível para quem já o via. Se o robô não responder, um
+  atendimento com setor ou atendente só perde a marca "Com o robô"; o menu de setores fica para quem não tem nem
+  setor nem atendente. Voltar para **Só os novos** tira do robô os atendimentos que essa regra não pega.
+  Nessa opção, encaminhar para um setor ou um atendente assumir não afasta o robô: a próxima mensagem do cliente volta
+  para ele.
+
 **O que o robô faz.**
 - Cada mensagem do cliente vai para o robô (contrato abaixo).
 - O que o robô responde fica no histórico do atendimento como mensagem enviada, com a marca "Robô", e o atendente vê a

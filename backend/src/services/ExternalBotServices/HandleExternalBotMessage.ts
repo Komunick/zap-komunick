@@ -53,16 +53,22 @@ const HandleExternalBotMessage = async ({
     chatbot: ticket.chatbot,
     generalTriageStartedAt: ticket.generalTriageStartedAt
   };
-  // only a ticket the robot could take costs a query for the robot
-  const bot = shouldExternalBotHandle({ ...input, botActive: true })
+  // only a ticket the robot could take with the widest scope costs a query
+  // for the robot
+  const bot = shouldExternalBotHandle({
+    ...input,
+    botActive: true,
+    scope: "all"
+  })
     ? await ExternalBot.findOne({
         where: { companyId: ticket.companyId, whatsappId: whatsapp.id },
-        attributes: ["url", "keyHash", "keyEncrypted"]
+        attributes: ["url", "keyHash", "keyEncrypted", "scope"]
       })
     : null;
   const handle = shouldExternalBotHandle({
     ...input,
-    botActive: isExternalBotActive(bot)
+    botActive: isExternalBotActive(bot),
+    scope: bot?.scope
   });
 
   if (!handle) {
