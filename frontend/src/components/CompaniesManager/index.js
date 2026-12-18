@@ -60,6 +60,12 @@ import useSettings from "../../hooks/useSettings";
 import { SelectLanguage } from "../SelectLanguage";
 import { i18n } from "../../translate/i18n";
 import { getDeleteConfirmationText } from "../../helpers/deleteConfirmation";
+import {
+  ROBOT_NICHES,
+  ROBOT_PROFILE_LIMITS,
+  robotProfileFromForm,
+  robotProfileToForm
+} from "../../helpers/robotProfile";
 
 import moment from "moment";
 
@@ -192,6 +198,10 @@ const useStyles = makeStyles(theme => ({
     display: "flex",
     justifyContent: "center",
     padding: theme.spacing(2)
+  },
+  sectionHelp: {
+    color: theme.palette.text.secondary,
+    marginBottom: theme.spacing(1)
   }
 }));
 
@@ -210,7 +220,9 @@ export function CompanyForm(props) {
     campaignsEnabled: false,
     dueDate: "",
     recurrence: "",
-    ...initialValue
+    ...initialValue,
+    // Zap Komunick: robot of the company (RF-044)
+    robotProfile: robotProfileToForm(initialValue?.robotProfile)
   });
 
   const { list: listPlans } = usePlans();
@@ -233,7 +245,8 @@ export function CompanyForm(props) {
       }
       return {
         ...prev,
-        ...initialValue
+        ...initialValue,
+        robotProfile: robotProfileToForm(initialValue?.robotProfile)
       };
     });
   }, [initialValue]);
@@ -242,8 +255,13 @@ export function CompanyForm(props) {
     if (data.dueDate === "" || moment(data.dueDate).isValid() === false) {
       data.dueDate = null;
     }
+    data.robotProfile = robotProfileFromForm(data.robotProfile);
     onSubmit(data);
-    setRecord({ ...initialValue, dueDate: "" });
+    setRecord({
+      ...initialValue,
+      dueDate: "",
+      robotProfile: robotProfileToForm(initialValue?.robotProfile)
+    });
   };
 
   return (
@@ -422,6 +440,80 @@ export function CompanyForm(props) {
                       </MenuItem>
                     </Field>
                   </FormControl>
+                </Grid>
+              </Grid>
+            </div>
+
+            {/* Zap Komunick: niche and data for the external robot (RF-044) */}
+            <div className={classes.formSection}>
+              <Typography className={classes.sectionTitle}>
+                {i18n.t("robotProfile.title")}
+              </Typography>
+              <Typography variant="body2" className={classes.sectionHelp}>
+                {values.values?.robotProfile?.niche
+                  ? i18n.t("robotProfile.help")
+                  : i18n.t("robotProfile.chooseNiche")}
+              </Typography>
+              <Grid spacing={2} container>
+                <Grid xs={12} sm={6} item>
+                  <Field
+                    as={TextField}
+                    select
+                    id="robot-profile-niche"
+                    label={i18n.t("robotProfile.niche")}
+                    name="robotProfile.niche"
+                    variant="outlined"
+                    margin="dense"
+                    fullWidth
+                    SelectProps={{ displayEmpty: true }}
+                    InputLabelProps={{ shrink: true }}
+                  >
+                    <MenuItem value="">{i18n.t("robotProfile.none")}</MenuItem>
+                    {ROBOT_NICHES.map(niche => (
+                      <MenuItem key={niche} value={niche}>
+                        {i18n.t(`robotProfile.niches.${niche}`)}
+                      </MenuItem>
+                    ))}
+                  </Field>
+                </Grid>
+                {[
+                  ["displayName", "robotProfile.displayNameHelp"],
+                  ["assistantName"],
+                  ["hours", "robotProfile.hoursHelp"],
+                  ["phone"],
+                  ["address"],
+                  ["site"]
+                ].map(([field, help]) => (
+                  <Grid xs={12} sm={6} item key={field}>
+                    <Field
+                      as={TextField}
+                      id={`robot-profile-${field}`}
+                      label={i18n.t(`robotProfile.${field}`)}
+                      name={`robotProfile.${field}`}
+                      variant="outlined"
+                      margin="dense"
+                      fullWidth
+                      disabled={!values.values?.robotProfile?.niche}
+                      helperText={help ? i18n.t(help) : undefined}
+                      inputProps={{ maxLength: ROBOT_PROFILE_LIMITS[field] }}
+                    />
+                  </Grid>
+                ))}
+                <Grid xs={12} item>
+                  <Field
+                    as={TextField}
+                    id="robot-profile-notes"
+                    label={i18n.t("robotProfile.notes")}
+                    name="robotProfile.notes"
+                    variant="outlined"
+                    margin="dense"
+                    fullWidth
+                    multiline
+                    minRows={3}
+                    disabled={!values.values?.robotProfile?.niche}
+                    helperText={i18n.t("robotProfile.notesHelp")}
+                    inputProps={{ maxLength: ROBOT_PROFILE_LIMITS.notes }}
+                  />
                 </Grid>
               </Grid>
             </div>
@@ -795,7 +887,12 @@ export default function CompaniesManager() {
       handleCancel();
       toast.success(i18n.t("companiesManager.toasts.operationSuccess"));
     } catch (e) {
-      toast.error(i18n.t("companiesManager.toasts.operationErrorDuplicate"));
+      // Zap Komunick: say what is wrong with the robot data (RF-044)
+      toast.error(
+        e?.response?.data?.error === "ERR_ROBOT_PROFILE_INVALID"
+          ? i18n.t("backendErrors.ERR_ROBOT_PROFILE_INVALID")
+          : i18n.t("companiesManager.toasts.operationErrorDuplicate")
+      );
     }
     setLoading(false);
   };
