@@ -77,6 +77,8 @@ import GetTicketWbot from "../../helpers/GetTicketWbot";
 import HandleExternalBotMessage from "../ExternalBotServices/HandleExternalBotMessage";
 import { officialSelectedId } from "../../helpers/WhatsappOfficialRules";
 import { setExternalBotFallback } from "../ExternalBotServices/ExternalBotEvents";
+import IsExternalBotOn from "../ExternalBotServices/IsExternalBotOn";
+import { robotTakesSingleQueueTicket } from "../../helpers/ExternalBotRules";
 import IsWhatsAppQueueLinked from "../../helpers/IsWhatsAppQueueLinked";
 import { readGeneralTriageQueueId } from "../../helpers/GeneralTriage";
 import {
@@ -2025,6 +2027,17 @@ const handleMessage = async (
       "protocolMessage"
     ].includes(msgType);
 
+    // Zap Komunick: on a single-queue connection the external robot takes a
+    // new ticket before the queue does (KOM-538)
+    const skipSingleQueue =
+      robotTakesSingleQueueTicket({
+        botActive: true,
+        queueCount: whatsapp.queues.length,
+        isGroup: !!groupContact,
+        fromMe: !!msg.key.fromMe,
+        disableBot: !!contact.disableBot
+      }) && (await IsExternalBotOn(companyId, wbot.id!));
+
     const {
       ticket,
       justCreated,
@@ -2038,6 +2051,7 @@ const handleMessage = async (
       inboundQueueIds: msg.key.fromMe
         ? undefined
         : whatsapp.queues.map(queue => queue.id),
+      skipSingleQueue,
       outgoing: Boolean(msg.key.fromMe) && !groupContact,
       queue: whatsapp.queues.find(queue => queue.id === queueId) ?? defaultQueue
     });
