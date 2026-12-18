@@ -6,6 +6,7 @@ import {
   externalBotIncoming,
   externalBotLeaveEvent,
   externalBotMessageType,
+  externalBotPendingText,
   externalBotRetryDelay,
   formatExternalBotText,
   generateExternalBotKey,
@@ -226,6 +227,73 @@ describe("shouldExternalBotHandle", () => {
       ).toBe(false);
       expect(shouldExternalBotHandle({ ...base, scope: null })).toBe(true);
     });
+  });
+});
+
+describe("ticket handed over by the attendant (KOM-540)", () => {
+  const handed = {
+    botActive: true,
+    isGroup: false,
+    fromMe: false,
+    disableBot: false,
+    status: "open",
+    queueId: 2,
+    userId: 6,
+    externalBot: true,
+    handover: true
+  };
+
+  it("stays with the robot under any scope, even after the accept", () => {
+    expect(shouldExternalBotHandle(handed)).toBe(true);
+    expect(shouldExternalBotHandle({ ...handed, scope: "new" })).toBe(true);
+    expect(shouldExternalBotHandle({ ...handed, status: "pending" })).toBe(
+      true
+    );
+  });
+
+  it("ends when the robot leaves, the ticket stops or the robot is off", () => {
+    expect(shouldExternalBotHandle({ ...handed, externalBot: false })).toBe(
+      false
+    );
+    expect(shouldExternalBotHandle({ ...handed, handover: false })).toBe(false);
+    expect(shouldExternalBotHandle({ ...handed, status: "paused" })).toBe(
+      false
+    );
+    expect(shouldExternalBotHandle({ ...handed, status: "closed" })).toBe(
+      false
+    );
+    expect(shouldExternalBotHandle({ ...handed, botActive: false })).toBe(
+      false
+    );
+    expect(shouldExternalBotHandle({ ...handed, disableBot: true })).toBe(
+      false
+    );
+  });
+
+  it("finds the client's text that still waits for an answer", () => {
+    const text = (message: object, changes: object = {}) =>
+      externalBotPendingText({
+        fromMe: false,
+        isDeleted: false,
+        body: " oi ",
+        dataJson: JSON.stringify({ message }),
+        ...changes
+      });
+
+    expect(text({ conversation: "oi" })).toBe("oi");
+    expect(text({ messageContextInfo: {}, extendedTextMessage: {} })).toBe(
+      "oi"
+    );
+    expect(
+      text({ ephemeralMessage: { message: { extendedTextMessage: {} } } })
+    ).toBe("oi");
+    expect(text({ imageMessage: {} })).toBeNull();
+    expect(text({ conversation: "oi" }, { fromMe: true })).toBeNull();
+    expect(text({ conversation: "oi" }, { isDeleted: true })).toBeNull();
+    expect(text({ conversation: "" }, { body: " " })).toBeNull();
+    expect(text({}, { dataJson: "{" })).toBeNull();
+    expect(text({}, { dataJson: null })).toBeNull();
+    expect(externalBotPendingText(null)).toBeNull();
   });
 });
 

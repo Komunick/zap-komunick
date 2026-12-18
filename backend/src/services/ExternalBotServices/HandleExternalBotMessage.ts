@@ -50,6 +50,7 @@ const HandleExternalBotMessage = async ({
     queueId: ticket.queueId,
     userId: ticket.userId,
     externalBot: ticket.externalBot,
+    handover: ticket.externalBotHandover,
     chatbot: ticket.chatbot,
     generalTriageStartedAt: ticket.generalTriageStartedAt
   };
@@ -85,6 +86,7 @@ const HandleExternalBotMessage = async ({
   if (taken) {
     await ticket.update({
       externalBot: true,
+      externalBotHandover: false,
       chatbot: false,
       generalTriageStartedAt: null
     });

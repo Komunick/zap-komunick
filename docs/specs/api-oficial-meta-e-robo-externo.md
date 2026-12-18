@@ -131,6 +131,19 @@ corre.
 **O atendente pode assumir a qualquer hora.** Aceitar ou transferir um atendimento que está com o robô tira o robô da
 conversa. O robô recebe o evento `atendimento_assumido` e para de responder.
 
+**O atendente pode passar para o robô (KOM-540).** No atendimento aceito, o botão **Transferir para o robô** faz o robô
+responder o cliente, em qualquer opção de **Quais atendimentos o robô atende**.
+- O atendimento continua aceito, com o mesmo atendente e o mesmo setor, e ganha a marca "Com o robô".
+- Se a última mensagem é um texto do cliente sem resposta, ela vai para o robô na hora. Senão, ele começa na próxima.
+- O botão vira **Assumir do robô**. Assumir manda `atendimento_assumido` ao robô. Com a opção **Todos, inclusive em
+  atendimento**, a próxima mensagem do cliente volta ao robô mesmo assim.
+- Se o robô encaminhar para um setor, o atendimento sai do atendente e fica aguardando nesse setor.
+- Só quem está com o atendimento, ou o administrador, vê o botão. Grupos, contatos com o robô desligado e canais sem
+  robô não têm.
+- Com o expediente por setor, fora do horário do setor o cliente recebe a mensagem de fora do horário, não o robô.
+- Se o robô não responder, a marca some e o atendente continua com a conversa. O cliente não recebe o menu.
+- Rotas: `GET`, `POST` e `DELETE /tickets/:ticketId/external-bot`.
+
 **Se o robô falhar.** Quando o robô não confirma o recebimento em 10 segundos depois de 3 tentativas (espera
 de 5 s e 30 s entre elas), o atendimento volta ao fluxo de hoje: menu de setores ou triagem geral. Assim o cliente
 nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.

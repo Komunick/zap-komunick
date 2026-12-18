@@ -97,6 +97,31 @@ describe("robot scope on a client message", () => {
     expect(ticket.update).not.toHaveBeenCalled();
   });
 
+  it("with the scope new, answers a ticket the attendant handed over (KOM-540)", async () => {
+    findBot.mockResolvedValue(activeBot("new"));
+    const ticket = {
+      ...inService(),
+      externalBot: true,
+      externalBotHandover: true
+    };
+
+    await expect(message(ticket)).resolves.toBe(true);
+
+    expect(notifyExternalBot).toHaveBeenCalledTimes(1);
+    expect(ticket.update).not.toHaveBeenCalled();
+  });
+
+  it("an old hand-over does not count when the robot takes the ticket by itself", async () => {
+    findBot.mockResolvedValue(activeBot("all"));
+    const ticket = { ...inService(), externalBotHandover: true };
+
+    await expect(message(ticket)).resolves.toBe(true);
+
+    expect(ticket.update).toHaveBeenCalledWith(
+      expect.objectContaining({ externalBot: true, externalBotHandover: false })
+    );
+  });
+
   it("does not look for the robot of a group", async () => {
     await expect(message(inService(), true)).resolves.toBe(false);
 
@@ -139,6 +164,8 @@ describe("saving the robot scope", () => {
           companyId: 1,
           whatsappId: 13,
           externalBot: true,
+          // the ones an attendant handed over stay with the robot (KOM-540)
+          externalBotHandover: false,
           [Op.or]: [
             { status: { [Op.ne]: "pending" } },
             { queueId: { [Op.ne]: null } },

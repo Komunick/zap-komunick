@@ -1259,6 +1259,8 @@ mesma especificação, parte B.
 - O que o robô responde fica no histórico com a marca "Robô". O robô encaminha para um setor do canal com um resumo,
   que vira nota interna, ou encerra a conversa.
 - Um atendente pode assumir a conversa a qualquer hora, e o robô sai.
+- O atendente também pode passar ao robô um atendimento que já aceitou, e assumir de volta (KOM-540, pedido de
+  18/12/2026). A conversa continua com ele e no setor dela; só muda quem responde.
 - Se o robô não responder, o cliente recebe o menu de setores de hoje.
 - O robô não atende fora do horário da empresa: o cliente recebe a mensagem de fora do horário, como hoje. Com o
   expediente por setor, o robô atende a qualquer hora, e ao encaminhar para um setor fechado o cliente recebe na hora a

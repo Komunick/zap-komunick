@@ -284,7 +284,12 @@ export const forwardFromExternalBot = async (
     : "pending";
   // the robot already said goodbye: no greeting or sub-menu of the sector
   await UpdateTicketService({
-    ticketData: { queueId: data.queueId, status },
+    // a ticket handed over by an attendant leaves them (KOM-540)
+    ticketData: {
+      queueId: data.queueId,
+      status,
+      ...(ticket.userId ? { userId: null } : {})
+    },
     ticketId: ticket.id,
     companyId: ticket.companyId,
     dontRunChatbot: true
