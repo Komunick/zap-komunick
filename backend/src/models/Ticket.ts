@@ -92,6 +92,12 @@ class Ticket extends Model<Ticket> {
   @Column
   externalBot: boolean;
 
+  // an attendant handed the accepted ticket to the robot (KOM-540). Only
+  // counts together with externalBot
+  @Default(false)
+  @Column
+  externalBotHandover: boolean;
+
   // since when the client is waiting for a human reply (SLA panel)
   @Column
   unansweredSince: Date;

@@ -71,7 +71,8 @@ const releaseTickets = async (
 
 /**
  * With the scope back to "new", the tickets the robot holds that have a
- * sector, an attendant or are open go back to the flow of today.
+ * sector, an attendant or are open go back to the flow of today. The ones an
+ * attendant handed to the robot stay with it (KOM-540).
  */
 const releaseOutOfScope = async (
   companyId: number,
@@ -84,6 +85,7 @@ const releaseOutOfScope = async (
         companyId,
         whatsappId,
         externalBot: true,
+        externalBotHandover: false,
         [Op.or]: [
           { status: { [Op.ne]: "pending" } },
           { queueId: { [Op.ne]: null } },

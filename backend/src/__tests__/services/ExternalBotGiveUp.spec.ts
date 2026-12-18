@@ -78,21 +78,18 @@ describe("robot gives no answer", () => {
       { externalBot: false },
       { where: { id: 79, companyId: 1, externalBot: true } }
     );
-    expect(fallback).toHaveBeenCalledWith(ticket);
+    expect(fallback).toHaveBeenCalledWith(ticket, true);
   });
 
   it("only takes a ticket in service away from the robot", async () => {
-    (ShowTicketService as jest.Mock).mockResolvedValue({
-      id: 79,
-      status: "open",
-      queueId: 34,
-      userId: 6
-    });
+    const ticket = { id: 79, status: "open", queueId: 34, userId: 6 };
+    (ShowTicketService as jest.Mock).mockResolvedValue(ticket);
 
     await runLastTry();
 
     expect(Ticket.update).toHaveBeenCalled();
-    expect(fallback).not.toHaveBeenCalled();
+    // the screens hear that the robot left, and the client gets no menu
+    expect(fallback).toHaveBeenCalledWith(ticket, false);
   });
 
   it("does nothing when the ticket already left the robot", async () => {

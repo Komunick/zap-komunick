@@ -163,6 +163,8 @@ export interface HandleInput {
   userId?: number | null;
   /** the ticket is already with the robot */
   externalBot?: boolean | null;
+  /** an attendant handed the accepted ticket to the robot (KOM-540) */
+  handover?: boolean | null;
   /** the sector menu is running (ticket.chatbot) */
   chatbot?: boolean | null;
   /** the ticket waits in the general triage */
@@ -176,7 +178,8 @@ export interface HandleInput {
  * of the client on a connection with an active robot, in a ticket that is not
  * a group. With the scope "new" (the default) the ticket has no sector and no
  * attendant. With the scope "all" any waiting or open ticket goes to the robot
- * (KOM-539). Either way, a ticket that is already in the sector menu or in the
+ * (KOM-539), and a ticket an attendant handed to the robot stays with it under
+ * any scope (KOM-540). Either way, a ticket that is already in the sector menu or in the
  * general triage stays there: that is where it goes when the robot fails, and
  * the answer of the client to the menu must reach the menu, not the robot
  * again.
@@ -188,7 +191,8 @@ export const shouldExternalBotHandle = (input: HandleInput): boolean => {
   const inMenu =
     !input.externalBot && (!!input.chatbot || !!input.generalTriageStartedAt);
   if (inMenu) return false;
-  if (readExternalBotScope(input.scope) === "all") {
+  const handedOver = !!input.externalBot && !!input.handover;
+  if (handedOver || readExternalBotScope(input.scope) === "all") {
     return input.status === "pending" || input.status === "open";
   }
   return input.status === "pending" && !input.queueId && !input.userId;
@@ -214,6 +218,38 @@ const MESSAGE_TYPES: Record<string, ExternalBotMessageType> = {
 export const externalBotMessageType = (
   msgType: string | null | undefined
 ): ExternalBotMessageType => MESSAGE_TYPES[msgType || ""] || "outro";
+
+/**
+ * Text of the client's message that still waits for an answer when the ticket
+ * is handed to the robot (KOM-540). Null when the last message is not from the
+ * client or is not a text: the robot then starts at the next message.
+ */
+export const externalBotPendingText = (
+  message:
+    | {
+        fromMe?: boolean;
+        isDeleted?: boolean;
+        body?: string | null;
+        dataJson?: string | null;
+      }
+    | null
+    | undefined
+): string | null => {
+  if (!message || message.fromMe || message.isDeleted) return null;
+  const body = (message.body || "").trim();
+  if (!body) return null;
+  try {
+    const content = JSON.parse(message.dataJson || "{}")?.message || {};
+    const inner = content.ephemeralMessage?.message || content;
+    return Object.keys(inner).some(
+      key => externalBotMessageType(key) === "texto"
+    )
+      ? body
+      : null;
+  } catch {
+    return null;
+  }
+};
 
 const normalizeWords = (text: string): string =>
   text
