@@ -138,6 +138,7 @@ nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
   "conexao": { "id": 9, "canal": "whatsapp_oficial" },
   "atendimento": { "id": 81234 },
   "contato": { "numero": "5571900000000", "nome": "Maria" },
+  "empresa": { "id": 4, "nome": "Contábil Exemplo", "robo": { "nicho": "contabilidade", "horario": "8h às 17h" } },
   "setores": [{ "id": 2, "nome": "Fiscal" }, { "id": 7, "nome": "Atendimento geral" }],
   "mensagem": { "id": "wamid.HBgM...", "tipo": "texto", "texto": "Preciso abrir um MEI", "opcaoId": null }
 }
@@ -147,6 +148,10 @@ nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
 - `mensagem.tipo` é `texto`, `opcao` (com `opcaoId` e o título em `texto`), `audio`, `imagem`, `video`, `documento`,
   `localizacao` ou `outro`. Mídia não é repassada ao robô nesta mudança: ele recebe só o tipo.
 - `setores` são os setores ligados ao canal, os únicos para onde o robô pode encaminhar.
+- `empresa` (RF-044, acrescentado em 18/12/2026) vai em todos os eventos: `id`, `nome` e `robo`, o perfil escolhido em
+  Configurações → Empresas. `robo` é `null` sem nicho; com nicho, traz `nicho` e só os campos preenchidos entre
+  `nomeExibido`, `assistente`, `horario`, `endereco`, `site`, `telefone` e `informacoes`. Detalhes em
+  `docs/specs/robo-por-nicho.md`.
 - O robô confirma com qualquer 2xx em até 10 segundos e responde depois, pela API. Isso dá tempo para a IA pensar.
 - O mesmo `id` pode chegar mais de uma vez (nova tentativa); o robô ignora o repetido.
 

@@ -137,3 +137,17 @@ Sem `empresa.robo`, nada muda.
 
 - Aceite desta especificação.
 - Revisão do conteúdo dos nichos novos (saúde, alimentação, transporte e geral).
+
+## Situação
+
+**18/12/2026, lado do SuperChat implementado na branch `claude/kom-537-robo-por-nicho` (proposta, aguarda aceite):**
+coluna, regra, evento e tela, com testes. Critérios 1 a 5 cobertos por testes de unidade e do formulário; não foram
+conferidos ponta a ponta numa instalação. Escolhas do agente, sem mudar o contrato acima:
+
+- **Campo inválido recusa tudo:** nicho fora do catálogo ou texto acima do limite devolve `ERR_ROBOT_PROFILE_INVALID`
+  (400) e nada é gravado. A tela já corta cada campo no limite, então isso só acontece por chamada direta à API.
+- **Perfil antigo inválido vira `null`:** se um nicho sair do catálogo, as empresas que o usavam passam a mandar
+  `robo: null` e o robô volta ao próprio perfil, em vez de receber um nicho que ele não conhece.
+- **Cadastro público:** a rota de cadastro (`/companies/cadastro`) descarta o campo, porque não é do super administrador.
+- **Sem nicho, os textos somem:** escolher "Não usar" grava `null` e apaga os textos preenchidos antes.
+- **Quebras de linha** das informações vão como `\n`.
