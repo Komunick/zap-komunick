@@ -86,6 +86,11 @@ type FindOrCreateTicketOptions = {
   queue?: Queue;
   inboundQueueIds?: readonly number[];
   /**
+   * Zap Komunick: a new ticket does not get the only inbound queue, because
+   * the external robot takes it first (KOM-538).
+   */
+  skipSingleQueue?: boolean;
+  /**
    * The message was sent from the company number (fromMe) to a single
    * contact. Without an active ticket it only goes to the history: it never
    * creates or reopens a ticket waiting for someone.
@@ -155,12 +160,15 @@ const internalFindOrCreateTicketService = async (
     findOnly,
     queue,
     inboundQueueIds,
+    skipSingleQueue,
     outgoing
   }: FindOrCreateTicketOptions = {}
 ): Promise<TicketResult> => {
   let justCreated = false;
   const singleInboundQueueId =
-    inboundQueueIds?.length === 1 ? inboundQueueIds[0] : null;
+    !skipSingleQueue && inboundQueueIds?.length === 1
+      ? inboundQueueIds[0]
+      : null;
   const result = await sequelize.transaction(async () => {
     // Defense in depth: a group contact must always belong to the same company
     // as the ticket being created. A cross-company group contact would leak

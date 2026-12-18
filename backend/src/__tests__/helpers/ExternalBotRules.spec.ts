@@ -18,6 +18,7 @@ import {
   parseExternalBotForward,
   parseExternalBotReply,
   readExternalBotKey,
+  robotTakesSingleQueueTicket,
   shouldExternalBotHandle,
   signExternalBotBody
 } from "../../helpers/ExternalBotRules";
@@ -181,6 +182,33 @@ describe("shouldExternalBotHandle", () => {
     expect(
       shouldExternalBotHandle({ ...base, externalBot: true, botActive: false })
     ).toBe(false);
+  });
+});
+
+describe("robotTakesSingleQueueTicket", () => {
+  const base = {
+    botActive: true,
+    queueCount: 1,
+    isGroup: false,
+    fromMe: false,
+    disableBot: false
+  };
+
+  it("starts a client ticket without the only queue when the robot is on", () => {
+    expect(robotTakesSingleQueueTicket(base)).toBe(true);
+  });
+
+  it("keeps the only queue in every other case, as before", () => {
+    expect(robotTakesSingleQueueTicket({ ...base, botActive: false })).toBe(
+      false
+    );
+    expect(robotTakesSingleQueueTicket({ ...base, queueCount: 0 })).toBe(false);
+    expect(robotTakesSingleQueueTicket({ ...base, queueCount: 2 })).toBe(false);
+    expect(robotTakesSingleQueueTicket({ ...base, isGroup: true })).toBe(false);
+    expect(robotTakesSingleQueueTicket({ ...base, fromMe: true })).toBe(false);
+    expect(robotTakesSingleQueueTicket({ ...base, disableBot: true })).toBe(
+      false
+    );
   });
 });
 

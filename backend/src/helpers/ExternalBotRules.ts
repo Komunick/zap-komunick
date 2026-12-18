@@ -170,6 +170,31 @@ export const shouldExternalBotHandle = (input: HandleInput): boolean =>
   !input.userId &&
   (!!input.externalBot || (!input.chatbot && !input.generalTriageStartedAt));
 
+export interface SingleQueueInput {
+  botActive: boolean;
+  /** queues linked to the connection */
+  queueCount: number;
+  isGroup: boolean;
+  fromMe: boolean;
+  disableBot: boolean;
+}
+
+/**
+ * Whether a new ticket of the client starts without the only queue of the
+ * connection. A single-queue connection puts a new ticket straight into its
+ * queue, and the robot only takes tickets without a queue, so it never got a
+ * message there (KOM-538). With the robot on, the ticket starts without a
+ * queue: the robot takes it and forwards it at the end of its triage.
+ * Groups, messages from the company and contacts with the robot turned off
+ * keep the queue, as before.
+ */
+export const robotTakesSingleQueueTicket = (input: SingleQueueInput): boolean =>
+  input.botActive &&
+  input.queueCount === 1 &&
+  !input.isGroup &&
+  !input.fromMe &&
+  !input.disableBot;
+
 const MESSAGE_TYPES: Record<string, ExternalBotMessageType> = {
   conversation: "texto",
   extendedTextMessage: "texto",

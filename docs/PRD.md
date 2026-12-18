@@ -1251,7 +1251,8 @@ mesma especificação, parte B.
 
 **Regras importantes (confirmadas em 03/12/2026, prioridade do responsável):**
 - O robô é configurado por canal (endereço `https` e chave gerada pelo SuperChat) e entra no lugar do menu de setores
-  quando o atendimento não tem setor, não tem atendente e não é de grupo.
+  quando o atendimento não tem setor, não tem atendente e não é de grupo. Num canal com uma fila só, o atendimento
+  novo do cliente começa sem fila quando o robô está ligado, para o robô recebê-lo (correção de 18/12/2026, KOM-538).
 - O que o robô responde fica no histórico com a marca "Robô". O robô encaminha para um setor do canal com um resumo,
   que vira nota interna, ou encerra a conversa.
 - Um atendente pode assumir a conversa a qualquer hora, e o robô sai.
