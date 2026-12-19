@@ -25,6 +25,24 @@ test("PDF without protocol JSON has a PDF card and never a video element", () =>
   fireEvent.click(screen.getByRole("button", { name: "attachments.viewPdf" }));
   expect(p.onView).toHaveBeenCalledWith(message);
 });
+test("imported document shows its name once; captions of other media stay", () => {
+  const { unmount } = render(<MessageAttachment {...props()} />);
+  expect(screen.getAllByText(/fixture\.pdf/)).toHaveLength(1);
+  unmount();
+  render(
+    <MessageAttachment
+      {...props({
+        message: {
+          ...message,
+          mediaType: "image",
+          body: "foto da guia",
+          mediaUrl: "https://invalid.example/fixture.jpeg"
+        }
+      })}
+    />
+  );
+  expect(screen.getByText("foto da guia")).toBeInTheDocument();
+});
 test.each([{ isDeleted: true }, {}])(
   "deleted or unavailable context cannot gain viewer access",
   extra => {

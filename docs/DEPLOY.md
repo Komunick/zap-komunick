@@ -353,6 +353,36 @@ Validar serviços/API/UI com duas empresas e fixtures rastreadas, IDs repetidos 
 desconhecido, review após alteração de vínculo/mensagem/perfil/flag, paginação, falhas e respostas antigas. Conferir
 rascunho, leitura/SLA e snapshot de negócio/credenciais, remover somente fixtures. Evidências e limites ficam no PR.
 
+## 16. Arquivos do histórico do ZapContábil — RF-029
+
+Devolve os arquivos às mensagens importadas que mostram só "📎 nome". Operação em produção: exige autorização do dono em
+cada gravação. A lista e os arquivos são dados de clientes; guarde-os em pasta privada e apague-os no fim. Nos comandos,
+`$BACKEND` é o contêiner do backend e `<id>` é a empresa.
+
+1. Gerar a lista do que falta (só leitura) e levá-la ao computador que tem o ZapContábil aberto:
+
+   ```sh
+   docker exec "$BACKEND" node dist/scripts/recoverZappyMedia.js --company=<id> --list=/tmp/anexos.json
+   ```
+
+2. No Chrome, com o ZapContábil logado como administrador, colar `deploy/zapcontabil/baixar-anexos.js` no console,
+   escolher a lista e uma pasta vazia. A aba fica aberta até terminar; dá para parar e continuar. Faça antes um ensaio com
+   poucos arquivos da lista.
+3. Conferir o espaço livre no servidor, copiar a pasta e montá-la ou copiá-la para um caminho que o backend leia.
+4. Simular. `notDownloaded` são os arquivos que faltam, e `bytes` é o espaço que será ocupado:
+
+   ```sh
+   docker exec "$BACKEND" node dist/scripts/recoverZappyMedia.js --company=<id> --dir=/caminho/anexos
+   ```
+
+5. Fazer um `pg_dump`, repetir o comando com `--execute` e abrir algumas conversas para conferir imagem, áudio e PDF.
+   Sem espaço (com 20% de folga), o script não grava nada; com 20 falhas seguidas, ele para.
+6. Apagar a lista e a pasta, no servidor e no computador.
+
+Interrompido, pode ser repetido: só são lidas as mensagens ainda sem arquivo. Uma queda entre gravar o arquivo e ligar a
+mensagem pode deixar um arquivo solto, sem efeito na conversa. Para desfazer, restaure as colunas `body`, `mediaUrl` e
+`mediaType` das mensagens a partir do `pg_dump`.
+
 ## Assinatura obrigatória de mensagens
 
 A configuração da empresa `forceMessageSignature` pode ser ativada com

@@ -73,6 +73,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   simulação antes de gravar e sem repetir mensagens que o SuperChat já tem). Primeira etapa só com texto (RF-029).
   Mensagem importada é só para consulta: o menu avisa, e responder citando, encaminhar, editar, apagar ou reagir é
   recusado com explicação. Gravar exige a data de corte (`--until` ou `--no-until`), e opção desconhecida interrompe.
+- Segunda etapa do histórico do ZapContábil: script `recoverZappyMedia` e `deploy/zapcontabil/baixar-anexos.js` para
+  devolver os arquivos às mensagens que hoje mostram só "📎 nome". Depois de rodar, imagem, áudio e PDF abrem na
+  conversa. Passo a passo em `docs/DEPLOY.md` (RF-029).
 - **Atualizar**, na barra de cima: quem já está com o SuperChat aberto é avisado quando uma versão nova é publicada,
   sem ser interrompido. Um cartão diz o que fica guardado e o que se perde antes de a página ser carregada de novo, o
   que só acontece no clique em **Atualizar agora**. Navegadores ainda na versão antiga recebem do servidor um aviso
