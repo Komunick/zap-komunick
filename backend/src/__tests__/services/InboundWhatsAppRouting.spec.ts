@@ -533,6 +533,77 @@ it("does not hand a routed inbound ticket to a wallet owner without a matching q
   });
 });
 
+// Zap Komunick: chamado CH-000010
+describe("message deleted on the phone", () => {
+  const revoke = (fromMe: boolean) =>
+    handleMessage(
+      {
+        key: { id: "revoke-fixture", remoteJid: "000@s.whatsapp.net", fromMe },
+        message: {
+          protocolMessage: {
+            type: 0,
+            key: {
+              id: "revoked-fixture",
+              remoteJid: "000@s.whatsapp.net",
+              fromMe
+            }
+          }
+        }
+      },
+      socket,
+      companyId
+    );
+
+  beforeEach(() => {
+    (GetCompanySetting as jest.Mock).mockImplementation(
+      async (_, __, fallback) => fallback
+    );
+    // a channel with several sectors, like the one of the report
+    (ShowWhatsAppService as jest.Mock).mockResolvedValue({
+      id: whatsappId,
+      companyId,
+      queues: [queue, { ...queue, id: oldQueueId }]
+    });
+    tickets[0].status = "closed";
+  });
+
+  it.each([true, false])(
+    "marks it in a finished conversation without reopening it (fromMe %s)",
+    async fromMe => {
+      messages.set(
+        "revoked-fixture",
+        row({
+          id: "revoked-fixture",
+          ticketId: 301,
+          companyId,
+          fromMe,
+          isDeleted: false
+        })
+      );
+
+      await revoke(fromMe);
+
+      expect(messages.get("revoked-fixture")).toMatchObject({
+        isDeleted: true
+      });
+      expect(Message.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: "revoked-fixture",
+            companyId,
+            fromMe,
+            isDeleted: false
+          }
+        })
+      );
+      expect(tickets[0].status).toBe("closed");
+      expect(tickets[0].increment).not.toHaveBeenCalled();
+      expect(Ticket.create).not.toHaveBeenCalled();
+      expect(messages.has("revoke-fixture")).toBe(false);
+    }
+  );
+});
+
 describe("shared general triage", () => {
   const generalQueue = {
     ...queue,

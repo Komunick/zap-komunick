@@ -165,6 +165,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Mensagem apagada para todos no celular continuava aparecendo no SuperChat quando a conversa já estava finalizada.
+  O aviso de exclusão só era aplicado a conversas em andamento. Agora a mensagem guardada no histórico também é
+  marcada como apagada, sem reabrir a conversa nem notificar ninguém.
 - Aceitar um atendimento podia levar quase um minuto quando o WhatsApp da conexão estava aguardando o QR code ou
   reconectando, e nesse tempo os outros aceites, transferências e finalizações esperavam na fila. A confirmação de
   leitura agora é enviada à parte, sem segurar o atendimento.
