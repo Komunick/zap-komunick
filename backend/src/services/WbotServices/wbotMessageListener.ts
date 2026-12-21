@@ -45,6 +45,7 @@ import formatBody from "../../helpers/Mustache";
 import TicketTraking from "../../models/TicketTraking";
 import UserRating from "../../models/UserRating";
 import SendWhatsAppMessage from "./SendWhatsAppMessage";
+import markRevokedMessage from "./MarkRevokedMessage";
 import Queue from "../../models/Queue";
 import QueueOption from "../../models/QueueOption";
 import VerifyCurrentSchedule, {
@@ -2044,6 +2045,17 @@ const handleMessage = async (
     });
 
     if (!ticket) {
+      // Zap Komunick: with no active ticket, a deletion made on the phone
+      // still reaches the message kept in the history (CH-000010)
+      if (msg.message?.protocolMessage?.type === 0) {
+        await markRevokedMessage({
+          messageId: msg.message.protocolMessage.key?.id,
+          companyId,
+          whatsappId: whatsapp.id,
+          contactId: (groupContact ?? contact).id,
+          fromMe: Boolean(msg.key.fromMe)
+        });
+      }
       return;
     }
 
