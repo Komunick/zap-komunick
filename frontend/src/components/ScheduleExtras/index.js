@@ -150,27 +150,54 @@ export const ScheduleBusinessDays = ({ checked, onChange, disabled }) => {
 export const ScheduleAttachment = ({
   mediaPath,
   mediaName,
+  onBlockedChange,
   onChange,
   disabled
 }) => {
   const classes = useStyles();
   const inputRef = useRef(null);
+
   const [uploading, setUploading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const uploadRef = useRef(null);
+
+  useEffect(
+    () => () => {
+      uploadRef.current?.abort();
+      uploadRef.current = null;
+    },
+    []
+  );
 
   const handleFile = async e => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    const upload = new AbortController();
+    uploadRef.current = upload;
+    onBlockedChange(true);
+    setFailed(false);
     setUploading(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const { data } = await api.post("/schedules/media", formData);
+      const { data } = await api.post("/schedules/media", formData, {
+        signal: upload.signal
+      });
+      if (uploadRef.current !== upload) return;
+      if (!data?.mediaPath) throw new Error("ERR_INVALID_SCHEDULE_MEDIA");
       onChange({ mediaPath: data.mediaPath, mediaName: data.mediaName });
+      onBlockedChange(false);
     } catch (err) {
+      if (uploadRef.current !== upload) return;
+      setFailed(true);
       toastError(err);
+    } finally {
+      if (uploadRef.current === upload) {
+        uploadRef.current = null;
+        setUploading(false);
+      }
     }
-    setUploading(false);
   };
 
   return (
@@ -207,8 +234,22 @@ export const ScheduleAttachment = ({
             : i18n.t("scheduleExtras.attach")}
         </Button>
       )}
-      <FormHelperText>
-        {i18n.t("scheduleExtras.attachmentHelper")}
+      {failed && (
+        <Button
+          onClick={() => {
+            setFailed(false);
+            onBlockedChange(false);
+          }}
+        >
+          {i18n.t("scheduleExtras.discardFailed")}
+        </Button>
+      )}
+      <FormHelperText error={failed}>
+        {i18n.t(
+          failed
+            ? "scheduleExtras.uploadFailed"
+            : "scheduleExtras.attachmentHelper"
+        )}
       </FormHelperText>
     </div>
   );

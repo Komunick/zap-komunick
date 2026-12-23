@@ -31,6 +31,10 @@ class Schedule extends Model<Schedule> {
   @Column
   sendAt: Date;
 
+  // Null for records created before the calendar zone was persisted.
+  @Column(DataType.STRING)
+  timezone: string | null;
+
   @Column
   sentAt: Date;
 
@@ -62,6 +66,12 @@ class Schedule extends Model<Schedule> {
 
   @Column(DataType.STRING)
   status: string;
+
+  @Column(DataType.STRING)
+  deliveryStage: "ready" | "sending" | "partial" | "accepted" | null;
+
+  @Column({ defaultValue: false })
+  recurrencePending: boolean;
 
   // none, daily, weekly, monthly or yearly
   @Column({ type: DataType.STRING, defaultValue: "none" })

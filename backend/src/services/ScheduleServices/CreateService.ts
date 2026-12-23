@@ -8,7 +8,10 @@ import ContactTag from "../../models/ContactTag";
 import Tag from "../../models/Tag";
 import sequelize from "../../database";
 import { isValidRecurrence } from "../../helpers/ScheduleRecurrence";
-import { nextBusinessDay } from "../../helpers/BusinessDays";
+import {
+  businessDayInZone,
+  scheduleInstant
+} from "../../helpers/ScheduleCalendar";
 import {
   isValidScheduleMediaPath,
   mergeRecipients
@@ -22,7 +25,8 @@ import {
 
 interface Request {
   body: string;
-  sendAt: Date;
+  sendAt: Date | string;
+  timezone?: string | null;
   contactId?: number | string | null;
   companyId: number;
   userId: number;
@@ -68,9 +72,12 @@ export const validateScheduleMedia = (
 /** Send moment of a schedule: the next business day when asked for. */
 export const effectiveSendAt = (
   sendAt: Date | string,
-  businessDaysOnly?: boolean
+  businessDaysOnly?: boolean,
+  timezone?: string | null
 ): Date =>
-  businessDaysOnly ? nextBusinessDay(new Date(sendAt)) : new Date(sendAt);
+  businessDaysOnly
+    ? businessDayInZone(new Date(sendAt), timezone)
+    : new Date(sendAt);
 
 const resolveRecipients = async (
   companyId: number,
@@ -116,6 +123,7 @@ const resolveRecipients = async (
 export const CreateSchedulesService = async ({
   body,
   sendAt,
+  timezone = null,
   contactId,
   contactIds = [],
   tagId,
@@ -141,7 +149,12 @@ export const CreateSchedulesService = async ({
     throw new AppError(err.message);
   }
 
-  validateRecurrence(recurrence, sendAt, recurrenceEndAt);
+  const requestedAt = scheduleInstant(sendAt, timezone);
+  const endAt =
+    recurrence !== "none" && recurrenceEndAt
+      ? scheduleInstant(recurrenceEndAt, timezone, true)
+      : null;
+  validateRecurrence(recurrence, requestedAt, endAt);
   validateScheduleMedia(mediaPath, companyId);
 
   const viewer = await loadTicketViewer({ companyId, userId });
@@ -188,13 +201,14 @@ export const CreateSchedulesService = async ({
     : await resolveRecipients(companyId, requestedContacts, tagId);
 
   const repeats = recurrence !== "none";
-  const requestedAt = new Date(sendAt);
+  const scheduledAt = effectiveSendAt(requestedAt, businessDaysOnly, timezone);
 
   const created = await sequelize.transaction(async transaction =>
     Schedule.bulkCreate(
       recipients.map(recipientId => ({
         body,
-        sendAt: effectiveSendAt(requestedAt, businessDaysOnly),
+        sendAt: scheduledAt,
+        timezone,
         contactId: recipientId,
         ticketId: scheduleTicketId,
         queueId: scheduleQueueId,
@@ -204,8 +218,7 @@ export const CreateSchedulesService = async ({
         saveMessage,
         status: "PENDENTE",
         recurrence,
-        recurrenceEndAt:
-          repeats && recurrenceEndAt ? new Date(recurrenceEndAt) : null,
+        recurrenceEndAt: endAt,
         // the series follows the requested date, not the shifted one
         recurrenceAnchorAt: repeats ? requestedAt : null,
         mediaPath: mediaPath || null,
