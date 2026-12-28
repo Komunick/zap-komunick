@@ -230,6 +230,12 @@ pedido; o responsável aceitou todos no mesmo dia.
   do servidor (localhost, IPs privados, nomes sem domínio), também depois de resolver o DNS no envio. Assim a chave
   de um administrador não vira porta para a rede interna. Um robô na mesma máquina precisa ser chamado pelo endereço
   público dele.
+- **Saída para o robô (KOM-624):** com `SUPERCHAT_WHATSAPP_PROXY_URL` definida, o backend não tem rota para a internet
+  e não resolve nomes. O evento sai pelo proxy de saída, e a conferência do endereço passa para o proxy: ele só aceita
+  o nome que estiver em `SUPERCHAT_WA_PROXY_ROBOT_HOSTS` e conecta no IPv4 público que ele mesmo resolveu. Robô fora
+  da lista falha nas três tentativas e o atendimento segue pelo fluxo de quando o robô não responde. Sem a variável do
+  proxy, o envio continua direto, com a conferência no backend. A liberação no servidor está em
+  `deploy/arm04/README.md`.
 - **Quem já está no menu fica no menu (decidido pelo agente):** o robô não assume atendimento que já recebeu o menu
   de setores ou está na triagem geral. Isso vale para os atendimentos que já esperavam quando o robô foi ligado e,
   principalmente, para o caso de falha: o cliente que recebeu o menu responde ao menu, não ao robô de novo.

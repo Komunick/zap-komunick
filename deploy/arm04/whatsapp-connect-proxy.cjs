@@ -12,16 +12,40 @@ const WHATSAPP_DOMAINS = ["whatsapp.com", "whatsapp.net"];
 // never the whole facebook.com or fbsbx.com.
 const META_HOSTS = ["graph.facebook.com", "lookaside.fbsbx.com"];
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const MAX_ROBOT_HOSTS = 8;
 
-function allowedHost(authority) {
-  const match = /^([^:]+):443$/.exec(authority);
-  if (!match) return null;
-  const host = match[1].toLowerCase();
+function hostName(value) {
+  const host = value.toLowerCase();
   if (host.length > 253 || !host.split(".").every(label => LABEL.test(label))) {
     return null;
   }
+  return host;
+}
+
+// External robot (RF-037): exact hosts chosen by the operator, never a whole
+// domain. A name needs a domain and cannot be an address.
+function parseRobotHosts(value) {
+  if (!value || !value.trim()) return [];
+  const hosts = value.split(",").map(item => hostName(item.trim()));
+  const valid = hosts.every(host => {
+    if (!host) return false;
+    const labels = host.split(".");
+    return labels.length > 1 && /[a-z]/.test(labels[labels.length - 1]);
+  });
+  if (!valid || hosts.length > MAX_ROBOT_HOSTS) {
+    throw new Error("Invalid robot host list");
+  }
+  return [...new Set(hosts)];
+}
+
+function allowedHost(authority, robotHosts = []) {
+  const match = /^([^:]+):443$/.exec(authority);
+  if (!match) return null;
+  const host = hostName(match[1]);
+  if (!host) return null;
   const allowed =
     META_HOSTS.includes(host) ||
+    robotHosts.includes(host) ||
     WHATSAPP_DOMAINS.some(
       domain => host === domain || host.endsWith("." + domain)
     );
@@ -52,7 +76,7 @@ function newResolver() {
 }
 
 function createProxy(
-  { clientIP },
+  { clientIP, robotHosts = [] },
   { createResolver = newResolver, connect = net.createConnection } = {}
 ) {
   if (!net.isIPv4(clientIP)) throw new Error("Expected an exact client IPv4");
@@ -76,7 +100,7 @@ function createProxy(
   });
 
   server.on("connect", async (req, client, head) => {
-    const host = allowedHost(req.url);
+    const host = allowedHost(req.url, robotHosts);
     function reject(status) {
       client.end("HTTP/1.1 " + status + "\r\nConnection: close\r\n\r\n");
     }
@@ -149,18 +173,25 @@ if (require.main === module) {
   const bindIP = process.env.SUPERCHAT_WA_PROXY_BIND;
   const clientIP = process.env.SUPERCHAT_WA_PROXY_CLIENT;
   const port = Number(process.env.SUPERCHAT_WA_PROXY_PORT || "3128");
+  let robotHosts = null;
+  try {
+    robotHosts = parseRobotHosts(process.env.SUPERCHAT_WA_PROXY_ROBOT_HOSTS);
+  } catch {
+    // a list with a wrong entry never starts as an open or a partial list
+  }
   if (
     !net.isIPv4(bindIP) ||
     bindIP === "0.0.0.0" ||
     !net.isIPv4(clientIP) ||
     !Number.isInteger(port) ||
     port < 1024 ||
-    port > 65535
+    port > 65535 ||
+    !robotHosts
   ) {
     process.stderr.write("Invalid WhatsApp egress proxy configuration\n");
     process.exitCode = 1;
   } else {
-    const proxy = createProxy({ clientIP });
+    const proxy = createProxy({ clientIP, robotHosts });
     proxy.on("error", () => {
       process.stderr.write("WhatsApp egress proxy listener failed\n");
       process.exitCode = 1;
@@ -169,4 +200,9 @@ if (require.main === module) {
   }
 }
 
-module.exports = { createProxy, allowedHost, publicIPv4 };
+module.exports = {
+  createProxy,
+  allowedHost,
+  parseRobotHosts,
+  publicIPv4
+};

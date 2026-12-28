@@ -2,6 +2,7 @@ import BullQueue, { Job } from "bull";
 import axios from "axios";
 import { lookup } from "dns/promises";
 import { decryptCredential } from "../../helpers/CredentialCipher";
+import { getWhatsAppHttpAgent } from "../../helpers/WhatsAppProxyAgent";
 import {
   EXTERNAL_BOT_ATTEMPTS,
   EXTERNAL_BOT_OPTIONS_TTL_SECONDS,
@@ -167,8 +168,15 @@ const deliver = async (data: EventJob): Promise<void> => {
     externalBotKeyName(data.whatsappId),
     bot.keyEncrypted
   );
-  await assertPublicDestination(bot.url);
+  // Where only the egress proxy has a route out (deploy/arm04), the backend
+  // cannot even resolve the name. The proxy takes the check over: it accepts
+  // only the robot hosts on its list and connects to the public address it
+  // resolved itself.
+  const httpsAgent = getWhatsAppHttpAgent();
+  if (!httpsAgent) await assertPublicDestination(bot.url);
   await axios.post(bot.url, data.body, {
+    // the proxy is the agent: axios must not read HTTP(S)_PROXY on its own
+    ...(httpsAgent ? { httpsAgent, proxy: false as const } : {}),
     headers: {
       "Content-Type": "application/json",
       "X-SuperChat-Assinatura": signExternalBotBody(data.body, key)
