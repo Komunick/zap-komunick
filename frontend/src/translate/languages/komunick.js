@@ -5449,11 +5449,30 @@ const externalBotMessages = {
       statusMissingUrl: "Falta o endereço",
       statusOff: "Desligado",
       withRobot: "Com o robô",
-      robot: "Robô"
+      handOver: "Transferir para o robô",
+      handedOver: "O robô vai responder esta conversa.",
+      takeBack: "Assumir do robô",
+      takenBack: "Você assumiu a conversa. O robô parou de responder.",
+      robot: "Robô",
+      scope: "Quais atendimentos o robô atende",
+      scopeNew: "Só os novos, sem setor",
+      scopeAll: "Todos, inclusive em atendimento",
+      scopeNewHelp:
+        "O robô só pega quem escreve e ainda não tem setor nem atendente.",
+      scopeAllHelp:
+        "O robô responde toda mensagem de cliente, aguardando ou em atendimento, mesmo com setor ou atendente. Use para testes.",
+      scopeSaved: "Atendimentos do robô salvos."
     },
     backendErrors: {
       ERR_EXTERNAL_BOT_URL:
-        "Use um endereço https completo, sem usuário e senha, fora da rede interna do servidor."
+        "Use um endereço https completo, sem usuário e senha, fora da rede interna do servidor.",
+      ERR_EXTERNAL_BOT_SCOPE: "Escolha quais atendimentos o robô atende.",
+      ERR_EXTERNAL_BOT_NOT_AVAILABLE:
+        "O robô não atende esta conversa. Confira se ele está ligado no canal e se o contato não está com o robô desligado.",
+      ERR_EXTERNAL_BOT_TICKET_NOT_OPEN:
+        "Só dá para fazer isso em um atendimento aceito. Atualize a página e tente de novo.",
+      ERR_EXTERNAL_BOT_HANDOVER_FAILED:
+        "Não deu para passar a conversa para o robô. Ela continua com você."
     }
   },
   en: {
@@ -5480,11 +5499,30 @@ const externalBotMessages = {
       statusMissingUrl: "Address missing",
       statusOff: "Off",
       withRobot: "With the robot",
+      handOver: "Transfer to the robot",
+      handedOver: "The robot will answer this conversation.",
+      takeBack: "Take over from the robot",
+      takenBack: "You took over the conversation. The robot stopped answering.",
+      scope: "Which tickets the robot takes",
+      scopeNew: "Only new ones, without a sector",
+      scopeAll: "All, including tickets in service",
+      scopeNewHelp:
+        "The robot only takes people who write and have no sector or attendant yet.",
+      scopeAllHelp:
+        "The robot answers every client message, waiting or in service, even with a sector or attendant. Use it for tests.",
+      scopeSaved: "Robot tickets saved.",
       robot: "Robot"
     },
     backendErrors: {
       ERR_EXTERNAL_BOT_URL:
-        "Use a full https address, without user and password, outside the internal network of the server."
+        "Use a full https address, without user and password, outside the internal network of the server.",
+      ERR_EXTERNAL_BOT_SCOPE: "Choose which tickets the robot takes.",
+      ERR_EXTERNAL_BOT_NOT_AVAILABLE:
+        "The robot does not answer this conversation. Check that it is on in the channel and not turned off for the contact.",
+      ERR_EXTERNAL_BOT_TICKET_NOT_OPEN:
+        "This only works on an accepted ticket. Refresh the page and try again.",
+      ERR_EXTERNAL_BOT_HANDOVER_FAILED:
+        "Could not pass the conversation to the robot. It is still with you."
     }
   },
   es: {
@@ -5512,11 +5550,30 @@ const externalBotMessages = {
       statusMissingUrl: "Falta la dirección",
       statusOff: "Apagado",
       withRobot: "Con el robot",
+      handOver: "Transferir al robot",
+      handedOver: "El robot va a responder esta conversación.",
+      takeBack: "Retomar del robot",
+      takenBack: "Retomaste la conversación. El robot dejó de responder.",
+      scope: "Qué atenciones toma el robot",
+      scopeNew: "Solo las nuevas, sin sector",
+      scopeAll: "Todas, incluso las en atención",
+      scopeNewHelp:
+        "El robot solo toma a quien escribe y todavía no tiene sector ni agente.",
+      scopeAllHelp:
+        "El robot responde todo mensaje del cliente, en espera o en atención, aunque tenga sector o agente. Úsalo para pruebas.",
+      scopeSaved: "Atenciones del robot guardadas.",
       robot: "Robot"
     },
     backendErrors: {
       ERR_EXTERNAL_BOT_URL:
-        "Usa una dirección https completa, sin usuario ni contraseña, fuera de la red interna del servidor."
+        "Usa una dirección https completa, sin usuario ni contraseña, fuera de la red interna del servidor.",
+      ERR_EXTERNAL_BOT_SCOPE: "Elige qué atenciones toma el robot.",
+      ERR_EXTERNAL_BOT_NOT_AVAILABLE:
+        "El robot no atiende esta conversación. Revisa que esté encendido en el canal y que el contacto no tenga el robot apagado.",
+      ERR_EXTERNAL_BOT_TICKET_NOT_OPEN:
+        "Solo se puede hacer en una atención aceptada. Actualiza la página e inténtalo de nuevo.",
+      ERR_EXTERNAL_BOT_HANDOVER_FAILED:
+        "No se pudo pasar la conversación al robot. Sigue contigo."
     }
   }
 };

@@ -27,6 +27,7 @@ import SwapHorizIcon from "@material-ui/icons/SwapHoriz";
 import DoneRoundedIcon from "@material-ui/icons/DoneRounded";
 import SearchIcon from "@material-ui/icons/Search";
 import CloseTicketModal from "../CloseTicketModal";
+import ExternalBotTicketButton from "../ExternalBotTicketButton";
 import TransferTicketModalCustom from "../TransferTicketModalCustom";
 import useSettings from "../../hooks/useSettings";
 
@@ -261,6 +262,7 @@ const TicketActionButtonsCustom = ({
                   <SwapHorizIcon />
                 </IconButton>
               </Tooltip>
+              <ExternalBotTicketButton ticket={ticket} />
               <Tooltip title={i18n.t("messagesList.header.buttons.pause")}>
                 <IconButton
                   disabled={loading}

@@ -28,6 +28,7 @@ jest.mock("../../hooks/useSettings", () => () => ({
 }));
 jest.mock("../TicketOptionsMenu", () => () => null);
 jest.mock("../CloseTicketModal", () => () => null);
+jest.mock("../ExternalBotTicketButton", () => () => null);
 jest.mock("../TransferTicketModalCustom", () => () => null);
 
 const setCurrentTicket = jest.fn();

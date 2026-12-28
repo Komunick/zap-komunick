@@ -4,6 +4,7 @@ import { makeStyles } from "@material-ui/core/styles";
 import {
   Button,
   IconButton,
+  MenuItem,
   TextField,
   Tooltip,
   Typography
@@ -74,7 +75,12 @@ const statusOf = bot => {
 
 const ExternalBotSettings = ({ whatsAppId }) => {
   const classes = useStyles();
-  const [bot, setBot] = useState({ url: null, hasKey: false, active: false });
+  const [bot, setBot] = useState({
+    url: null,
+    hasKey: false,
+    active: false,
+    scope: "new"
+  });
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -127,6 +133,17 @@ const ExternalBotSettings = ({ whatsAppId }) => {
       setBot(data);
       setUrl(data.url || "");
       toast.success(i18n.t("externalBot.saved"));
+    });
+
+  // which tickets the robot takes (KOM-539)
+  const saveScope = scope =>
+    run(async () => {
+      const { data } = await api.put(
+        `/whatsapp/${whatsAppId}/external-bot/scope`,
+        { scope }
+      );
+      setBot(data);
+      toast.success(i18n.t("externalBot.scopeSaved"));
     });
 
   const generateKey = () =>
@@ -230,6 +247,24 @@ const ExternalBotSettings = ({ whatsAppId }) => {
           </Button>
         )}
       </div>
+      <TextField
+        select
+        label={i18n.t("externalBot.scope")}
+        helperText={i18n.t(
+          bot.scope === "all"
+            ? "externalBot.scopeAllHelp"
+            : "externalBot.scopeNewHelp"
+        )}
+        value={bot.scope || "new"}
+        onChange={e => saveScope(e.target.value)}
+        variant="outlined"
+        margin="dense"
+        fullWidth
+        disabled={busy}
+      >
+        <MenuItem value="new">{i18n.t("externalBot.scopeNew")}</MenuItem>
+        <MenuItem value="all">{i18n.t("externalBot.scopeAll")}</MenuItem>
+      </TextField>
       {key && (
         <>
           <div className={classes.key}>

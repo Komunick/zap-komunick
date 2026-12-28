@@ -141,6 +141,23 @@ it("sends the sector's out-of-hours message right away when the sector is closed
   );
 });
 
+it("takes the ticket from the attendant who handed it to the robot (KOM-540)", async () => {
+  useSettings({ scheduleType: "disabled" });
+  const original = ticket.userId;
+  ticket.userId = 6;
+  try {
+    await forward();
+  } finally {
+    ticket.userId = original;
+  }
+
+  expect(UpdateTicketService).toHaveBeenCalledWith(
+    expect.objectContaining({
+      ticketData: { queueId: 41, status: "pending", userId: null }
+    })
+  );
+});
+
 it("gives the ticket the out-of-hours status chosen by the company", async () => {
   useSettings({ scheduleType: "queue", outOfHoursAction: "closed" });
   (VerifyCurrentSchedule as jest.Mock).mockResolvedValue({ inActivity: false });
