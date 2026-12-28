@@ -7,6 +7,10 @@ import { endOfDay, isValid, parseISO, startOfDay } from "date-fns";
 
 export type WalletFilter = "mine" | "none" | null;
 
+// Zap Komunick (KOM-630): the "Com o robô" view lists only the tickets the
+// external robot holds, and "Aguardando" leaves them out
+export type RobotFilter = "only" | "exclude" | null;
+
 export interface TicketFilters {
   whatsappIds: number[];
   userIds: number[];
@@ -16,6 +20,7 @@ export interface TicketFilters {
   unread: boolean;
   slaBreached: boolean;
   wallet: WalletFilter;
+  robot: RobotFilter;
 }
 
 export interface TicketFilterQuery {
@@ -27,6 +32,7 @@ export interface TicketFilterQuery {
   unread?: unknown;
   slaBreached?: unknown;
   wallet?: unknown;
+  robot?: unknown;
 }
 
 export const MAX_FILTER_ITEMS = 50;
@@ -89,6 +95,14 @@ export function parseTicketFilters(query: TicketFilterQuery): {
     wallet = query.wallet;
   }
 
+  let robot: RobotFilter = null;
+  if (query.robot !== undefined && query.robot !== "") {
+    if (query.robot !== "only" && query.robot !== "exclude") {
+      return { error: "ERR_FILTER_INVALID_ROBOT" };
+    }
+    robot = query.robot;
+  }
+
   return {
     filters: {
       whatsappIds,
@@ -98,7 +112,8 @@ export function parseTicketFilters(query: TicketFilterQuery): {
       createdTo,
       unread: isTrue(query.unread),
       slaBreached: isTrue(query.slaBreached),
-      wallet
+      wallet,
+      robot
     }
   };
 }
@@ -170,6 +185,12 @@ export function buildTicketFilterWhere(
     where.push({ "$contact.walletUserId$": null });
   }
 
+  if (filters.robot === "only") {
+    where.push({ externalBot: true });
+  } else if (filters.robot === "exclude") {
+    where.push({ externalBot: { [Op.not]: true } });
+  }
+
   return where;
 }
 
@@ -181,4 +202,5 @@ export const hasTicketFilters = (filters: TicketFilters): boolean =>
   !!filters.createdTo ||
   filters.unread ||
   filters.slaBreached ||
-  !!filters.wallet;
+  !!filters.wallet ||
+  !!filters.robot;
