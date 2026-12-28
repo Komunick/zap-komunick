@@ -48,6 +48,7 @@ import closeReasonRoutes from "./closeReasonRoutes";
 import supportRoutes from "./supportRoutes";
 import externalBotRoutes from "./externalBotRoutes";
 import whatsappOfficialRoutes from "./whatsappOfficialRoutes";
+import whatsappConnectionStatusRoutes from "./whatsappConnectionStatusRoutes";
 
 const routes = Router();
 
@@ -101,5 +102,7 @@ routes.use(attachmentRoutes);
 // Zap Komunick: external robot of a connection (RF-037)
 routes.use(externalBotRoutes);
 routes.use(whatsappOfficialRoutes);
+// Zap Komunick: state of the WhatsApp connections for every user (RF-045)
+routes.use(whatsappConnectionStatusRoutes);
 
 export default routes;

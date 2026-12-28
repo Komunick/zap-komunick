@@ -5928,3 +5928,127 @@ const announcementPopupMessages = {
 ].forEach(([language, target]) => {
   Object.assign(target, announcementPopupMessages[language]);
 });
+
+// Zap Komunick: notice of a dropped WhatsApp connection (RF-045). The names of
+// the screen and of its buttons come from the keys of the Connections screen,
+// so the steps always say what is written there.
+const whatsappNoticeMessages = {
+  pt: {
+    whatsappNotice: {
+      buttonLabel:
+        "Há uma conexão do WhatsApp fora do ar. Clique para ver o que fazer.",
+      titleDisconnected: "WhatsApp desconectado",
+      titleReconnecting: "WhatsApp sem conexão",
+      oneDisconnected: "A conexão {{name}} foi desconectada.",
+      oneReconnecting:
+        "A conexão {{name}} caiu. O SuperChat está tentando conectar de novo sozinho.",
+      several: "Estas conexões estão fora do ar:",
+      stateDisconnected: "desconectada",
+      stateReconnecting: "tentando conectar de novo",
+      impactOne:
+        "Até ela voltar, as mensagens dos clientes não chegam por essa conexão e as que você envia por ela não saem.",
+      impactSeveral:
+        "Até elas voltarem, as mensagens dos clientes não chegam por essas conexões e as que você envia por elas não saem.",
+      askAdmin:
+        "Avise um administrador para conectar de novo. Este aviso some quando a conexão voltar.",
+      waitUser:
+        "Não é preciso fazer nada agora. Este aviso some quando a conexão voltar.",
+      waitAdmin:
+        "Não é preciso fazer nada agora. Se a conexão for desconectada de vez, este aviso mostra como conectar de novo.",
+      howTitle: "Como conectar de novo",
+      stepOpen: "Abra a tela {{connections}}.",
+      stepRetry:
+        "Na linha da conexão, clique em “{{retry}}”. Se ela conectar, está resolvido.",
+      stepNewQr:
+        "Se não conectar, ou se esse botão não aparecer, clique em “{{newQr}}” ou em “{{scan}}”, o que estiver na linha.",
+      stepPhone:
+        "No celular desse número, abra o WhatsApp, toque em Dispositivos conectados e depois em Conectar dispositivo. Aponte a câmera para o código que aparece na tela.",
+      stepOfficial:
+        "Na conexão pela API oficial não há QR Code. Se “{{retry}}” não resolver, abra a edição da conexão e confira a conta da Meta.",
+      openConnections: "Abrir {{connections}}",
+      confirm: "Entendi",
+      restored: "O WhatsApp voltou a conectar."
+    }
+  },
+  en: {
+    whatsappNotice: {
+      buttonLabel: "A WhatsApp connection is down. Click to see what to do.",
+      titleDisconnected: "WhatsApp disconnected",
+      titleReconnecting: "WhatsApp offline",
+      oneDisconnected: "The connection {{name}} was disconnected.",
+      oneReconnecting:
+        "The connection {{name}} dropped. SuperChat is trying to connect it again by itself.",
+      several: "These connections are down:",
+      stateDisconnected: "disconnected",
+      stateReconnecting: "trying to connect again",
+      impactOne:
+        "Until it is back, customer messages do not arrive through this connection and the ones you send through it do not go out.",
+      impactSeveral:
+        "Until they are back, customer messages do not arrive through these connections and the ones you send through them do not go out.",
+      askAdmin:
+        "Ask an administrator to connect it again. This notice goes away when the connection is back.",
+      waitUser:
+        "There is nothing to do right now. This notice goes away when the connection is back.",
+      waitAdmin:
+        "There is nothing to do right now. If the connection is disconnected for good, this notice shows how to connect it again.",
+      howTitle: "How to connect again",
+      stepOpen: "Open the {{connections}} screen.",
+      stepRetry:
+        "On the connection's row, click “{{retry}}”. If it connects, you are done.",
+      stepNewQr:
+        "If it does not connect, or that button is not there, click “{{newQr}}” or “{{scan}}”, whichever is on the row.",
+      stepPhone:
+        "On the phone of that number, open WhatsApp, tap Linked devices and then Link a device. Point the camera at the code on the screen.",
+      stepOfficial:
+        "The official API connection has no QR code. If “{{retry}}” does not solve it, open the connection for editing and check the Meta account.",
+      openConnections: "Open {{connections}}",
+      confirm: "Got it",
+      restored: "WhatsApp is connected again."
+    }
+  },
+  es: {
+    whatsappNotice: {
+      buttonLabel:
+        "Hay una conexión de WhatsApp caída. Haz clic para ver qué hacer.",
+      titleDisconnected: "WhatsApp desconectado",
+      titleReconnecting: "WhatsApp sin conexión",
+      oneDisconnected: "La conexión {{name}} se desconectó.",
+      oneReconnecting:
+        "La conexión {{name}} se cayó. SuperChat está intentando conectarla de nuevo por su cuenta.",
+      several: "Estas conexiones están caídas:",
+      stateDisconnected: "desconectada",
+      stateReconnecting: "intentando conectar de nuevo",
+      impactOne:
+        "Hasta que vuelva, los mensajes de los clientes no llegan por esta conexión y los que envías por ella no salen.",
+      impactSeveral:
+        "Hasta que vuelvan, los mensajes de los clientes no llegan por estas conexiones y los que envías por ellas no salen.",
+      askAdmin:
+        "Avisa a un administrador para que la conecte de nuevo. Este aviso desaparece cuando la conexión vuelve.",
+      waitUser:
+        "No hace falta hacer nada ahora. Este aviso desaparece cuando la conexión vuelve.",
+      waitAdmin:
+        "No hace falta hacer nada ahora. Si la conexión se desconecta del todo, este aviso muestra cómo conectarla de nuevo.",
+      howTitle: "Cómo conectar de nuevo",
+      stepOpen: "Abre la pantalla {{connections}}.",
+      stepRetry:
+        "En la fila de la conexión, haz clic en “{{retry}}”. Si conecta, está resuelto.",
+      stepNewQr:
+        "Si no conecta, o si ese botón no aparece, haz clic en “{{newQr}}” o en “{{scan}}”, el que esté en la fila.",
+      stepPhone:
+        "En el teléfono de ese número, abre WhatsApp, toca Dispositivos vinculados y luego Vincular un dispositivo. Apunta la cámara al código de la pantalla.",
+      stepOfficial:
+        "La conexión por la API oficial no tiene código QR. Si “{{retry}}” no lo resuelve, abre la edición de la conexión y revisa la cuenta de Meta.",
+      openConnections: "Abrir {{connections}}",
+      confirm: "Entendido",
+      restored: "WhatsApp volvió a conectar."
+    }
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  Object.assign(target, whatsappNoticeMessages[language]);
+});

@@ -1387,6 +1387,30 @@ aplicativo do WhatsApp.
 - Confere a escrita de cada palavra, não a gramática nem palavra certa usada no lugar errado ("agente" e "a gente").
 - O sublinhado vermelho continua sendo o do navegador e depende do corretor dele estar ligado.
 
+### RF-045 — Aviso de WhatsApp desconectado
+
+**Pedido (28/12/2026):** quando a conexão do WhatsApp cair, avisar os usuários de que o WhatsApp foi desconectado e
+ensinar o administrador a conectar de novo. Antes, só o administrador tinha um sinal, no menu.
+
+**Regras importantes:**
+- Vale para as conexões de WhatsApp da empresa, por QR Code ou pela API oficial. Os outros canais ficam fora.
+- Todos os usuários da empresa veem o aviso, com o nome da conexão. Quem não é administrador continua sem acesso à
+  lista de conexões, à sessão e ao QR Code.
+- A conexão que precisa de alguém para voltar (desconectada ou esperando o QR Code) avisa na hora. A que caiu e o
+  SuperChat tenta reconectar sozinho só avisa depois de 60 segundos seguidos sem voltar.
+- Enquanto uma conexão está fora, um botão vermelho fica na barra do topo. A mensagem abre uma vez a cada queda,
+  fecha em **Entendi** ou com Esc, e o botão a abre de novo.
+- Quem não é administrador lê que deve avisar um administrador. O administrador lê o passo a passo (tela Conexões,
+  **Tentar novamente**, novo QR Code e leitura pelo celular) e tem o botão **Abrir Conexões**. Na API oficial não há
+  QR Code, e o passo manda conferir a conta da Meta.
+- Enquanto o SuperChat tenta reconectar sozinho, a mensagem diz que não é preciso fazer nada e não mostra os passos.
+- A mensagem espera 3 segundos sem digitação para abrir. Vem depois das boas-vindas e dos avisos em pop-up, e não
+  aparece durante o tour.
+- A conexão que já estava no aviso continua nele até conectar, mesmo durante uma nova tentativa.
+- Quando todas voltam, o botão some e aparece "O WhatsApp voltou a conectar."
+- Uma conexão criada e nunca conectada, ou deixada desconectada, também entra no aviso. A mensagem abre de novo
+  quando a pessoa recarrega a página.
+
 ## 4. Restrições e cuidados
 
 **Uso e acesso:** navegador, perfis do Ticketz (admin e usuário). Painel de SLA, carteira, horário de acesso, motivos

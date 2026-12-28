@@ -981,6 +981,23 @@ robô externo vem primeiro; o canal oficial, depois.
 - `helpers/spelling.js` guarda as regras: que palavra conferir, as palavras da equipe e a ordem das sugestões.
 - O Jest não lê `import.meta`: `createWorker` é trocado pelo de `__mocks__` (`moduleNameMapper`).
 
+## Aviso de WhatsApp desconectado — RF-045
+
+- `GET /whatsapp-connection-status` (só `isAuth`) responde, para as conexões de WhatsApp da empresa de quem chama,
+  `id`, `name`, `official` e `state` (`connected`, `connecting` ou `disconnected`). `GET /whatsapp` continua
+  respondendo lista vazia a quem não é administrador, porque leva a sessão.
+- `helpers/WhatsappConnectionRules` traduz o status: `CONNECTED` é `connected`; `OPENING`, `PENDING` e `IMPORTING`
+  são `connecting`; qualquer outro, inclusive um status desconhecido, é `disconnected`.
+- `WhatsappConnectionNotifier` registra hooks no modelo `Whatsapp` (`afterCreate`, `afterUpdate`, `afterDestroy`,
+  `afterBulkUpdate`) na subida do servidor. Quando `status` ou `name` é salvo, emite
+  `company-{id}-whatsappConnection`, sem dados, para a sala `company-{id}-mainchannel`. O status é salvo em muitos
+  lugares do Ticketz, e o hook cobre todos sem editar cada um. Uma falha ao emitir vira aviso no log e não interrompe
+  o salvamento.
+- No frontend, `WhatsappConnectionNotice` busca o endpoint ao receber o evento, no `wsRefreshRequired` e a cada 5
+  minutos. `helpers/whatsappConnection.js` decide quem está fora: `disconnected` na hora, `connecting` depois de 60 s
+  seguidos (`RECONNECT_GRACE_MS`), e quem entrou no aviso só sai ao conectar.
+- O que a pessoa já fechou fica só na memória da página. Sem migração.
+
 ## 5. Decisões e pendências
 
 **Escolhas que precisam de explicação:**

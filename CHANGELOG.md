@@ -6,6 +6,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Aviso de WhatsApp desconectado** (RF-045, KOM-614): quando uma conexão de WhatsApp da empresa cai, todos os
+  usuários veem um botão vermelho na barra do topo e uma mensagem com o nome da conexão. Quem não é administrador lê
+  que deve avisar um administrador. O administrador lê o passo a passo para conectar de novo e tem o botão **Abrir
+  Conexões**. Se o SuperChat ainda tenta reconectar sozinho, o aviso só aparece depois de 60 segundos. Ele some quando
+  a conexão volta. Uma conexão deixada desconectada também aparece no aviso, até ser conectada ou apagada. Sem
+  migração.
+
 - **Transferir o atendimento para o robô** (RF-037, KOM-540): no atendimento aceito, o botão **Transferir para o robô**
   faz o robô externo responder o cliente. A conversa continua com o atendente e no setor dela. Se a última mensagem do
   cliente é um texto sem resposta, ela vai para o robô na hora. Com o robô na conversa, o botão vira **Assumir do
