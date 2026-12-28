@@ -158,6 +158,30 @@ responder o cliente, em qualquer opção de **Quais atendimentos o robô atende*
 de 5 s e 30 s entre elas), o atendimento volta ao fluxo de hoje: menu de setores ou triagem geral. Assim o cliente
 nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
 
+### Aba "Com o robô" na tela de atendimentos (KOM-630)
+
+Pedido do responsável em 28/12/2026: a tela precisa deixar claro quando o cliente está em contato com o robô. No
+teste desse dia a equipe não achou as conversas que o robô atendia, que ficavam em "Aguardando" com a etiqueta "Com o
+robô", misturadas com quem esperava uma pessoa.
+
+- A tela de atendimentos ganha a aba **Com o robô**, entre "Aguardando" e "Pausados", com a contagem. Ela lista os
+  atendimentos aguardando que estão com o robô agora.
+- **Aguardando** passa a listar só quem espera uma pessoa. A contagem dela muda junto.
+- Quando o robô pega um atendimento, ele sai de "Aguardando" e entra em "Com o robô" na hora. Quando o robô
+  encaminha para um setor, o caminho é o contrário. Quando o robô encerra, o atendimento sai das duas.
+- Quem vê cada atendimento não muda: valem os setores do usuário e os filtros da tela, como em "Aguardando".
+- Na aba do robô o atendente abre a conversa, lê as mensagens do cliente e do robô e pode aceitar. Aceitar tira o
+  atendimento do robô, como antes.
+- A aba só aparece quando há atendimento com o robô, ou enquanto está selecionada.
+- O atendimento aceito que o atendente transferiu para o robô (KOM-540) continua em "Meus", com a etiqueta.
+- As ações em lote não valem nessa aba.
+
+**(Decidido pelo agente)** Tirar de "Aguardando" o que está com o robô, em vez de mostrar nas duas abas, e esconder a
+aba quando ela está vazia.
+
+No servidor, `GET /tickets` aceita `robot=only` (só os que estão com o robô) e `robot=exclude` (deixa esses de fora).
+Outro valor é recusado com `ERR_FILTER_INVALID_ROBOT`.
+
 ## Contrato entre o SuperChat e o robô
 
 **SuperChat → robô:** `POST <endereço do robô>`, com `Content-Type: application/json` e

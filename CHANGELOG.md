@@ -14,6 +14,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   fluxo. O robô precisa estar numa revisão que lê esse campo; uma revisão anterior ignora o fluxo. Migração nova:
   coluna `Companies.robotFlow`. Rotas novas: `GET` e `PUT /robot-flow`, só para administrador.
 
+- **Aba "Com o robô" na tela de atendimentos** (RF-037, KOM-630): os atendimentos que estão com o robô externo saem de
+  **Aguardando** e passam a aparecer na aba **Com o robô**, com a contagem. **Aguardando** fica só com quem espera uma
+  pessoa. Quando o robô encaminha para um setor, o atendimento volta para **Aguardando** na hora. Na aba do robô o
+  atendente lê a conversa e pode aceitar, o que tira o atendimento do robô. A aba só aparece quando há atendimento com
+  o robô. Sem migração.
+
 - **Robô externo em todo atendimento que aguarda** (RF-037, KOM-622): em **Quais atendimentos o robô atende** entra a
   opção **Todos os que aguardam, até alguém aceitar**. Com ela, toda mensagem de cliente em atendimento aguardando vai
   para o robô, com ou sem setor, e o robô para quando um atendente aceita a conversa. Encaminhar para um setor não

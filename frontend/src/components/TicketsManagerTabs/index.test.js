@@ -34,9 +34,20 @@ jest.mock("../TicketsBulk", () => ({
     stop: jest.fn()
   })
 }));
-jest.mock("../TicketsListCustom", () => ({ isSearch, searchParam, status }) => (
-  <div data-testid={isSearch ? "results" : `list-${status}`}>{searchParam}</div>
-));
+const mockLists = {};
+jest.mock(
+  "../TicketsListCustom",
+  () =>
+    ({ isSearch, searchParam, status, listKey, filters, updateCount }) => {
+      // the test reads what each list was asked for and reports its count
+      mockLists[listKey || status] = { filters, updateCount };
+      return (
+        <div data-testid={isSearch ? "results" : `list-${listKey || status}`}>
+          {searchParam}
+        </div>
+      );
+    }
+);
 
 const field = () => screen.getByLabelText("tickets.search.placeholder");
 const tabNamed = name => screen.getByRole("tab", { name });
@@ -97,4 +108,31 @@ test("choosing a view leaves the search and empties the field", () => {
   expect(screen.queryByTestId("results")).toBeNull();
   expect(selected()).toEqual(["tickets.views.waiting"]);
   expect(field().value).toBe("");
+});
+
+// Zap Komunick (KOM-630): "Com o robô" shows who is talking to the external
+// robot; those tickets leave "Aguardando".
+test("the robot view only shows while someone is with the robot", () => {
+  const robotTab = () =>
+    screen.queryByRole("tab", { name: /externalBot\.withRobot/ });
+  expect(robotTab()).toBeNull();
+
+  act(() => mockLists.robot.updateCount(2));
+  expect(robotTab()).not.toBeNull();
+  expect(robotTab().textContent).toContain("2");
+
+  fireEvent.click(robotTab());
+  expect(selected()).toEqual([robotTab().textContent]);
+
+  // still on screen while it is the view open, even after the last one leaves
+  act(() => mockLists.robot.updateCount(0));
+  expect(robotTab()).not.toBeNull();
+  fireEvent.click(tabNamed("tickets.views.waiting"));
+  expect(robotTab()).toBeNull();
+});
+
+test("the waiting list leaves out the tickets the robot list shows", () => {
+  expect(mockLists.pending.filters.robot).toBe("exclude");
+  expect(mockLists.robot.filters.robot).toBe("only");
+  expect(mockLists.open.filters.robot).toBeFalsy();
 });

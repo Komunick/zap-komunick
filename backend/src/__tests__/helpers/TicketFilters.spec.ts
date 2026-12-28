@@ -18,7 +18,8 @@ describe("parseTicketFilters", () => {
       createdTo: null,
       unread: false,
       slaBreached: false,
-      wallet: null
+      wallet: null,
+      robot: null
     });
     expect(hasTicketFilters(empty)).toBe(false);
   });
@@ -146,5 +147,50 @@ describe("buildTicketFilterWhere", () => {
     expect(buildTicketFilterWhere({ ...empty, unread: true }, context)).toEqual(
       [{ unreadMessages: { [Op.gt]: 0 } }]
     );
+  });
+});
+
+// Zap Komunick (KOM-630): "Com o robô" and "Aguardando" split the tickets
+// that wait by who holds them
+describe("robot view", () => {
+  const context = { userId: 1, isAdmin: false, slaMinutes: 0 };
+
+  it("reads the view and refuses any other value", () => {
+    expect(parseTicketFilters({ robot: "only" }).filters.robot).toBe("only");
+    expect(parseTicketFilters({ robot: "exclude" }).filters.robot).toBe(
+      "exclude"
+    );
+    expect(parseTicketFilters({ robot: "" }).filters.robot).toBeNull();
+    expect(parseTicketFilters({ robot: "true" }).error).toBe(
+      "ERR_FILTER_INVALID_ROBOT"
+    );
+    expect(parseTicketFilters({ robot: ["only"] }).error).toBe(
+      "ERR_FILTER_INVALID_ROBOT"
+    );
+    expect(
+      hasTicketFilters(parseTicketFilters({ robot: "only" }).filters)
+    ).toBe(true);
+  });
+
+  it("lists only the tickets the robot holds", () => {
+    const { filters } = parseTicketFilters({ robot: "only" });
+    expect(buildTicketFilterWhere(filters, context)).toEqual([
+      { externalBot: true }
+    ]);
+  });
+
+  it("leaves the tickets the robot holds out of the waiting list", () => {
+    const { filters } = parseTicketFilters({ robot: "exclude" });
+    expect(buildTicketFilterWhere(filters, context)).toEqual([
+      { externalBot: { [Op.not]: true } }
+    ]);
+  });
+
+  it("adds to the other filters instead of replacing them", () => {
+    const { filters } = parseTicketFilters({ robot: "only", unread: "true" });
+    expect(buildTicketFilterWhere(filters, context)).toEqual([
+      { unreadMessages: { [Op.gt]: 0 } },
+      { externalBot: true }
+    ]);
   });
 });
