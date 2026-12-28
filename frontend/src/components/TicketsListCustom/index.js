@@ -13,7 +13,7 @@ import Paper from "@material-ui/core/Paper";
 import TicketListItem from "../TicketListItemCustom";
 import TicketsListSkeleton from "../TicketsListSkeleton";
 import { BulkSelectionContext } from "../TicketsBulk";
-import { countFilters, ticketMatchesFilters } from "../TicketsFilters";
+import { hasFilterCriteria, ticketMatchesFilters } from "../TicketsFilters";
 
 import useTickets from "../../hooks/useTickets";
 import { i18n } from "../../translate/i18n";
@@ -197,7 +197,8 @@ const TicketsListCustom = props => {
     style,
     setTabOpen,
     showTabGroups,
-    filters
+    filters,
+    listKey
   } = props;
   const filtersKey = JSON.stringify(filters || {});
   const classes = useStyles();
@@ -325,7 +326,7 @@ const TicketsListCustom = props => {
       userId: user?.id,
       slaMinutes: Number(slaMinutes) || 0
     };
-    const filtersActive = !!filters && countFilters(filters) > 0;
+    const filtersActive = hasFilterCriteria(filters);
     const matchesPanel = ticket =>
       ticketMatchesFilters(ticket, filters, filterContext);
 
@@ -528,7 +529,8 @@ const TicketsListCustom = props => {
 
   // Zap Komunick: tell the bulk selection what this list shows (RF-011)
   const bulk = useContext(BulkSelectionContext);
-  const bulkKey = isSearch ? "search" : groups ? "groups" : status;
+  // the robot view has its own key: it shares the status with "Aguardando"
+  const bulkKey = listKey || (isSearch ? "search" : groups ? "groups" : status);
   const bulkRegister = bulk?.register;
   useEffect(() => {
     if (bulkRegister) bulkRegister(bulkKey, ticketsList);
