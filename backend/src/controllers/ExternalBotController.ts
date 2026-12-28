@@ -6,9 +6,15 @@ import {
   replyAsExternalBot
 } from "../services/ExternalBotServices/ExternalBotActions";
 import {
+  handOverToExternalBot,
+  showExternalBotHandover,
+  takeBackFromExternalBot
+} from "../services/ExternalBotServices/ExternalBotHandoverService";
+import {
   regenerateExternalBotKey,
   removeExternalBot,
   showExternalBot,
+  updateExternalBotScope,
   updateExternalBotUrl
 } from "../services/ExternalBotServices/ExternalBotSettingsService";
 
@@ -35,6 +41,30 @@ export const close = async (req: Request, res: Response): Promise<Response> => {
   return res.json({ ok: true });
 };
 
+// the attendant hands an accepted ticket to the robot (KOM-540)
+const actor = (req: Request) => ({
+  userId: req.user.id,
+  companyId: req.user.companyId
+});
+
+export const showHandover = async (
+  req: Request,
+  res: Response
+): Promise<Response> =>
+  res.json(await showExternalBotHandover(req.params.ticketId, actor(req)));
+
+export const handOver = async (
+  req: Request,
+  res: Response
+): Promise<Response> =>
+  res.json(await handOverToExternalBot(req.params.ticketId, actor(req)));
+
+export const takeBack = async (
+  req: Request,
+  res: Response
+): Promise<Response> =>
+  res.json(await takeBackFromExternalBot(req.params.ticketId, actor(req)));
+
 export const show = async (req: Request, res: Response): Promise<Response> =>
   res.json(await showExternalBot(req.user.companyId, req.params.whatsappId));
 
@@ -44,6 +74,18 @@ export const update = async (req: Request, res: Response): Promise<Response> =>
       req.user.companyId,
       req.params.whatsappId,
       req.body?.url
+    )
+  );
+
+export const updateScope = async (
+  req: Request,
+  res: Response
+): Promise<Response> =>
+  res.json(
+    await updateExternalBotScope(
+      req.user.companyId,
+      req.params.whatsappId,
+      req.body?.scope
     )
   );
 

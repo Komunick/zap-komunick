@@ -23,4 +23,13 @@ describe("external robot texts", () => {
       ).toBeTruthy();
     });
   });
+
+  it("explains a refused robot scope (KOM-539)", () => {
+    languages.forEach(language => {
+      expect(
+        komunickMessages[language].translations.backendErrors
+          .ERR_EXTERNAL_BOT_SCOPE
+      ).toBeTruthy();
+    });
+  });
 });

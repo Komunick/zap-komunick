@@ -115,7 +115,7 @@ export const clearExternalBotOptions = async (
 
 // ---- what happens when the robot does not answer --------------------------
 
-type Fallback = (ticket: Ticket) => Promise<void>;
+type Fallback = (ticket: Ticket, sendMenu: boolean) => Promise<void>;
 let fallback: Fallback | null = null;
 
 /**
@@ -129,22 +129,17 @@ export const setExternalBotFallback = (fn: Fallback): void => {
 const giveUp = async ({ companyId, ticketId }: EventJob): Promise<void> => {
   const [released] = await Ticket.update(
     { externalBot: false },
-    {
-      where: {
-        id: ticketId,
-        companyId,
-        externalBot: true,
-        status: "pending",
-        queueId: null,
-        userId: null
-      }
-    }
+    { where: { id: ticketId, companyId, externalBot: true } }
   );
   if (!released) return;
   await clearExternalBotOptions(ticketId);
   if (!fallback) return;
   const ticket = await ShowTicketService(ticketId, companyId);
-  await fallback(ticket);
+  // the sector menu is for a ticket without sector and without attendant; one
+  // that has them (KOM-539, KOM-540) only leaves the robot
+  const sendMenu =
+    ticket.status === "pending" && !ticket.queueId && !ticket.userId;
+  await fallback(ticket, sendMenu);
 };
 
 // ---- delivery --------------------------------------------------------------

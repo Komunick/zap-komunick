@@ -51,6 +51,23 @@ export interface ExternalBotSettings {
   keyEncrypted?: string | null;
 }
 
+/**
+ * Which tickets of the connection the robot takes (KOM-539). "new": only a
+ * ticket without sector and without attendant, as before. "all": every
+ * waiting or open ticket, with or without sector or attendant.
+ */
+export const EXTERNAL_BOT_SCOPES = ["new", "all"] as const;
+export type ExternalBotScope = (typeof EXTERNAL_BOT_SCOPES)[number];
+
+/** A stored value the code does not know counts as the default. */
+export const readExternalBotScope = (value: unknown): ExternalBotScope =>
+  value === "all" ? "all" : "new";
+
+export function normalizeExternalBotScope(value: unknown): ExternalBotScope {
+  if (value === "new" || value === "all") return value;
+  return fail("ERR_EXTERNAL_BOT_SCOPE", 400);
+}
+
 const fail = (code: string, status = 422): never => {
   throw new AppError(code, status);
 };
@@ -147,29 +164,40 @@ export interface HandleInput {
   userId?: number | null;
   /** the ticket is already with the robot */
   externalBot?: boolean | null;
+  /** an attendant handed the accepted ticket to the robot (KOM-540) */
+  handover?: boolean | null;
   /** the sector menu is running (ticket.chatbot) */
   chatbot?: boolean | null;
   /** the ticket waits in the general triage */
   generalTriageStartedAt?: Date | string | null;
+  /** which tickets the robot of the connection takes (KOM-539) */
+  scope?: string | null;
 }
 
 /**
  * The robot takes the conversation in the place of the sector menu: a message
- * of the client on a connection with an active robot, in a ticket that has no
- * sector and no attendant and is not a group. A ticket that is already in the
- * sector menu or in the general triage stays there: that is where it goes when
- * the robot fails, and the answer of the client to the menu must reach the
- * menu, not the robot again.
+ * of the client on a connection with an active robot, in a ticket that is not
+ * a group. With the scope "new" (the default) the ticket has no sector and no
+ * attendant. With the scope "all" any waiting or open ticket goes to the robot
+ * (KOM-539), and a ticket an attendant handed to the robot stays with it under
+ * any scope (KOM-540). Either way, a ticket that is already in the sector menu or in the
+ * general triage stays there: that is where it goes when the robot fails, and
+ * the answer of the client to the menu must reach the menu, not the robot
+ * again.
  */
-export const shouldExternalBotHandle = (input: HandleInput): boolean =>
-  input.botActive &&
-  !input.isGroup &&
-  !input.fromMe &&
-  !input.disableBot &&
-  input.status === "pending" &&
-  !input.queueId &&
-  !input.userId &&
-  (!!input.externalBot || (!input.chatbot && !input.generalTriageStartedAt));
+export const shouldExternalBotHandle = (input: HandleInput): boolean => {
+  if (!input.botActive || input.isGroup || input.fromMe || input.disableBot) {
+    return false;
+  }
+  const inMenu =
+    !input.externalBot && (!!input.chatbot || !!input.generalTriageStartedAt);
+  if (inMenu) return false;
+  const handedOver = !!input.externalBot && !!input.handover;
+  if (handedOver || readExternalBotScope(input.scope) === "all") {
+    return input.status === "pending" || input.status === "open";
+  }
+  return input.status === "pending" && !input.queueId && !input.userId;
+};
 
 const MESSAGE_TYPES: Record<string, ExternalBotMessageType> = {
   conversation: "texto",
@@ -191,6 +219,38 @@ const MESSAGE_TYPES: Record<string, ExternalBotMessageType> = {
 export const externalBotMessageType = (
   msgType: string | null | undefined
 ): ExternalBotMessageType => MESSAGE_TYPES[msgType || ""] || "outro";
+
+/**
+ * Text of the client's message that still waits for an answer when the ticket
+ * is handed to the robot (KOM-540). Null when the last message is not from the
+ * client or is not a text: the robot then starts at the next message.
+ */
+export const externalBotPendingText = (
+  message:
+    | {
+        fromMe?: boolean;
+        isDeleted?: boolean;
+        body?: string | null;
+        dataJson?: string | null;
+      }
+    | null
+    | undefined
+): string | null => {
+  if (!message || message.fromMe || message.isDeleted) return null;
+  const body = (message.body || "").trim();
+  if (!body) return null;
+  try {
+    const content = JSON.parse(message.dataJson || "{}")?.message || {};
+    const inner = content.ephemeralMessage?.message || content;
+    return Object.keys(inner).some(
+      key => externalBotMessageType(key) === "texto"
+    )
+      ? body
+      : null;
+  } catch {
+    return null;
+  }
+};
 
 const normalizeWords = (text: string): string =>
   text

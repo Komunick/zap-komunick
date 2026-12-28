@@ -104,6 +104,16 @@ Nesse caso, o robô entra no lugar do menu de setores e da triagem geral. O aten
 "Com o robô". Só o administrador o vê, como acontece hoje com quem está no menu, e o relógio da triagem geral não
 corre.
 
+**Todos os atendimentos (KOM-539).** Na configuração do robô, **Quais atendimentos o robô atende** tem duas opções:
+- **Só os novos, sem setor** (padrão): a regra acima.
+- **Todos, inclusive em atendimento**: o robô recebe toda mensagem de cliente em atendimento aguardando ou em
+  atendimento, com ou sem setor ou atendente. Grupos, contatos com o robô desligado e quem está no menu de setores ou
+  na triagem geral ficam de fora. O atendimento continua visível para quem já o via. Se o robô não responder, um
+  atendimento com setor ou atendente só perde a marca "Com o robô"; o menu de setores fica para quem não tem nem
+  setor nem atendente. Voltar para **Só os novos** tira do robô os atendimentos que essa regra não pega.
+  Nessa opção, encaminhar para um setor ou um atendente assumir não afasta o robô: a próxima mensagem do cliente volta
+  para ele.
+
 **O que o robô faz.**
 - Cada mensagem do cliente vai para o robô (contrato abaixo).
 - O que o robô responde fica no histórico do atendimento como mensagem enviada, com a marca "Robô", e o atendente vê a
@@ -120,6 +130,19 @@ corre.
 
 **O atendente pode assumir a qualquer hora.** Aceitar ou transferir um atendimento que está com o robô tira o robô da
 conversa. O robô recebe o evento `atendimento_assumido` e para de responder.
+
+**O atendente pode passar para o robô (KOM-540).** No atendimento aceito, o botão **Transferir para o robô** faz o robô
+responder o cliente, em qualquer opção de **Quais atendimentos o robô atende**.
+- O atendimento continua aceito, com o mesmo atendente e o mesmo setor, e ganha a marca "Com o robô".
+- Se a última mensagem é um texto do cliente sem resposta, ela vai para o robô na hora. Senão, ele começa na próxima.
+- O botão vira **Assumir do robô**. Assumir manda `atendimento_assumido` ao robô. Com a opção **Todos, inclusive em
+  atendimento**, a próxima mensagem do cliente volta ao robô mesmo assim.
+- Se o robô encaminhar para um setor, o atendimento sai do atendente e fica aguardando nesse setor.
+- Só quem está com o atendimento, ou o administrador, vê o botão. Grupos, contatos com o robô desligado e canais sem
+  robô não têm.
+- Com o expediente por setor, fora do horário do setor o cliente recebe a mensagem de fora do horário, não o robô.
+- Se o robô não responder, a marca some e o atendente continua com a conversa. O cliente não recebe o menu.
+- Rotas: `GET`, `POST` e `DELETE /tickets/:ticketId/external-bot`.
 
 **Se o robô falhar.** Quando o robô não confirma o recebimento em 10 segundos depois de 3 tentativas (espera
 de 5 s e 30 s entre elas), o atendimento volta ao fluxo de hoje: menu de setores ou triagem geral. Assim o cliente

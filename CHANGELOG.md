@@ -6,6 +6,21 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Transferir o atendimento para o robô** (RF-037, KOM-540): no atendimento aceito, o botão **Transferir para o robô**
+  faz o robô externo responder o cliente. A conversa continua com o atendente e no setor dela. Se a última mensagem do
+  cliente é um texto sem resposta, ela vai para o robô na hora. Com o robô na conversa, o botão vira **Assumir do
+  robô**. Ele só aparece para quem está com o atendimento, ou para o administrador, em canal com robô ligado. Se o robô
+  não responder, a marca "Com o robô" some e o atendente continua. Migração nova: coluna `Tickets.externalBotHandover`.
+
+- **Robô externo em todos os atendimentos do canal** (RF-037, KOM-539): na configuração do robô de cada canal entra
+  **Quais atendimentos o robô atende**. **Só os novos, sem setor** é o padrão e mantém o comportamento de antes.
+  **Todos, inclusive em atendimento** manda ao robô toda mensagem de cliente em atendimento aguardando ou em
+  atendimento, com ou sem setor ou atendente. Grupos, contatos com o robô desligado e quem está no menu de setores
+  continuam fora. Se o robô não responder num atendimento com setor ou atendente, o atendimento só sai do robô, sem
+  menu de setores. Nessa opção, a próxima mensagem do cliente volta ao robô mesmo depois de encaminhar ou de um
+  atendente assumir. Voltar para **Só os novos** tira do robô os atendimentos fora dessa regra. Migração nova: coluna
+  `ExternalBots.scope`.
+
 - **Robô configurável por empresa** (RF-044, proposta): em Configurações → Empresas, o super administrador escolhe o
   nicho do robô externo (advocacia, contabilidade, clínicas e saúde, restaurantes e alimentação, transporte e
   logística ou atendimento geral) e preenche nome exibido, assistente, horário, endereço, site, telefone e informações
@@ -156,6 +171,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- Mensagem apagada para todos no celular continuava aparecendo no SuperChat quando a conversa já estava finalizada.
+  O aviso de exclusão só era aplicado a conversas em andamento. Agora a mensagem guardada no histórico também é
+  marcada como apagada, sem reabrir a conversa nem notificar ninguém.
 - Aceitar um atendimento podia levar quase um minuto quando o WhatsApp da conexão estava aguardando o QR code ou
   reconectando, e nesse tempo os outros aceites, transferências e finalizações esperavam na fila. A confirmação de
   leitura agora é enviada à parte, sem segurar o atendimento.

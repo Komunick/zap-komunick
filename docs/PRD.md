@@ -1252,9 +1252,15 @@ mesma especificação, parte B.
 **Regras importantes (confirmadas em 03/12/2026, prioridade do responsável):**
 - O robô é configurado por canal (endereço `https` e chave gerada pelo SuperChat) e entra no lugar do menu de setores
   quando o atendimento não tem setor, não tem atendente e não é de grupo.
+- Para testes, o canal pode pôr o robô em todos os atendimentos (KOM-539, pedido de 18/12/2026): com **Todos,
+  inclusive em atendimento**, toda mensagem de cliente em atendimento aguardando ou em atendimento vai para o robô,
+  mesmo com setor ou atendente. **Só os novos, sem setor** continua o padrão. Depois dos testes, a ideia é o robô
+  atender tudo, menos os atendimentos que já estão com um atendente **(próxima etapa, a definir)**.
 - O que o robô responde fica no histórico com a marca "Robô". O robô encaminha para um setor do canal com um resumo,
   que vira nota interna, ou encerra a conversa.
 - Um atendente pode assumir a conversa a qualquer hora, e o robô sai.
+- O atendente também pode passar ao robô um atendimento que já aceitou, e assumir de volta (KOM-540, pedido de
+  18/12/2026). A conversa continua com ele e no setor dela; só muda quem responde.
 - Se o robô não responder, o cliente recebe o menu de setores de hoje.
 - O robô não atende fora do horário da empresa: o cliente recebe a mensagem de fora do horário, como hoje. Com o
   expediente por setor, o robô atende a qualquer hora, e ao encaminhar para um setor fechado o cliente recebe na hora a
