@@ -45,6 +45,7 @@ import AlarmIcon from "@material-ui/icons/Alarm";
 import InsertChartOutlinedIcon from "@material-ui/icons/InsertChartOutlined";
 import SupervisedUserCircleOutlinedIcon from "@material-ui/icons/SupervisedUserCircleOutlined";
 import AssignmentTurnedInOutlinedIcon from "@material-ui/icons/AssignmentTurnedInOutlined";
+import AndroidOutlinedIcon from "@material-ui/icons/AndroidOutlined";
 import SecurityOutlinedIcon from "@material-ui/icons/SecurityOutlined";
 import HistoryOutlinedIcon from "@material-ui/icons/HistoryOutlined";
 import SupportMenuIcon from "../components/SupportMenuIcon";
@@ -606,6 +607,12 @@ const MainListItems = props => {
                 to="/close-reasons"
                 primary={i18n.t("mainDrawer.listItems.closeReasons")}
                 icon={<AssignmentTurnedInOutlinedIcon />}
+              />
+              {/* Zap Komunick (KOM-631): flow of the external robot */}
+              <ListItemLink
+                to="/robot-flow"
+                primary={i18n.t("mainDrawer.listItems.robotFlow")}
+                icon={<AndroidOutlinedIcon />}
               />
               <ListItemLink
                 to="/users"

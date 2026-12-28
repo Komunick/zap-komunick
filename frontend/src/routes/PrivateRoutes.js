@@ -35,6 +35,7 @@ const Sla = lazyRoute(() => import("../pages/Sla"));
 const OnlineUsers = lazyRoute(() => import("../pages/OnlineUsers"));
 const Metrics = lazyRoute(() => import("../pages/Metrics"));
 const CloseReasons = lazyRoute(() => import("../pages/CloseReasons"));
+const RobotFlow = lazyRoute(() => import("../pages/RobotFlow"));
 const AccountSecurity = lazyRoute(() => import("../pages/AccountSecurity"));
 const IpAllowlist = lazyRoute(() => import("../pages/IpAllowlist"));
 const AuditLogs = lazyRoute(() => import("../pages/AuditLogs"));
@@ -88,6 +89,7 @@ const PrivateRoutes = () => {
             component={CloseReasons}
             isPrivate
           />
+          <Route exact path="/robot-flow" component={RobotFlow} isPrivate />
           <Route exact path="/tags" component={Tags} isPrivate />
           <Route exact path="/contacts" component={Contacts} isPrivate />
           <Route exact path="/helps" component={Helps} isPrivate />

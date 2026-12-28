@@ -6,6 +6,14 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Página Robô, para montar o fluxo do robô externo** (RF-037, KOM-631): o administrador monta os assuntos do menu
+  principal do robô e, em cada assunto, as respostas prontas, os casos e os pedidos que vão para a equipe, com o setor
+  que recebe cada assunto. Dá para pedir um documento ao cliente e escolher o setor padrão. A saudação, a conferência
+  dos dados, o encaminhamento e a despedida continuam fixos do robô. O fluxo salvo vai ao robô em
+  `empresa.robo.fluxo` e vale para todos os canais da empresa com robô ligado. **Voltar ao padrão do robô** apaga o
+  fluxo. O robô precisa estar numa revisão que lê esse campo; uma revisão anterior ignora o fluxo. Migração nova:
+  coluna `Companies.robotFlow`. Rotas novas: `GET` e `PUT /robot-flow`, só para administrador.
+
 - **Robô externo em todo atendimento que aguarda** (RF-037, KOM-622): em **Quais atendimentos o robô atende** entra a
   opção **Todos os que aguardam, até alguém aceitar**. Com ela, toda mensagem de cliente em atendimento aguardando vai
   para o robô, com ou sem setor, e o robô para quando um atendente aceita a conversa. Encaminhar para um setor não
