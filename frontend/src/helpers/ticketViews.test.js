@@ -8,8 +8,9 @@ import {
   withRobotView
 } from "./ticketFilters";
 
-// Zap Komunick (KOM-630): "Com o robô" shows who talks to the robot and
-// "Aguardando" shows who waits for a person.
+// Zap Komunick (KOM-630): "Com o robô" shows who talks to the robot. Since
+// KOM-635 "Aguardando" asks for no view and lists them too; the "exclude"
+// view below is the rule for a list that leaves them out.
 describe("views of the first tab", () => {
   it("maps each list to its view and back", () => {
     expect(openView("open")).toBe("mine");

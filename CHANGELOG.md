@@ -142,6 +142,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Alterado
 
+- **Atendimento com o robô também em "Aguardando"** (RF-037, KOM-635): o atendimento que está com o robô externo volta
+  a aparecer em **Aguardando**, com a marca "Com o robô", e conta no número da aba. O atendente acompanha por ali o que
+  o robô e o cliente escrevem e pode aceitar. A aba **Com o robô** continua, só com esses atendimentos. Antes, com o
+  robô atendendo até alguém aceitar, o atendimento já encaminhado a um setor saía de "Aguardando" na mensagem seguinte
+  do cliente e o setor não via quem esperava. Sem migração.
+
 - **Conversa aberta antes de aceitar** (RF-039): em Atendimentos → Aguardando, clicar no atendimento abre a conversa com
   o histórico do cliente, inclusive o de atendimentos já finalizados. A janela de prévia, que mostrava só o atendimento
   atual, saiu. Abrir não aceita nem marca como lido; para responder, o atendente clica em **Aceitar conversa**, no

@@ -111,7 +111,7 @@ test("choosing a view leaves the search and empties the field", () => {
 });
 
 // Zap Komunick (KOM-630): "Com o robô" shows who is talking to the external
-// robot; those tickets leave "Aguardando".
+// robot.
 test("the robot view only shows while someone is with the robot", () => {
   const robotTab = () =>
     screen.queryByRole("tab", { name: /externalBot\.withRobot/ });
@@ -131,8 +131,11 @@ test("the robot view only shows while someone is with the robot", () => {
   expect(robotTab()).toBeNull();
 });
 
-test("the waiting list leaves out the tickets the robot list shows", () => {
-  expect(mockLists.pending.filters.robot).toBe("exclude");
+// Zap Komunick (KOM-635): the attendant follows the robot from "Aguardando"
+// too. With the robot answering until someone accepts, a ticket it already
+// forwarded to a sector would otherwise never show to that sector.
+test("the waiting list keeps the tickets the robot list shows", () => {
+  expect(mockLists.pending.filters.robot).toBeUndefined();
   expect(mockLists.robot.filters.robot).toBe("only");
-  expect(mockLists.open.filters.robot).toBeFalsy();
+  expect(mockLists.open.filters.robot).toBeUndefined();
 });

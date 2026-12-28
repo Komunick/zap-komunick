@@ -397,12 +397,10 @@ const TicketsManagerTabs = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
-  // Zap Komunick (KOM-630): "Aguardando" lists who waits for a person and
-  // "Com o robô" lists who talks to the robot; the two share the status
-  const waitingFilters = useMemo(
-    () => withRobotView(filters, "exclude"),
-    [filters]
-  );
+  // Zap Komunick (KOM-630, KOM-635): "Com o robô" lists who talks to the
+  // robot. "Aguardando" lists them too, with the tag: the attendant follows
+  // the conversation there, and a ticket the robot already forwarded to a
+  // sector keeps showing to that sector while the robot still answers.
   const robotFilters = useMemo(() => withRobotView(filters, "only"), [filters]);
 
   const handleChangeView = (e, newValue) => {
@@ -629,7 +627,7 @@ const TicketsManagerTabs = () => {
               showTabGroups={showTabGroups}
             />
             <TicketsList
-              filters={waitingFilters}
+              filters={filters}
               status="pending"
               selectedQueueIds={selectedQueueIds}
               updateCount={val => setPendingCount(val)}

@@ -166,9 +166,10 @@ robô", misturadas com quem esperava uma pessoa.
 
 - A tela de atendimentos ganha a aba **Com o robô**, entre "Aguardando" e "Pausados", com a contagem. Ela lista os
   atendimentos aguardando que estão com o robô agora.
-- **Aguardando** passa a listar só quem espera uma pessoa. A contagem dela muda junto.
-- Quando o robô pega um atendimento, ele sai de "Aguardando" e entra em "Com o robô" na hora. Quando o robô
-  encaminha para um setor, o caminho é o contrário. Quando o robô encerra, o atendimento sai das duas.
+- **Aguardando** continua listando todo atendimento que aguarda, inclusive os que estão com o robô, com a marca "Com o
+  robô" (KOM-635, abaixo). A primeira versão desta entrega tirava esses atendimentos de "Aguardando".
+- Quando o robô pega um atendimento, ele entra em "Com o robô" na hora. Quando o robô encaminha para um setor e deixa
+  o atendimento, ele sai da aba do robô. Quando o robô encerra, o atendimento sai das duas.
 - Quem vê cada atendimento não muda: valem os setores do usuário e os filtros da tela, como em "Aguardando".
 - Na aba do robô o atendente abre a conversa, lê as mensagens do cliente e do robô e pode aceitar. Aceitar tira o
   atendimento do robô, como antes.
@@ -176,11 +177,32 @@ robô", misturadas com quem esperava uma pessoa.
 - O atendimento aceito que o atendente transferiu para o robô (KOM-540) continua em "Meus", com a etiqueta.
 - As ações em lote não valem nessa aba.
 
-**(Decidido pelo agente)** Tirar de "Aguardando" o que está com o robô, em vez de mostrar nas duas abas, e esconder a
-aba quando ela está vazia.
+**(Decidido pelo agente)** Esconder a aba quando ela está vazia. A outra decisão do agente, tirar de "Aguardando" o
+que está com o robô em vez de mostrar nas duas abas, foi desfeita na KOM-635.
 
 No servidor, `GET /tickets` aceita `robot=only` (só os que estão com o robô) e `robot=exclude` (deixa esses de fora).
-Outro valor é recusado com `ERR_FILTER_INVALID_ROBOT`.
+Outro valor é recusado com `ERR_FILTER_INVALID_ROBOT`. A tela usa só `robot=only`.
+
+### Atendimento com o robô também em "Aguardando" (KOM-635)
+
+Pedido do responsável em 28/12/2026, depois de olhar a aba nova na homologação: o atendente deve acompanhar o que o
+robô digita. Ele procurou a conversa em "Aguardando" e não achou.
+
+Dois motivos para mostrar nas duas abas:
+
+- É em "Aguardando" que a equipe procura quem escreveu.
+- Com o robô atendendo todos os que aguardam até alguém aceitar (KOM-622), encaminhar para um setor não afasta o
+  robô. Na mensagem seguinte do cliente o atendimento voltava a ficar com o robô e saía de "Aguardando", e o setor que
+  o recebeu não via quem esperava. Observado na homologação em 28/12/2026.
+
+O que muda:
+
+- "Aguardando" lista também os atendimentos que estão com o robô, com a marca "Com o robô" que a linha já tinha. Eles
+  contam no número da aba.
+- A aba "Com o robô" continua igual, só com esses atendimentos.
+- Quem vê cada atendimento não muda.
+
+**(Decidido pelo agente)** Contar os atendimentos do robô no número de "Aguardando" e manter a aba "Com o robô".
 
 ## Contrato entre o SuperChat e o robô
 
