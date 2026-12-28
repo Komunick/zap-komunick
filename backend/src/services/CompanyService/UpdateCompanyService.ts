@@ -4,6 +4,7 @@ import Company from "../../models/Company";
 import Invoices from "../../models/Invoices";
 import Setting from "../../models/Setting";
 import { invalidateCompanyComplianceCache } from "../../helpers/CheckCompanyCompliant";
+import { normalizeRobotProfile } from "../../helpers/RobotProfileRules";
 
 interface CompanyData {
   name: string;
@@ -16,11 +17,19 @@ interface CompanyData {
   dueDate?: string;
   recurrence?: string;
   language?: string;
+  robotProfile?: unknown;
 }
 
 const UpdateCompanyService = async (
   companyData: CompanyData
 ): Promise<Company> => {
+  // Zap Komunick: checked before anything is saved (RF-044); left out of the
+  // request, the robot profile stays as it is
+  const robotProfile =
+    companyData.robotProfile === undefined
+      ? undefined
+      : normalizeRobotProfile(companyData.robotProfile);
+
   const company = await Company.findByPk(companyData.id);
   const {
     name,
@@ -48,7 +57,8 @@ const UpdateCompanyService = async (
     planId,
     dueDate,
     recurrence,
-    language
+    language,
+    ...(robotProfile === undefined ? {} : { robotProfile })
   });
 
   if (dueDate !== undefined) {

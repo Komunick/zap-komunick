@@ -50,7 +50,7 @@ class ExternalBot extends Model<ExternalBot> {
   @Column(DataType.TEXT)
   keyEncrypted: string | null;
 
-  /** which tickets the robot takes: "new" or "all" (KOM-539) */
+  /** which tickets the robot takes: "new", "waiting" or "all" (KOM-539, KOM-622) */
   @AllowNull(false)
   @Default("new")
   @Column(DataType.STRING(16))

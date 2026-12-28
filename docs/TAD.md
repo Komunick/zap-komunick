@@ -953,6 +953,14 @@ robô externo vem primeiro; o canal oficial, depois.
   - Rotas em `routes/externalBotRoutes.ts`: `/api/robo/*` com `middleware/externalBotAuth` e erros em `{"erro"}`;
     `/whatsapp/:id/external-bot` para o administrador (`isAuth` + `isAdmin`).
   - Tela: `components/ExternalBotSettings` dentro da `WhatsAppModal`; marcas na lista de atendimentos e nas mensagens.
+  - Perfil do robô por empresa (RF-044, proposta): coluna `Companies.robotProfile` (JSONB, migração
+    `20261218120000-add-robot-profile-to-companies`), guardada com chaves em inglês (`niche`, `displayName`,
+    `assistantName`, `hours`, `address`, `site`, `phone`, `notes`). `helpers/RobotProfileRules.ts` confere o catálogo e
+    os limites (`normalizeRobotProfile`, usado ao criar e editar a empresa) e traduz para o bloco `empresa.robo` do
+    evento (`robotProfileForEvent`); um perfil gravado que não passa mais nas regras vai como `null`. `notifyExternalBot`
+    lê a empresa a cada evento. Só as rotas `POST`/`PUT /companies` (super administrador) gravam o perfil; o cadastro
+    público descarta o campo. Tela: seção no `CompanyForm` de `components/CompaniesManager`, com
+    `helpers/robotProfile.js` (catálogo e limites repetidos do backend).
 - **Testes:** helpers com Jest e exemplos de webhook da documentação pública da Meta; serviços com `fetch` falso
   (`WhatsappOfficialSession.spec.ts`, `WhatsappOfficialWebhook.spec.ts`, `WhatsappOfficialSettings.spec.ts`,
   `ExternalBotOfficialChannel.spec.ts`). Nenhum teste chama a Meta nem um robô real. Ponta a ponta só na homologação,

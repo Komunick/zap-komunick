@@ -6,6 +6,27 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Página Robô, para montar o fluxo do robô externo** (RF-037, KOM-631): o administrador monta os assuntos do menu
+  principal do robô e, em cada assunto, as respostas prontas, os casos e os pedidos que vão para a equipe, com o setor
+  que recebe cada assunto. Dá para pedir um documento ao cliente e escolher o setor padrão. A saudação, a conferência
+  dos dados, o encaminhamento e a despedida continuam fixos do robô. O fluxo salvo vai ao robô em
+  `empresa.robo.fluxo` e vale para todos os canais da empresa com robô ligado. **Voltar ao padrão do robô** apaga o
+  fluxo. O robô precisa estar numa revisão que lê esse campo; uma revisão anterior ignora o fluxo. Migração nova:
+  coluna `Companies.robotFlow`. Rotas novas: `GET` e `PUT /robot-flow`, só para administrador.
+
+- **Aba "Com o robô" na tela de atendimentos** (RF-037, KOM-630): os atendimentos que estão com o robô externo saem de
+  **Aguardando** e passam a aparecer na aba **Com o robô**, com a contagem. **Aguardando** fica só com quem espera uma
+  pessoa. Quando o robô encaminha para um setor, o atendimento volta para **Aguardando** na hora. Na aba do robô o
+  atendente lê a conversa e pode aceitar, o que tira o atendimento do robô. A aba só aparece quando há atendimento com
+  o robô. Sem migração.
+
+- **Robô externo em todo atendimento que aguarda** (RF-037, KOM-622): em **Quais atendimentos o robô atende** entra a
+  opção **Todos os que aguardam, até alguém aceitar**. Com ela, toda mensagem de cliente em atendimento aguardando vai
+  para o robô, com ou sem setor, e o robô para quando um atendente aceita a conversa. Encaminhar para um setor não
+  afasta o robô enquanto ninguém aceitar. **Só os novos, sem setor** continua o padrão e as duas opções de antes não
+  mudam. Escolher a opção nova tira do robô os atendimentos já aceitos, menos os que o atendente transferiu para ele.
+  Sem migração.
+
 - **Transferir o atendimento para o robô** (RF-037, KOM-540): no atendimento aceito, o botão **Transferir para o robô**
   faz o robô externo responder o cliente. A conversa continua com o atendente e no setor dela. Se a última mensagem do
   cliente é um texto sem resposta, ela vai para o robô na hora. Com o robô na conversa, o botão vira **Assumir do
@@ -20,6 +41,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   menu de setores. Nessa opção, a próxima mensagem do cliente volta ao robô mesmo depois de encaminhar ou de um
   atendente assumir. Voltar para **Só os novos** tira do robô os atendimentos fora dessa regra. Migração nova: coluna
   `ExternalBots.scope`.
+
+- **Robô configurável por empresa** (RF-044, proposta): em Configurações → Empresas, o super administrador escolhe o
+  nicho do robô externo (advocacia, contabilidade, clínicas e saúde, restaurantes e alimentação, transporte e
+  logística ou atendimento geral) e preenche nome exibido, assistente, horário, endereço, site, telefone e informações
+  para o robô. Todo evento ao robô passa a levar o bloco `empresa` com esses dados (`robo: null` sem nicho); robôs que
+  não conhecem o bloco continuam funcionando. Migração nova: coluna `Companies.robotProfile`.
 
 - **Corretor de palavras no campo de mensagem** (RF-043): selecionar uma palavra escrita errada mostra sugestões em
   português; clicar em uma troca a palavra, e Ctrl+Z desfaz. Funciona no próprio navegador, sem enviar o texto a nenhum
@@ -165,9 +192,21 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- **Robô externo onde o SuperChat só sai pelo proxy** (RF-037, KOM-624): nos ambientes publicados o backend não tem
+  rota para a internet, só o proxy de saída do WhatsApp. O envio de eventos ao robô ia direto, falhava nas três
+  tentativas e o cliente recebia o menu de setores cerca de 37 segundos depois. Com `SUPERCHAT_WHATSAPP_PROXY_URL`
+  definida, o evento agora sai pelo proxy. O proxy libera o robô por nome exato, na variável
+  `SUPERCHAT_WA_PROXY_ROBOT_HOSTS`, e continua recusando endereço interno. Sem proxy, nada muda. **Operação:** cada
+  ambiente precisa da linha `ZK_ROBOT_HOSTS` no `.env` e do proxy e do override novos no servidor. O passo está em
+  `deploy/arm04/README.md`.
 - Mensagem apagada para todos no celular continuava aparecendo no SuperChat quando a conversa já estava finalizada.
   O aviso de exclusão só era aplicado a conversas em andamento. Agora a mensagem guardada no histórico também é
   marcada como apagada, sem reabrir a conversa nem notificar ninguém.
+- **Robô externo em canal com uma fila só** (RF-037): nesse canal, o atendimento novo já nascia dentro da fila, e o
+  robô, que só recebe atendimento sem fila, nunca recebia mensagem. Com o robô ligado, o atendimento novo do cliente
+  começa sem fila; o robô o recebe e encaminha ao setor no fim da triagem. Sem robô, e para grupos, mensagens enviadas
+  pela empresa e contatos com o robô desligado, nada muda. Atendimentos que já estavam na fila continuam lá até serem
+  fechados. Sem migração.
 - Aceitar um atendimento podia levar quase um minuto quando o WhatsApp da conexão estava aguardando o QR code ou
   reconectando, e nesse tempo os outros aceites, transferências e finalizações esperavam na fila. A confirmação de
   leitura agora é enviada à parte, sem segurar o atendimento.

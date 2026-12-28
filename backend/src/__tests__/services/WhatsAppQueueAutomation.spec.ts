@@ -60,6 +60,10 @@ jest.mock("../../services/WbotServices/getJidOf", () => ({
 jest.mock("../../services/WbotServices/verifyContact", () => ({
   verifyContact: jest.fn()
 }));
+// the external robot of the connection is off in these cases (KOM-538)
+jest.mock("../../services/ExternalBotServices/IsExternalBotOn", () =>
+  jest.fn().mockResolvedValue(false)
+);
 jest.mock("../../services/WhatsappService/ShowWhatsAppService", () =>
   jest.fn()
 );

@@ -73,6 +73,13 @@ const statusOf = bot => {
   return "statusOff";
 };
 
+// which explanation goes under "Quais atendimentos o robô atende"
+const scopeHelp = {
+  new: "externalBot.scopeNewHelp",
+  waiting: "externalBot.scopeWaitingHelp",
+  all: "externalBot.scopeAllHelp"
+};
+
 const ExternalBotSettings = ({ whatsAppId }) => {
   const classes = useStyles();
   const [bot, setBot] = useState({
@@ -250,11 +257,7 @@ const ExternalBotSettings = ({ whatsAppId }) => {
       <TextField
         select
         label={i18n.t("externalBot.scope")}
-        helperText={i18n.t(
-          bot.scope === "all"
-            ? "externalBot.scopeAllHelp"
-            : "externalBot.scopeNewHelp"
-        )}
+        helperText={i18n.t(scopeHelp[bot.scope] || scopeHelp.new)}
         value={bot.scope || "new"}
         onChange={e => saveScope(e.target.value)}
         variant="outlined"
@@ -263,6 +266,9 @@ const ExternalBotSettings = ({ whatsAppId }) => {
         disabled={busy}
       >
         <MenuItem value="new">{i18n.t("externalBot.scopeNew")}</MenuItem>
+        <MenuItem value="waiting">
+          {i18n.t("externalBot.scopeWaiting")}
+        </MenuItem>
         <MenuItem value="all">{i18n.t("externalBot.scopeAll")}</MenuItem>
       </TextField>
       {key && (

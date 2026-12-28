@@ -5456,9 +5456,12 @@ const externalBotMessages = {
       robot: "Robô",
       scope: "Quais atendimentos o robô atende",
       scopeNew: "Só os novos, sem setor",
+      scopeWaiting: "Todos os que aguardam, até alguém aceitar",
       scopeAll: "Todos, inclusive em atendimento",
       scopeNewHelp:
         "O robô só pega quem escreve e ainda não tem setor nem atendente.",
+      scopeWaitingHelp:
+        "O robô responde todo cliente que aguarda, com ou sem setor. Quando um atendente aceita a conversa, o robô para.",
       scopeAllHelp:
         "O robô responde toda mensagem de cliente, aguardando ou em atendimento, mesmo com setor ou atendente. Use para testes.",
       scopeSaved: "Atendimentos do robô salvos."
@@ -5505,9 +5508,12 @@ const externalBotMessages = {
       takenBack: "You took over the conversation. The robot stopped answering.",
       scope: "Which tickets the robot takes",
       scopeNew: "Only new ones, without a sector",
+      scopeWaiting: "All waiting ones, until someone accepts",
       scopeAll: "All, including tickets in service",
       scopeNewHelp:
         "The robot only takes people who write and have no sector or attendant yet.",
+      scopeWaitingHelp:
+        "The robot answers every client who is waiting, with or without a sector. When an attendant accepts the conversation, the robot stops.",
       scopeAllHelp:
         "The robot answers every client message, waiting or in service, even with a sector or attendant. Use it for tests.",
       scopeSaved: "Robot tickets saved.",
@@ -5556,9 +5562,12 @@ const externalBotMessages = {
       takenBack: "Retomaste la conversación. El robot dejó de responder.",
       scope: "Qué atenciones toma el robot",
       scopeNew: "Solo las nuevas, sin sector",
+      scopeWaiting: "Todas las que esperan, hasta que alguien acepte",
       scopeAll: "Todas, incluso las en atención",
       scopeNewHelp:
         "El robot solo toma a quien escribe y todavía no tiene sector ni agente.",
+      scopeWaitingHelp:
+        "El robot responde a todo cliente que espera, con o sin sector. Cuando un agente acepta la conversación, el robot se detiene.",
       scopeAllHelp:
         "El robot responde todo mensaje del cliente, en espera o en atención, aunque tenga sector o agente. Úsalo para pruebas.",
       scopeSaved: "Atenciones del robot guardadas.",
@@ -5927,4 +5936,499 @@ const announcementPopupMessages = {
   ["es", es]
 ].forEach(([language, target]) => {
   Object.assign(target, announcementPopupMessages[language]);
+});
+
+// Zap Komunick: niche and data of the company for the external robot
+// (docs/PRD.md, RF-044).
+const robotProfileMessages = {
+  pt: {
+    robotProfile: {
+      title: "Robô de atendimento",
+      help: "O robô externo dos canais desta empresa segue o nicho escolhido e usa estes dados. Os setores para onde ele encaminha são as filas de cada canal.",
+      niche: "Nicho",
+      none: "Não usar (perfil do próprio robô)",
+      chooseNiche: "Escolha um nicho para preencher os dados do robô.",
+      niches: {
+        advocacia: "Advocacia",
+        contabilidade: "Contabilidade",
+        saude: "Clínicas e saúde",
+        alimentacao: "Restaurantes e alimentação",
+        transporte: "Transporte e logística",
+        geral: "Atendimento geral"
+      },
+      displayName: "Nome exibido",
+      displayNameHelp: "Vazio: o nome da empresa.",
+      assistantName: "Nome do assistente",
+      hours: "Horário de atendimento",
+      hoursHelp: "Ex.: segunda a sexta, das 8h às 18h.",
+      address: "Endereço",
+      site: "Site",
+      phone: "Telefone",
+      notes: "Informações para o robô",
+      notesHelp:
+        "O que o robô pode contar aos clientes: formas de atendimento, cidades atendidas, documentos necessários. Até 1.500 caracteres."
+    },
+    backendErrors: {
+      ERR_ROBOT_PROFILE_INVALID:
+        "Dados do robô inválidos: escolha um nicho da lista e respeite o tamanho de cada campo."
+    }
+  },
+  en: {
+    robotProfile: {
+      title: "Service robot",
+      help: "The external robot of this company's connections follows the chosen niche and uses this data. It forwards to the queues of each connection.",
+      niche: "Niche",
+      none: "Do not use (the robot's own profile)",
+      chooseNiche: "Choose a niche to fill in the robot's data.",
+      niches: {
+        advocacia: "Law firm",
+        contabilidade: "Accounting",
+        saude: "Clinics and health",
+        alimentacao: "Restaurants and food",
+        transporte: "Transport and logistics",
+        geral: "General service"
+      },
+      displayName: "Display name",
+      displayNameHelp: "Empty: the company name.",
+      assistantName: "Assistant name",
+      hours: "Opening hours",
+      hoursHelp: "E.g. Monday to Friday, 8 am to 6 pm.",
+      address: "Address",
+      site: "Website",
+      phone: "Phone",
+      notes: "Information for the robot",
+      notesHelp:
+        "What the robot may tell customers: how you serve them, cities covered, documents needed. Up to 1,500 characters."
+    },
+    backendErrors: {
+      ERR_ROBOT_PROFILE_INVALID:
+        "Invalid robot data: choose a niche from the list and keep each field within its size."
+    }
+  },
+  es: {
+    robotProfile: {
+      title: "Robot de atención",
+      help: "El robot externo de las conexiones de esta empresa sigue el nicho elegido y usa estos datos. Deriva a las colas de cada conexión.",
+      niche: "Nicho",
+      none: "No usar (perfil del propio robot)",
+      chooseNiche: "Elige un nicho para completar los datos del robot.",
+      niches: {
+        advocacia: "Abogacía",
+        contabilidade: "Contabilidad",
+        saude: "Clínicas y salud",
+        alimentacao: "Restaurantes y alimentación",
+        transporte: "Transporte y logística",
+        geral: "Atención general"
+      },
+      displayName: "Nombre visible",
+      displayNameHelp: "Vacío: el nombre de la empresa.",
+      assistantName: "Nombre del asistente",
+      hours: "Horario de atención",
+      hoursHelp: "Ej.: lunes a viernes, de 8 a 18 h.",
+      address: "Dirección",
+      site: "Sitio web",
+      phone: "Teléfono",
+      notes: "Información para el robot",
+      notesHelp:
+        "Lo que el robot puede contar a los clientes: formas de atención, ciudades atendidas, documentos necesarios. Hasta 1.500 caracteres."
+    },
+    backendErrors: {
+      ERR_ROBOT_PROFILE_INVALID:
+        "Datos del robot no válidos: elige un nicho de la lista y respeta el tamaño de cada campo."
+    }
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  const { robotProfile, backendErrors } = robotProfileMessages[language];
+  target.robotProfile = robotProfile;
+  Object.assign(target.backendErrors, backendErrors);
+});
+
+// Zap Komunick (KOM-631): "Robô" page, where the company builds the flow of the
+// external robot (docs/specs/fluxo-do-robo.md).
+export const robotFlowMessages = {
+  pt: {
+    robotFlow: {
+      title: "Robô",
+      intro:
+        "Monte aqui o que o robô oferece ao cliente: os assuntos do menu principal e, em cada assunto, as respostas prontas e os pedidos que vão para a equipe. A saudação, a conferência dos dados, o encaminhamento e a despedida são fixos do robô.",
+      onlyAdmin: "Só administradores montam o fluxo do robô.",
+      noSectors:
+        "Cadastre pelo menos um setor antes de montar o fluxo: cada assunto encaminha os pedidos para um setor.",
+      notSaved:
+        "Esta empresa ainda não tem fluxo salvo. O robô usa o padrão dele até você salvar.",
+      save: "Salvar",
+      saving: "Salvando...",
+      saved:
+        "Fluxo salvo. O robô passa a usar na próxima mensagem de cada cliente.",
+      removeFlow: "Voltar ao padrão do robô",
+      removeTitle: "Voltar ao padrão do robô?",
+      removeMessage:
+        "O fluxo montado aqui é apagado e o robô volta a atender com o padrão dele.",
+      removed: "Fluxo apagado. O robô voltou ao padrão dele.",
+      refused: "O fluxo não foi salvo.",
+      before: "Antes de encaminhar para a equipe",
+      askId: "Pedir um documento ou número ao cliente",
+      idHelp: "Ex.: CNPJ ou CPF, matrícula.",
+      defaultSectorHelp: "Para quem pede a equipe sem escolher assunto.",
+      defaultSectorNone: "O cliente escolhe o setor",
+      mainMenu: "Menu principal",
+      mainMenuHelp:
+        'Até {{max}} assuntos. O robô acrescenta sozinho "Endereço e horário" e "Falar com a equipe".',
+      optionsCount: "{{count}} opções",
+      optionsHelp:
+        'Opções do assunto, até {{max}}. O robô acrescenta "Outro assunto" e "Voltar ao menu".',
+      subjectQuestion: "Texto do menu do assunto",
+      subjectQuestionHelp: 'Vazio: "Sobre o que é a sua dúvida?"',
+      phrasesHelp:
+        "Um por linha. Quando o cliente escreve algo parecido, o robô vai direto para cá.",
+      answerText: "Resposta",
+      answerHelp: "Até {{max}} parágrafos.",
+      sober: "Tom sóbrio, sem emoji (luto, doença ou reclamação)",
+      caseQuestion: "Pergunta para achar o caso do cliente",
+      caseText: "Resposta do caso",
+      requestText: "Como o pedido chega à equipe",
+      requestHelp: "Vazio: o título da opção.",
+      warningHelp: "Ex.: confirmar a identidade antes de alterar o cadastro.",
+      dataHelp:
+        "Dados que o robô pede ao cliente, até {{max}}. O resto a equipe pergunta.",
+      fieldQuestion: "Pergunta ao cliente",
+      addSubject: "Adicionar assunto",
+      addOption: "Adicionar opção",
+      addCase: "Adicionar caso",
+      addField: "Adicionar dado",
+      moveUp: "Subir",
+      moveDown: "Descer",
+      remove: "Remover",
+      kinds: {
+        resposta: "Resposta pronta",
+        caso: "Casos",
+        pedido: "Pedido para a equipe"
+      },
+      kindHelp: {
+        resposta: "O robô responde com o texto e pergunta se resolveu.",
+        caso: "O robô pergunta qual é o caso e responde com o texto do caso escolhido.",
+        pedido:
+          "O robô anota o pedido, pede os dados e encaminha para o setor do assunto."
+      },
+      formats: {
+        texto: "Texto livre",
+        numero: "Número",
+        telefone: "Telefone",
+        cpf: "CPF",
+        cnpj: "CNPJ",
+        cpf_cnpj: "CPF ou CNPJ",
+        email: "E-mail"
+      },
+      parts: {
+        subject: "Assunto {{number}}",
+        option: "Opção {{number}}",
+        case: "Caso {{number}}",
+        field: "Dado {{number}}",
+        phrase: "Frase {{number}}"
+      },
+      lists: {
+        subject: "Assuntos",
+        option: "Opções",
+        case: "Casos",
+        field: "Dados",
+        phrase: "Jeitos de perguntar"
+      },
+      fields: {
+        titulo: "Título",
+        descricao: "Descrição",
+        setor: "Setor que recebe os pedidos",
+        pergunta: "Pergunta",
+        texto: "Texto",
+        pedido: "Pedido",
+        aviso: "Aviso para a equipe",
+        rotulo: "Nome do dado",
+        formato: "Formato",
+        molde: "Tipo",
+        identificador: "Documento ou número",
+        setorPadrao: "Setor padrão",
+        frases: "Jeitos de perguntar",
+        casos: "Casos",
+        dados: "Dados",
+        opcoes: "Opções",
+        assuntos: "Assuntos"
+      },
+      reasons: {
+        required: "falta preencher",
+        too_short: "texto curto demais",
+        too_long: "texto longo demais",
+        too_many: "itens demais",
+        invalid: "valor inválido",
+        repeated: "título repetido no mesmo menu",
+        unknown_sector: "o setor não existe mais nesta empresa",
+        placeholder: "ainda tem um PREENCHER no texto"
+      }
+    },
+    menu: "Robô",
+    backendErrors: {
+      ERR_ROBOT_FLOW_INVALID: "O fluxo do robô tem um campo inválido."
+    }
+  },
+  en: {
+    robotFlow: {
+      title: "Robot",
+      intro:
+        "Build here what the robot offers the client: the subjects of the main menu and, in each subject, the ready answers and the requests that go to the team. The greeting, the checking of the data, the handover and the goodbye are fixed parts of the robot.",
+      onlyAdmin: "Only administrators build the robot flow.",
+      noSectors:
+        "Create at least one department before building the flow: each subject sends its requests to a department.",
+      notSaved:
+        "This company has no saved flow yet. The robot uses its default until you save.",
+      save: "Save",
+      saving: "Saving...",
+      saved:
+        "Flow saved. The robot uses it from the next message of each client.",
+      removeFlow: "Back to the robot default",
+      removeTitle: "Go back to the robot default?",
+      removeMessage:
+        "The flow built here is deleted and the robot answers with its default again.",
+      removed: "Flow deleted. The robot is back to its default.",
+      refused: "The flow was not saved.",
+      before: "Before handing over to the team",
+      askId: "Ask the client for a document or number",
+      idHelp: "E.g. tax ID, registration number.",
+      defaultSectorHelp:
+        "For whoever asks for the team without picking a subject.",
+      defaultSectorNone: "The client picks the department",
+      mainMenu: "Main menu",
+      mainMenuHelp:
+        'Up to {{max}} subjects. The robot adds "Address and hours" and "Talk to the team" by itself.',
+      optionsCount: "{{count}} options",
+      optionsHelp:
+        'Options of the subject, up to {{max}}. The robot adds "Another subject" and "Back to the menu".',
+      subjectQuestion: "Text of the subject menu",
+      subjectQuestionHelp: 'Empty: "What is your question about?"',
+      phrasesHelp:
+        "One per line. When the client writes something like it, the robot goes straight here.",
+      answerText: "Answer",
+      answerHelp: "Up to {{max}} paragraphs.",
+      sober: "Sober tone, no emoji (grief, illness or complaint)",
+      caseQuestion: "Question to find the client's case",
+      caseText: "Answer of the case",
+      requestText: "How the request reaches the team",
+      requestHelp: "Empty: the title of the option.",
+      warningHelp: "E.g. confirm the identity before changing the record.",
+      dataHelp:
+        "Data the robot asks the client for, up to {{max}}. The team asks for the rest.",
+      fieldQuestion: "Question to the client",
+      addSubject: "Add subject",
+      addOption: "Add option",
+      addCase: "Add case",
+      addField: "Add data",
+      moveUp: "Move up",
+      moveDown: "Move down",
+      remove: "Remove",
+      kinds: {
+        resposta: "Ready answer",
+        caso: "Cases",
+        pedido: "Request for the team"
+      },
+      kindHelp: {
+        resposta:
+          "The robot answers with the text and asks whether it solved the question.",
+        caso: "The robot asks which case it is and answers with the text of the case chosen.",
+        pedido:
+          "The robot writes down the request, asks for the data and hands over to the department of the subject."
+      },
+      formats: {
+        texto: "Free text",
+        numero: "Number",
+        telefone: "Phone",
+        cpf: "CPF",
+        cnpj: "CNPJ",
+        cpf_cnpj: "CPF or CNPJ",
+        email: "E-mail"
+      },
+      parts: {
+        subject: "Subject {{number}}",
+        option: "Option {{number}}",
+        case: "Case {{number}}",
+        field: "Data {{number}}",
+        phrase: "Phrase {{number}}"
+      },
+      lists: {
+        subject: "Subjects",
+        option: "Options",
+        case: "Cases",
+        field: "Data",
+        phrase: "Ways of asking"
+      },
+      fields: {
+        titulo: "Title",
+        descricao: "Description",
+        setor: "Department that gets the requests",
+        pergunta: "Question",
+        texto: "Text",
+        pedido: "Request",
+        aviso: "Note for the team",
+        rotulo: "Name of the data",
+        formato: "Format",
+        molde: "Type",
+        identificador: "Document or number",
+        setorPadrao: "Default department",
+        frases: "Ways of asking",
+        casos: "Cases",
+        dados: "Data",
+        opcoes: "Options",
+        assuntos: "Subjects"
+      },
+      reasons: {
+        required: "missing",
+        too_short: "text too short",
+        too_long: "text too long",
+        too_many: "too many items",
+        invalid: "invalid value",
+        repeated: "title repeated in the same menu",
+        unknown_sector: "the department no longer exists in this company",
+        placeholder: "the text still has a PREENCHER mark"
+      }
+    },
+    menu: "Robot",
+    backendErrors: {
+      ERR_ROBOT_FLOW_INVALID: "The robot flow has an invalid field."
+    }
+  },
+  es: {
+    robotFlow: {
+      title: "Robot",
+      intro:
+        "Monte aquí lo que el robot ofrece al cliente: los asuntos del menú principal y, en cada asunto, las respuestas listas y los pedidos que van al equipo. El saludo, la revisión de los datos, la derivación y la despedida son partes fijas del robot.",
+      onlyAdmin: "Solo los administradores montan el flujo del robot.",
+      noSectors:
+        "Registre al menos un sector antes de montar el flujo: cada asunto deriva los pedidos a un sector.",
+      notSaved:
+        "Esta empresa todavía no tiene un flujo guardado. El robot usa su flujo estándar hasta que usted guarde.",
+      save: "Guardar",
+      saving: "Guardando...",
+      saved:
+        "Flujo guardado. El robot lo usa desde el próximo mensaje de cada cliente.",
+      removeFlow: "Volver al estándar del robot",
+      removeTitle: "¿Volver al estándar del robot?",
+      removeMessage:
+        "El flujo montado aquí se borra y el robot vuelve a atender con su estándar.",
+      removed: "Flujo borrado. El robot volvió a su estándar.",
+      refused: "El flujo no se guardó.",
+      before: "Antes de derivar al equipo",
+      askId: "Pedir un documento o número al cliente",
+      idHelp: "Ej.: CNPJ o CPF, matrícula.",
+      defaultSectorHelp: "Para quien pide el equipo sin elegir asunto.",
+      defaultSectorNone: "El cliente elige el sector",
+      mainMenu: "Menú principal",
+      mainMenuHelp:
+        'Hasta {{max}} asuntos. El robot agrega por su cuenta "Dirección y horario" y "Hablar con el equipo".',
+      optionsCount: "{{count}} opciones",
+      optionsHelp:
+        'Opciones del asunto, hasta {{max}}. El robot agrega "Otro asunto" y "Volver al menú".',
+      subjectQuestion: "Texto del menú del asunto",
+      subjectQuestionHelp: 'Vacío: "¿Sobre qué es su duda?"',
+      phrasesHelp:
+        "Una por línea. Cuando el cliente escribe algo parecido, el robot va directo aquí.",
+      answerText: "Respuesta",
+      answerHelp: "Hasta {{max}} párrafos.",
+      sober: "Tono sobrio, sin emoji (duelo, enfermedad o reclamo)",
+      caseQuestion: "Pregunta para encontrar el caso del cliente",
+      caseText: "Respuesta del caso",
+      requestText: "Cómo llega el pedido al equipo",
+      requestHelp: "Vacío: el título de la opción.",
+      warningHelp: "Ej.: confirmar la identidad antes de cambiar el registro.",
+      dataHelp:
+        "Datos que el robot pide al cliente, hasta {{max}}. El resto lo pregunta el equipo.",
+      fieldQuestion: "Pregunta al cliente",
+      addSubject: "Agregar asunto",
+      addOption: "Agregar opción",
+      addCase: "Agregar caso",
+      addField: "Agregar dato",
+      moveUp: "Subir",
+      moveDown: "Bajar",
+      remove: "Quitar",
+      kinds: {
+        resposta: "Respuesta lista",
+        caso: "Casos",
+        pedido: "Pedido para el equipo"
+      },
+      kindHelp: {
+        resposta: "El robot responde con el texto y pregunta si resolvió.",
+        caso: "El robot pregunta cuál es el caso y responde con el texto del caso elegido.",
+        pedido:
+          "El robot anota el pedido, pide los datos y deriva al sector del asunto."
+      },
+      formats: {
+        texto: "Texto libre",
+        numero: "Número",
+        telefone: "Teléfono",
+        cpf: "CPF",
+        cnpj: "CNPJ",
+        cpf_cnpj: "CPF o CNPJ",
+        email: "Correo"
+      },
+      parts: {
+        subject: "Asunto {{number}}",
+        option: "Opción {{number}}",
+        case: "Caso {{number}}",
+        field: "Dato {{number}}",
+        phrase: "Frase {{number}}"
+      },
+      lists: {
+        subject: "Asuntos",
+        option: "Opciones",
+        case: "Casos",
+        field: "Datos",
+        phrase: "Formas de preguntar"
+      },
+      fields: {
+        titulo: "Título",
+        descricao: "Descripción",
+        setor: "Sector que recibe los pedidos",
+        pergunta: "Pregunta",
+        texto: "Texto",
+        pedido: "Pedido",
+        aviso: "Aviso para el equipo",
+        rotulo: "Nombre del dato",
+        formato: "Formato",
+        molde: "Tipo",
+        identificador: "Documento o número",
+        setorPadrao: "Sector estándar",
+        frases: "Formas de preguntar",
+        casos: "Casos",
+        dados: "Datos",
+        opcoes: "Opciones",
+        assuntos: "Asuntos"
+      },
+      reasons: {
+        required: "falta completar",
+        too_short: "texto demasiado corto",
+        too_long: "texto demasiado largo",
+        too_many: "demasiados ítems",
+        invalid: "valor inválido",
+        repeated: "título repetido en el mismo menú",
+        unknown_sector: "el sector ya no existe en esta empresa",
+        placeholder: "el texto todavía tiene un PREENCHER"
+      }
+    },
+    menu: "Robot",
+    backendErrors: {
+      ERR_ROBOT_FLOW_INVALID: "El flujo del robot tiene un campo inválido."
+    }
+  }
+};
+
+[
+  ["pt", pt],
+  ["en", en],
+  ["es", es]
+].forEach(([language, target]) => {
+  const { robotFlow, menu, backendErrors } = robotFlowMessages[language];
+  target.robotFlow = robotFlow;
+  target.mainDrawer.listItems.robotFlow = menu;
+  Object.assign(target.backendErrors, backendErrors);
 });

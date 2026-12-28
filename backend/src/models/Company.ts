@@ -27,6 +27,8 @@ import UserRating from "./UserRating";
 import Whatsapp from "./Whatsapp";
 import { OpenHoursData } from "../helpers/checkOpenHours";
 import { publicCompanyData } from "../helpers/CredentialRules";
+import { RobotProfile } from "../helpers/RobotProfileRules";
+import { RobotFlow } from "../helpers/RobotFlowRules";
 
 @Table
 class Company extends Model<Company> {
@@ -76,6 +78,16 @@ class Company extends Model<Company> {
 
   @Column
   language: string;
+
+  // Zap Komunick: niche and data of the company for the external robot
+  // (RF-044); rules in helpers/RobotProfileRules.ts
+  @Column({ type: DataType.JSONB })
+  robotProfile: RobotProfile | null;
+
+  // Zap Komunick: flow of the external robot built by the company (KOM-631);
+  // rules in helpers/RobotFlowRules.ts
+  @Column({ type: DataType.JSONB })
+  robotFlow: RobotFlow | null;
 
   @CreatedAt
   createdAt: Date;

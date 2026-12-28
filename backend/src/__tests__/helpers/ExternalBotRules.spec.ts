@@ -21,6 +21,7 @@ import {
   parseExternalBotReply,
   readExternalBotKey,
   readExternalBotScope,
+  robotTakesSingleQueueTicket,
   shouldExternalBotHandle,
   signExternalBotBody
 } from "../../helpers/ExternalBotRules";
@@ -228,6 +229,73 @@ describe("shouldExternalBotHandle", () => {
       expect(shouldExternalBotHandle({ ...base, scope: null })).toBe(true);
     });
   });
+
+  describe("with the scope waiting (KOM-622)", () => {
+    const waiting = { ...base, scope: "waiting" };
+
+    it("takes every waiting ticket, with or without sector or attendant", () => {
+      expect(shouldExternalBotHandle(waiting)).toBe(true);
+      expect(shouldExternalBotHandle({ ...waiting, queueId: 2 })).toBe(true);
+      expect(shouldExternalBotHandle({ ...waiting, userId: 6 })).toBe(true);
+      expect(
+        shouldExternalBotHandle({ ...waiting, queueId: 2, userId: 6 })
+      ).toBe(true);
+      expect(
+        shouldExternalBotHandle({ ...waiting, externalBot: true, queueId: 2 })
+      ).toBe(true);
+    });
+
+    it("stops when an attendant accepts the ticket", () => {
+      expect(
+        shouldExternalBotHandle({
+          ...waiting,
+          status: "open",
+          queueId: 2,
+          userId: 6
+        })
+      ).toBe(false);
+      expect(
+        shouldExternalBotHandle({
+          ...waiting,
+          status: "open",
+          queueId: 2,
+          userId: 6,
+          externalBot: true
+        })
+      ).toBe(false);
+      expect(shouldExternalBotHandle({ ...waiting, status: "open" })).toBe(
+        false
+      );
+    });
+
+    it("still leaves closed tickets, groups and the sector menu alone", () => {
+      expect(shouldExternalBotHandle({ ...waiting, status: "closed" })).toBe(
+        false
+      );
+      expect(shouldExternalBotHandle({ ...waiting, status: "paused" })).toBe(
+        false
+      );
+      expect(shouldExternalBotHandle({ ...waiting, isGroup: true })).toBe(
+        false
+      );
+      expect(shouldExternalBotHandle({ ...waiting, fromMe: true })).toBe(false);
+      expect(shouldExternalBotHandle({ ...waiting, disableBot: true })).toBe(
+        false
+      );
+      expect(shouldExternalBotHandle({ ...waiting, botActive: false })).toBe(
+        false
+      );
+      expect(
+        shouldExternalBotHandle({ ...waiting, queueId: 2, chatbot: true })
+      ).toBe(false);
+      expect(
+        shouldExternalBotHandle({
+          ...waiting,
+          generalTriageStartedAt: new Date("2026-12-28T12:00:00Z")
+        })
+      ).toBe(false);
+    });
+  });
 });
 
 describe("ticket handed over by the attendant (KOM-540)", () => {
@@ -246,6 +314,7 @@ describe("ticket handed over by the attendant (KOM-540)", () => {
   it("stays with the robot under any scope, even after the accept", () => {
     expect(shouldExternalBotHandle(handed)).toBe(true);
     expect(shouldExternalBotHandle({ ...handed, scope: "new" })).toBe(true);
+    expect(shouldExternalBotHandle({ ...handed, scope: "waiting" })).toBe(true);
     expect(shouldExternalBotHandle({ ...handed, status: "pending" })).toBe(
       true
     );
@@ -297,22 +366,52 @@ describe("ticket handed over by the attendant (KOM-540)", () => {
   });
 });
 
-describe("robot scope (KOM-539)", () => {
-  it("reads new for anything that is not all", () => {
+describe("robot scope (KOM-539, KOM-622)", () => {
+  it("reads new for anything that is not a known scope", () => {
     expect(readExternalBotScope("all")).toBe("all");
+    expect(readExternalBotScope("waiting")).toBe("waiting");
     expect(readExternalBotScope("new")).toBe("new");
     expect(readExternalBotScope(null)).toBe("new");
     expect(readExternalBotScope("ALL")).toBe("new");
+    expect(readExternalBotScope("Waiting")).toBe("new");
   });
 
   it("accepts only the known scopes from the screen", () => {
     expect(normalizeExternalBotScope("all")).toBe("all");
+    expect(normalizeExternalBotScope("waiting")).toBe("waiting");
     expect(normalizeExternalBotScope("new")).toBe("new");
     expect(errorCode(() => normalizeExternalBotScope("everyone"))).toBe(
       "400 ERR_EXTERNAL_BOT_SCOPE"
     );
     expect(errorCode(() => normalizeExternalBotScope(undefined))).toBe(
       "400 ERR_EXTERNAL_BOT_SCOPE"
+    );
+  });
+});
+
+describe("robotTakesSingleQueueTicket", () => {
+  const base = {
+    botActive: true,
+    queueCount: 1,
+    isGroup: false,
+    fromMe: false,
+    disableBot: false
+  };
+
+  it("starts a client ticket without the only queue when the robot is on", () => {
+    expect(robotTakesSingleQueueTicket(base)).toBe(true);
+  });
+
+  it("keeps the only queue in every other case, as before", () => {
+    expect(robotTakesSingleQueueTicket({ ...base, botActive: false })).toBe(
+      false
+    );
+    expect(robotTakesSingleQueueTicket({ ...base, queueCount: 0 })).toBe(false);
+    expect(robotTakesSingleQueueTicket({ ...base, queueCount: 2 })).toBe(false);
+    expect(robotTakesSingleQueueTicket({ ...base, isGroup: true })).toBe(false);
+    expect(robotTakesSingleQueueTicket({ ...base, fromMe: true })).toBe(false);
+    expect(robotTakesSingleQueueTicket({ ...base, disableBot: true })).toBe(
+      false
     );
   });
 });
@@ -592,6 +691,7 @@ describe("buildExternalBotEvent", () => {
     connection: { id: 9, channel: "whatsapp" },
     ticketId: 81234,
     contact: { number: "5571900000000", name: "Maria" },
+    company: { id: 4, name: "Contábil Exemplo", robotProfile: null },
     queues: [
       { id: 2, name: "Fiscal" },
       { id: 7, name: "Atendimento geral" }
@@ -619,6 +719,7 @@ describe("buildExternalBotEvent", () => {
       conexao: { id: 9, canal: "whatsapp" },
       atendimento: { id: 81234 },
       contato: { numero: "5571900000000", nome: "Maria" },
+      empresa: { id: 4, nome: "Contábil Exemplo", robo: null },
       setores: [
         { id: 2, nome: "Fiscal" },
         { id: 7, nome: "Atendimento geral" }
@@ -640,6 +741,56 @@ describe("buildExternalBotEvent", () => {
     });
     expect(event.mensagem).toBeUndefined();
     expect(event.id).toMatch(/^evt_[0-9a-f-]{36}$/);
+  });
+
+  it("sends the niche and the data of the company (RF-044)", () => {
+    const company = {
+      id: 4,
+      name: "Contábil Exemplo",
+      robotProfile: {
+        niche: "contabilidade",
+        displayName: "Exemplo Contabilidade",
+        hours: "segunda a sexta, das 8h às 17h",
+        notes: "Atendemos MEI e pequenas empresas."
+      }
+    };
+    const message = buildExternalBotEvent({
+      ...common,
+      company,
+      evento: "mensagem",
+      message: { id: "3EB1", type: "texto", text: "oi" }
+    });
+    const left = buildExternalBotEvent({
+      ...common,
+      company,
+      evento: "atendimento_encerrado"
+    });
+    const expected = {
+      id: 4,
+      nome: "Contábil Exemplo",
+      robo: {
+        nicho: "contabilidade",
+        nomeExibido: "Exemplo Contabilidade",
+        horario: "segunda a sexta, das 8h às 17h",
+        informacoes: "Atendemos MEI e pequenas empresas."
+      }
+    };
+    expect(message.empresa).toEqual(expected);
+    expect(left.empresa).toEqual(expected);
+  });
+
+  it("sends robo null when the company has no niche", () => {
+    expect(
+      buildExternalBotEvent({
+        ...common,
+        company: {
+          id: 4,
+          name: "Contábil Exemplo",
+          robotProfile: { niche: "" }
+        },
+        evento: "atendimento_assumido"
+      }).empresa
+    ).toEqual({ id: 4, nome: "Contábil Exemplo", robo: null });
   });
 });
 

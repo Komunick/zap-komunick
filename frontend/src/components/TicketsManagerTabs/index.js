@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory } from "react-router-dom";
 import clsx from "clsx";
 
@@ -18,6 +18,8 @@ import NewTicketModal from "../NewTicketModal";
 import TicketsList from "../TicketsListCustom";
 import TabPanel from "../TabPanel";
 import { EMPTY_FILTERS, TicketsFilterButton } from "../TicketsFilters";
+import { withRobotView } from "../../helpers/ticketFilters";
+import { openView, openViewTab } from "../../helpers/ticketViews";
 import {
   BulkBar,
   BulkSelectionContext,
@@ -288,6 +290,8 @@ const TicketsManagerTabs = () => {
 
   const [openCount, setOpenCount] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
+  // Zap Komunick (KOM-630): tickets the external robot holds right now
+  const [robotCount, setRobotCount] = useState(0);
 
   const userQueueIds = user.queues.map(q => q.id);
   const [selectedQueueIds, setSelectedQueueIds] = useState(userQueueIds || []);
@@ -358,7 +362,7 @@ const TicketsManagerTabs = () => {
     setTab(newValue);
   };
 
-  const view = tab === "open" ? (tabOpen === "open" ? "mine" : "waiting") : tab;
+  const view = tab === "open" ? openView(tabOpen) : tab;
 
   // Zap Komunick: selection for the actions in bulk (RF-011); each view has
   // its own list, and the closed tickets have no bulk action
@@ -393,10 +397,19 @@ const TicketsManagerTabs = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
+  // Zap Komunick (KOM-630): "Aguardando" lists who waits for a person and
+  // "Com o robô" lists who talks to the robot; the two share the status
+  const waitingFilters = useMemo(
+    () => withRobotView(filters, "exclude"),
+    [filters]
+  );
+  const robotFilters = useMemo(() => withRobotView(filters, "only"), [filters]);
+
   const handleChangeView = (e, newValue) => {
-    if (newValue === "mine" || newValue === "waiting") {
+    const openTab = openViewTab(newValue);
+    if (openTab) {
       handleChangeTab(e, "open");
-      setTabOpen(newValue === "mine" ? "open" : "pending");
+      setTabOpen(openTab);
       return;
     }
     handleChangeTab(e, newValue);
@@ -515,6 +528,12 @@ const TicketsManagerTabs = () => {
                 true
               )}
             />
+            {(robotCount > 0 || view === "robot") && (
+              <Tab
+                value="robot"
+                label={visionLabel(i18n.t("externalBot.withRobot"), robotCount)}
+              />
+            )}
             <Tab value="paused" label={i18n.t("tickets.tabs.paused.title")} />
             {showTabGroups && (
               <Tab value="groups" label={i18n.t("tickets.tabs.groups.title")} />
@@ -610,11 +629,21 @@ const TicketsManagerTabs = () => {
               showTabGroups={showTabGroups}
             />
             <TicketsList
-              filters={filters}
+              filters={waitingFilters}
               status="pending"
               selectedQueueIds={selectedQueueIds}
               updateCount={val => setPendingCount(val)}
               style={applyPanelStyle("pending")}
+              setTabOpen={setTabOpen}
+              showTabGroups={showTabGroups}
+            />
+            <TicketsList
+              filters={robotFilters}
+              status="pending"
+              listKey="robot"
+              selectedQueueIds={selectedQueueIds}
+              updateCount={val => setRobotCount(val)}
+              style={applyPanelStyle("robot")}
               setTabOpen={setTabOpen}
               showTabGroups={showTabGroups}
             />

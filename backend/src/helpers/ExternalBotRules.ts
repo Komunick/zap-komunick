@@ -1,6 +1,8 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "crypto";
 import { isIP } from "net";
 import AppError from "../errors/AppError";
+import { robotProfileForEvent } from "./RobotProfileRules";
+import { robotBlockWithFlow } from "./RobotFlowRules";
 
 // Zap Komunick: rules of the external robot of a connection (docs/PRD.md,
 // RF-037; contract in docs/specs/api-oficial-meta-e-robo-externo.md). Pure
@@ -51,19 +53,24 @@ export interface ExternalBotSettings {
 }
 
 /**
- * Which tickets of the connection the robot takes (KOM-539). "new": only a
- * ticket without sector and without attendant, as before. "all": every
- * waiting or open ticket, with or without sector or attendant.
+ * Which tickets of the connection the robot takes. "new": only a ticket
+ * without sector and without attendant, as before. "waiting": every waiting
+ * ticket, with or without sector or attendant, until an attendant accepts it
+ * (KOM-622). "all": every waiting or open ticket, with or without sector or
+ * attendant (KOM-539).
  */
-export const EXTERNAL_BOT_SCOPES = ["new", "all"] as const;
+export const EXTERNAL_BOT_SCOPES = ["new", "waiting", "all"] as const;
 export type ExternalBotScope = (typeof EXTERNAL_BOT_SCOPES)[number];
+
+const isExternalBotScope = (value: unknown): value is ExternalBotScope =>
+  EXTERNAL_BOT_SCOPES.includes(value as ExternalBotScope);
 
 /** A stored value the code does not know counts as the default. */
 export const readExternalBotScope = (value: unknown): ExternalBotScope =>
-  value === "all" ? "all" : "new";
+  isExternalBotScope(value) ? value : "new";
 
 export function normalizeExternalBotScope(value: unknown): ExternalBotScope {
-  if (value === "new" || value === "all") return value;
+  if (isExternalBotScope(value)) return value;
   return fail("ERR_EXTERNAL_BOT_SCOPE", 400);
 }
 
@@ -169,7 +176,7 @@ export interface HandleInput {
   chatbot?: boolean | null;
   /** the ticket waits in the general triage */
   generalTriageStartedAt?: Date | string | null;
-  /** which tickets the robot of the connection takes (KOM-539) */
+  /** which tickets the robot of the connection takes (KOM-539, KOM-622) */
   scope?: string | null;
 }
 
@@ -177,9 +184,11 @@ export interface HandleInput {
  * The robot takes the conversation in the place of the sector menu: a message
  * of the client on a connection with an active robot, in a ticket that is not
  * a group. With the scope "new" (the default) the ticket has no sector and no
- * attendant. With the scope "all" any waiting or open ticket goes to the robot
- * (KOM-539), and a ticket an attendant handed to the robot stays with it under
- * any scope (KOM-540). Either way, a ticket that is already in the sector menu or in the
+ * attendant. With the scope "waiting" any waiting ticket goes to the robot,
+ * and the accept of an attendant takes it from the robot (KOM-622). With the
+ * scope "all" any waiting or open ticket goes to the robot (KOM-539), and a
+ * ticket an attendant handed to the robot stays with it under any scope
+ * (KOM-540). Either way, a ticket that is already in the sector menu or in the
  * general triage stays there: that is where it goes when the robot fails, and
  * the answer of the client to the menu must reach the menu, not the robot
  * again.
@@ -192,11 +201,38 @@ export const shouldExternalBotHandle = (input: HandleInput): boolean => {
     !input.externalBot && (!!input.chatbot || !!input.generalTriageStartedAt);
   if (inMenu) return false;
   const handedOver = !!input.externalBot && !!input.handover;
-  if (handedOver || readExternalBotScope(input.scope) === "all") {
+  const scope = readExternalBotScope(input.scope);
+  if (handedOver || scope === "all") {
     return input.status === "pending" || input.status === "open";
   }
+  if (scope === "waiting") return input.status === "pending";
   return input.status === "pending" && !input.queueId && !input.userId;
 };
+
+export interface SingleQueueInput {
+  botActive: boolean;
+  /** queues linked to the connection */
+  queueCount: number;
+  isGroup: boolean;
+  fromMe: boolean;
+  disableBot: boolean;
+}
+
+/**
+ * Whether a new ticket of the client starts without the only queue of the
+ * connection. A single-queue connection puts a new ticket straight into its
+ * queue, and the robot only takes tickets without a queue, so it never got a
+ * message there (KOM-538). With the robot on, the ticket starts without a
+ * queue: the robot takes it and forwards it at the end of its triage.
+ * Groups, messages from the company and contacts with the robot turned off
+ * keep the queue, as before.
+ */
+export const robotTakesSingleQueueTicket = (input: SingleQueueInput): boolean =>
+  input.botActive &&
+  input.queueCount === 1 &&
+  !input.isGroup &&
+  !input.fromMe &&
+  !input.disableBot;
 
 const MESSAGE_TYPES: Record<string, ExternalBotMessageType> = {
   conversation: "texto",
@@ -489,6 +525,14 @@ export interface ExternalBotEventInput {
   connection: { id: number; channel: string };
   ticketId: number;
   contact: { number: string; name: string };
+  /** The company of the ticket, with its robot profile (RF-044). */
+  company: {
+    id: number;
+    name: string;
+    robotProfile?: unknown;
+    /** The flow the company built in the "Robô" page (KOM-631). */
+    robotFlow?: unknown;
+  };
   queues: { id: number; name: string }[];
   message?: {
     id: string;
@@ -511,6 +555,14 @@ export function buildExternalBotEvent(
     conexao: { id: input.connection.id, canal: input.connection.channel },
     atendimento: { id: input.ticketId },
     contato: { numero: input.contact.number, nome: input.contact.name },
+    empresa: {
+      id: input.company.id,
+      nome: input.company.name,
+      robo: robotBlockWithFlow(
+        robotProfileForEvent(input.company.robotProfile),
+        input.company.robotFlow
+      )
+    },
     setores: input.queues.map(queue => ({ id: queue.id, nome: queue.name }))
   };
   if (input.evento === "mensagem" && input.message) {

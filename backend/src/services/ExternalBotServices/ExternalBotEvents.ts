@@ -2,6 +2,7 @@ import BullQueue, { Job } from "bull";
 import axios from "axios";
 import { lookup } from "dns/promises";
 import { decryptCredential } from "../../helpers/CredentialCipher";
+import { getWhatsAppHttpAgent } from "../../helpers/WhatsAppProxyAgent";
 import {
   EXTERNAL_BOT_ATTEMPTS,
   EXTERNAL_BOT_OPTIONS_TTL_SECONDS,
@@ -16,6 +17,7 @@ import {
   signExternalBotBody
 } from "../../helpers/ExternalBotRules";
 import { cacheLayer } from "../../libs/cache";
+import Company from "../../models/Company";
 import Contact from "../../models/Contact";
 import ExternalBot from "../../models/ExternalBot";
 import Ticket from "../../models/Ticket";
@@ -166,8 +168,15 @@ const deliver = async (data: EventJob): Promise<void> => {
     externalBotKeyName(data.whatsappId),
     bot.keyEncrypted
   );
-  await assertPublicDestination(bot.url);
+  // Where only the egress proxy has a route out (deploy/arm04), the backend
+  // cannot even resolve the name. The proxy takes the check over: it accepts
+  // only the robot hosts on its list and connects to the public address it
+  // resolved itself.
+  const httpsAgent = getWhatsAppHttpAgent();
+  if (!httpsAgent) await assertPublicDestination(bot.url);
   await axios.post(bot.url, data.body, {
+    // the proxy is the agent: axios must not read HTTP(S)_PROXY on its own
+    ...(httpsAgent ? { httpsAgent, proxy: false as const } : {}),
     headers: {
       "Content-Type": "application/json",
       "X-SuperChat-Assinatura": signExternalBotBody(data.body, key)
@@ -238,11 +247,21 @@ export const notifyExternalBot = async (
     (await Contact.findOne({
       where: { id: ticket.contactId, companyId: ticket.companyId }
     }));
+  // the niche and the data of the company go in every event (RF-044)
+  const company = await Company.findByPk(ticket.companyId, {
+    attributes: ["id", "name", "robotProfile", "robotFlow"]
+  });
   const event = buildExternalBotEvent({
     evento,
     connection: { id: whatsapp.id, channel: whatsapp.channel || "whatsapp" },
     ticketId: ticket.id,
     contact: { number: contact?.number || "", name: contact?.name || "" },
+    company: {
+      id: ticket.companyId,
+      name: company?.name || "",
+      robotProfile: company?.robotProfile,
+      robotFlow: company?.robotFlow
+    },
     queues: (whatsapp.queues || []).map(queue => ({
       id: queue.id,
       name: queue.name

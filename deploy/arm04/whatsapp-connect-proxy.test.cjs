@@ -4,7 +4,12 @@ const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const net = require("node:net");
 const test = require("node:test");
-const { createProxy, allowedHost, publicIPv4 } = require("./whatsapp-connect-proxy.cjs");
+const {
+  createProxy,
+  allowedHost,
+  parseRobotHosts,
+  publicIPv4
+} = require("./whatsapp-connect-proxy.cjs");
 
 const loopback = "127.0.0.1";
 const connectRequest = authority =>
@@ -142,4 +147,81 @@ test("approved CONNECT pins a public IPv4 and forwards tunnel bytes unchanged", 
   );
   assert.deepEqual(dnsCalls, ["web.whatsapp.com"]);
   assert.deepEqual(targets, [{ host: "31.13.65.34", port: 443, family: 4 }]);
+});
+
+test("reads the robot hosts as exact names and refuses a list with a wrong entry", () => {
+  assert.deepEqual(parseRobotHosts(undefined), []);
+  assert.deepEqual(parseRobotHosts("  "), []);
+  assert.deepEqual(
+    parseRobotHosts(" Robo.Example.com, robo2.example.com ,robo.example.com"),
+    ["robo.example.com", "robo2.example.com"]
+  );
+  for (const invalid of [
+    "robo.example.com,", ",", "robo", "localhost", "10.0.0.5", "robo.example.123",
+    "*.example.com", "robo.example.com:443", "https://robo.example.com",
+    "robo..example.com", "-robo.example.com", "robo.example.com robo2.example.com",
+    Array.from({ length: 9 }, (_, i) => "r" + i + ".example.com").join(",")
+  ]) {
+    assert.throws(() => parseRobotHosts(invalid), /Invalid robot host list/, invalid);
+  }
+});
+
+test("accepts a robot host only when it is on the list, exactly, on 443", () => {
+  const robotHosts = ["robo.example.com"];
+  assert.equal(allowedHost("robo.example.com:443"), null);
+  assert.equal(allowedHost("Robo.Example.com:443", robotHosts), "robo.example.com");
+  for (const invalid of [
+    "example.com:443", "a.robo.example.com:443", "evilrobo.example.com:443",
+    "robo.example.com.evil.example:443", "robo.example.com:80",
+    "robo.example.com:8443", "robo.example.com"
+  ]) {
+    assert.equal(allowedHost(invalid, robotHosts), null, invalid);
+  }
+  // the list adds hosts and takes none away
+  assert.equal(allowedHost("graph.facebook.com:443", robotHosts), "graph.facebook.com");
+  assert.equal(allowedHost("mmg.whatsapp.net:443", robotHosts), "mmg.whatsapp.net");
+});
+
+test("a listed robot host is reached only at a public address", async t => {
+  const echo = net.createServer(socket => socket.pipe(socket));
+  const echoPort = await listen(echo, t);
+  const targets = [];
+  const open = createProxy({ clientIP: loopback, robotHosts: ["robo.example.com"] }, {
+    createResolver: makeResolver(["10.1.2.3", "8.8.8.8"]),
+    connect: options => {
+      targets.push(options);
+      return net.createConnection({ host: loopback, port: echoPort });
+    }
+  });
+  const openPort = await listen(open, t);
+  assert.match(
+    await exchange(openPort, connectRequest("robo.example.com:443") + "evento", {
+      waitFor: "evento"
+    }),
+    /^HTTP\/1\.1 200 /
+  );
+  assert.deepEqual(targets, [{ host: "8.8.8.8", port: 443, family: 4 }]);
+  assert.match(
+    await exchange(openPort, connectRequest("outro.example.com:443")),
+    /^HTTP\/1\.1 403 /
+  );
+
+  const inside = createProxy({ clientIP: loopback, robotHosts: ["robo.example.com"] }, {
+    createResolver: makeResolver(["10.1.2.3", "127.0.0.1"]),
+    connect: () => assert.fail("attempted a private robot address")
+  });
+  const insidePort = await listen(inside, t);
+  assert.match(
+    await exchange(insidePort, connectRequest("robo.example.com:443")),
+    /^HTTP\/1\.1 403 /
+  );
+
+  const closed = createProxy({ clientIP: loopback }, {
+    createResolver: () => assert.fail("attempted DNS for a host off the list")
+  });
+  const closedPort = await listen(closed, t);
+  assert.match(
+    await exchange(closedPort, connectRequest("robo.example.com:443")),
+    /^HTTP\/1\.1 403 /
+  );
 });

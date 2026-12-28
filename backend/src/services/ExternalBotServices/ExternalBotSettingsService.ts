@@ -70,14 +70,28 @@ const releaseTickets = async (
 };
 
 /**
- * With the scope back to "new", the tickets the robot holds that have a
- * sector, an attendant or are open go back to the flow of today. The ones an
- * attendant handed to the robot stay with it (KOM-540).
+ * With a narrower scope, the tickets the robot holds that the new scope does
+ * not take go back to the flow of today: with "new", the ones that have a
+ * sector, an attendant or are open; with "waiting", the ones an attendant
+ * already accepted (KOM-622). The ones an attendant handed to the robot stay
+ * with it (KOM-540).
  */
 const releaseOutOfScope = async (
   companyId: number,
-  whatsappId: number
+  whatsappId: number,
+  scope: ExternalBotScope
 ): Promise<void> => {
+  if (scope === "all") return;
+  const outOfScope =
+    scope === "waiting"
+      ? { status: { [Op.ne]: "pending" } }
+      : {
+          [Op.or]: [
+            { status: { [Op.ne]: "pending" } },
+            { queueId: { [Op.ne]: null } },
+            { userId: { [Op.ne]: null } }
+          ]
+        };
   await Ticket.update(
     { externalBot: false },
     {
@@ -86,11 +100,7 @@ const releaseOutOfScope = async (
         whatsappId,
         externalBot: true,
         externalBotHandover: false,
-        [Op.or]: [
-          { status: { [Op.ne]: "pending" } },
-          { queueId: { [Op.ne]: null } },
-          { userId: { [Op.ne]: null } }
-        ]
+        ...outOfScope
       }
     }
   );
@@ -123,7 +133,7 @@ export const updateExternalBotUrl = async (
   return view(bot);
 };
 
-/** Which tickets the robot takes (KOM-539). */
+/** Which tickets the robot takes (KOM-539, KOM-622). */
 export const updateExternalBotScope = async (
   companyId: number,
   whatsappId: unknown,
@@ -134,7 +144,7 @@ export const updateExternalBotScope = async (
   const bot = await findOrBuild(companyId, whatsapp.id);
   bot.scope = normalized;
   await bot.save();
-  if (normalized === "new") await releaseOutOfScope(companyId, whatsapp.id);
+  await releaseOutOfScope(companyId, whatsapp.id, normalized);
   return view(bot);
 };
 

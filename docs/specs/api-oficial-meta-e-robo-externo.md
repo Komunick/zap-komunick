@@ -100,12 +100,22 @@ externo e o atendimento:
 - não tem atendente;
 - não é de grupo.
 
+Num canal com uma fila só, o SuperChat põe o atendimento novo direto nessa fila. Com o robô ligado, isso não
+acontece: o atendimento novo do cliente começa sem fila, para o robô recebê-lo, e vai para a fila quando o robô
+encaminha ou, se o robô não responder, pelo menu de hoje (correção de 18/12/2026, KOM-538).
+
 Nesse caso, o robô entra no lugar do menu de setores e da triagem geral. O atendimento fica aguardando, com a marca
 "Com o robô". Só o administrador o vê, como acontece hoje com quem está no menu, e o relógio da triagem geral não
 corre.
 
-**Todos os atendimentos (KOM-539).** Na configuração do robô, **Quais atendimentos o robô atende** tem duas opções:
+**Quais atendimentos o robô atende (KOM-539, KOM-622).** Na configuração do robô, o campo tem três opções:
 - **Só os novos, sem setor** (padrão): a regra acima.
+- **Todos os que aguardam, até alguém aceitar** (KOM-622, pedido de 28/12/2026): o robô recebe toda mensagem de
+  cliente em atendimento aguardando, com ou sem setor ou atendente. Quando um atendente aceita, as mensagens seguintes
+  ficam com o atendente. Encaminhar para um setor não afasta o robô: enquanto ninguém aceitar, a próxima mensagem do
+  cliente volta para ele. Ficam de fora os mesmos casos da opção **Todos**, e a falha do robô é tratada do mesmo
+  jeito. O atendimento que um atendente transferiu para o robô continua com ele depois de aceito (KOM-540). Escolher
+  esta opção tira do robô os atendimentos que já foram aceitos.
 - **Todos, inclusive em atendimento**: o robô recebe toda mensagem de cliente em atendimento aguardando ou em
   atendimento, com ou sem setor ou atendente. Grupos, contatos com o robô desligado e quem está no menu de setores ou
   na triagem geral ficam de fora. O atendimento continua visível para quem já o via. Se o robô não responder, um
@@ -148,6 +158,30 @@ responder o cliente, em qualquer opção de **Quais atendimentos o robô atende*
 de 5 s e 30 s entre elas), o atendimento volta ao fluxo de hoje: menu de setores ou triagem geral. Assim o cliente
 nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
 
+### Aba "Com o robô" na tela de atendimentos (KOM-630)
+
+Pedido do responsável em 28/12/2026: a tela precisa deixar claro quando o cliente está em contato com o robô. No
+teste desse dia a equipe não achou as conversas que o robô atendia, que ficavam em "Aguardando" com a etiqueta "Com o
+robô", misturadas com quem esperava uma pessoa.
+
+- A tela de atendimentos ganha a aba **Com o robô**, entre "Aguardando" e "Pausados", com a contagem. Ela lista os
+  atendimentos aguardando que estão com o robô agora.
+- **Aguardando** passa a listar só quem espera uma pessoa. A contagem dela muda junto.
+- Quando o robô pega um atendimento, ele sai de "Aguardando" e entra em "Com o robô" na hora. Quando o robô
+  encaminha para um setor, o caminho é o contrário. Quando o robô encerra, o atendimento sai das duas.
+- Quem vê cada atendimento não muda: valem os setores do usuário e os filtros da tela, como em "Aguardando".
+- Na aba do robô o atendente abre a conversa, lê as mensagens do cliente e do robô e pode aceitar. Aceitar tira o
+  atendimento do robô, como antes.
+- A aba só aparece quando há atendimento com o robô, ou enquanto está selecionada.
+- O atendimento aceito que o atendente transferiu para o robô (KOM-540) continua em "Meus", com a etiqueta.
+- As ações em lote não valem nessa aba.
+
+**(Decidido pelo agente)** Tirar de "Aguardando" o que está com o robô, em vez de mostrar nas duas abas, e esconder a
+aba quando ela está vazia.
+
+No servidor, `GET /tickets` aceita `robot=only` (só os que estão com o robô) e `robot=exclude` (deixa esses de fora).
+Outro valor é recusado com `ERR_FILTER_INVALID_ROBOT`.
+
 ## Contrato entre o SuperChat e o robô
 
 **SuperChat → robô:** `POST <endereço do robô>`, com `Content-Type: application/json` e
@@ -161,6 +195,7 @@ nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
   "conexao": { "id": 9, "canal": "whatsapp_oficial" },
   "atendimento": { "id": 81234 },
   "contato": { "numero": "5571900000000", "nome": "Maria" },
+  "empresa": { "id": 4, "nome": "Contábil Exemplo", "robo": { "nicho": "contabilidade", "horario": "8h às 17h" } },
   "setores": [{ "id": 2, "nome": "Fiscal" }, { "id": 7, "nome": "Atendimento geral" }],
   "mensagem": { "id": "wamid.HBgM...", "tipo": "texto", "texto": "Preciso abrir um MEI", "opcaoId": null }
 }
@@ -170,6 +205,10 @@ nunca fica sem resposta. O log registra a falha sem o conteúdo da mensagem.
 - `mensagem.tipo` é `texto`, `opcao` (com `opcaoId` e o título em `texto`), `audio`, `imagem`, `video`, `documento`,
   `localizacao` ou `outro`. Mídia não é repassada ao robô nesta mudança: ele recebe só o tipo.
 - `setores` são os setores ligados ao canal, os únicos para onde o robô pode encaminhar.
+- `empresa` (RF-044, acrescentado em 18/12/2026) vai em todos os eventos: `id`, `nome` e `robo`, o perfil escolhido em
+  Configurações → Empresas. `robo` é `null` sem nicho; com nicho, traz `nicho` e só os campos preenchidos entre
+  `nomeExibido`, `assistente`, `horario`, `endereco`, `site`, `telefone` e `informacoes`. Detalhes em
+  `docs/specs/robo-por-nicho.md`.
 - O robô confirma com qualquer 2xx em até 10 segundos e responde depois, pela API. Isso dá tempo para a IA pensar.
 - O mesmo `id` pode chegar mais de uma vez (nova tentativa); o robô ignora o repetido.
 
@@ -215,6 +254,12 @@ pedido; o responsável aceitou todos no mesmo dia.
   do servidor (localhost, IPs privados, nomes sem domínio), também depois de resolver o DNS no envio. Assim a chave
   de um administrador não vira porta para a rede interna. Um robô na mesma máquina precisa ser chamado pelo endereço
   público dele.
+- **Saída para o robô (KOM-624):** com `SUPERCHAT_WHATSAPP_PROXY_URL` definida, o backend não tem rota para a internet
+  e não resolve nomes. O evento sai pelo proxy de saída, e a conferência do endereço passa para o proxy: ele só aceita
+  o nome que estiver em `SUPERCHAT_WA_PROXY_ROBOT_HOSTS` e conecta no IPv4 público que ele mesmo resolveu. Robô fora
+  da lista falha nas três tentativas e o atendimento segue pelo fluxo de quando o robô não responde. Sem a variável do
+  proxy, o envio continua direto, com a conferência no backend. A liberação no servidor está em
+  `deploy/arm04/README.md`.
 - **Quem já está no menu fica no menu (decidido pelo agente):** o robô não assume atendimento que já recebeu o menu
   de setores ou está na triagem geral. Isso vale para os atendimentos que já esperavam quando o robô foi ligado e,
   principalmente, para o caso de falha: o cliente que recebeu o menu responde ao menu, não ao robô de novo.

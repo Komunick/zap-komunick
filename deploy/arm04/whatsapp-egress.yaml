@@ -25,6 +25,8 @@ services:
     environment:
       SUPERCHAT_WA_PROXY_BIND: "172.29.252.14"
       SUPERCHAT_WA_PROXY_CLIENT: "172.29.252.11"
+      # Robo externo: nomes exatos, separados por virgula. Vazio nao libera nenhum.
+      SUPERCHAT_WA_PROXY_ROBOT_HOSTS: ${ZK_ROBOT_HOSTS:-}
     volumes:
       - type: bind
         source: /opt/zap-komunick/superchat/whatsapp-egress/whatsapp-connect-proxy.cjs
