@@ -3,6 +3,7 @@ import AppError from "../../errors/AppError";
 import Company from "../../models/Company";
 import User from "../../models/User";
 import Setting from "../../models/Setting";
+import { normalizeRobotProfile } from "../../helpers/RobotProfileRules";
 
 interface CompanyData {
   name: string;
@@ -15,6 +16,7 @@ interface CompanyData {
   dueDate?: string;
   recurrence?: string;
   language?: string;
+  robotProfile?: unknown;
 }
 
 const CreateCompanyService = async (
@@ -59,6 +61,9 @@ const CreateCompanyService = async (
     throw new AppError(err.message);
   }
 
+  // Zap Komunick: niche and data for the external robot (RF-044)
+  const robotProfile = normalizeRobotProfile(companyData.robotProfile);
+
   const company = await Company.create({
     name,
     phone,
@@ -67,7 +72,8 @@ const CreateCompanyService = async (
     planId,
     dueDate,
     recurrence,
-    language
+    language,
+    robotProfile
   });
   const [user, created] = await User.findOrCreate({
     where: { name, email },

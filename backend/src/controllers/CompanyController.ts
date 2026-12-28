@@ -32,6 +32,7 @@ type CompanyData = {
   campaignsEnabled?: boolean;
   dueDate?: string;
   recurrence?: string;
+  robotProfile?: unknown;
 };
 
 type SchedulesData = {
@@ -93,6 +94,8 @@ export const signup = async (
   }
 
   req.body.dueDate = moment().add(3, "day").format();
+  // Zap Komunick: only the super administrator sets the robot profile (RF-044)
+  delete req.body.robotProfile;
 
   return store(req, res);
 };
