@@ -139,7 +139,9 @@ export default function MessageAttachment({
           </Button>
         </div>
       </div>
-      {caption}
+      {/* Zap Komunick: without the WhatsApp payload the card already shows the
+          body as the name (history imported from ZapContábil, RF-029) */}
+      {message.body !== fileName && caption}
     </>
   );
 }
