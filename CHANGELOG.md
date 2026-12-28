@@ -6,6 +6,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Robô externo em todo atendimento que aguarda** (RF-037, KOM-622): em **Quais atendimentos o robô atende** entra a
+  opção **Todos os que aguardam, até alguém aceitar**. Com ela, toda mensagem de cliente em atendimento aguardando vai
+  para o robô, com ou sem setor, e o robô para quando um atendente aceita a conversa. Encaminhar para um setor não
+  afasta o robô enquanto ninguém aceitar. **Só os novos, sem setor** continua o padrão e as duas opções de antes não
+  mudam. Escolher a opção nova tira do robô os atendimentos já aceitos, menos os que o atendente transferiu para ele.
+  Sem migração.
+
 - **Transferir o atendimento para o robô** (RF-037, KOM-540): no atendimento aceito, o botão **Transferir para o robô**
   faz o robô externo responder o cliente. A conversa continua com o atendente e no setor dela. Se a última mensagem do
   cliente é um texto sem resposta, ela vai para o robô na hora. Com o robô na conversa, o botão vira **Assumir do

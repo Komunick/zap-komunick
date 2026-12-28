@@ -5456,9 +5456,12 @@ const externalBotMessages = {
       robot: "Robô",
       scope: "Quais atendimentos o robô atende",
       scopeNew: "Só os novos, sem setor",
+      scopeWaiting: "Todos os que aguardam, até alguém aceitar",
       scopeAll: "Todos, inclusive em atendimento",
       scopeNewHelp:
         "O robô só pega quem escreve e ainda não tem setor nem atendente.",
+      scopeWaitingHelp:
+        "O robô responde todo cliente que aguarda, com ou sem setor. Quando um atendente aceita a conversa, o robô para.",
       scopeAllHelp:
         "O robô responde toda mensagem de cliente, aguardando ou em atendimento, mesmo com setor ou atendente. Use para testes.",
       scopeSaved: "Atendimentos do robô salvos."
@@ -5505,9 +5508,12 @@ const externalBotMessages = {
       takenBack: "You took over the conversation. The robot stopped answering.",
       scope: "Which tickets the robot takes",
       scopeNew: "Only new ones, without a sector",
+      scopeWaiting: "All waiting ones, until someone accepts",
       scopeAll: "All, including tickets in service",
       scopeNewHelp:
         "The robot only takes people who write and have no sector or attendant yet.",
+      scopeWaitingHelp:
+        "The robot answers every client who is waiting, with or without a sector. When an attendant accepts the conversation, the robot stops.",
       scopeAllHelp:
         "The robot answers every client message, waiting or in service, even with a sector or attendant. Use it for tests.",
       scopeSaved: "Robot tickets saved.",
@@ -5556,9 +5562,12 @@ const externalBotMessages = {
       takenBack: "Retomaste la conversación. El robot dejó de responder.",
       scope: "Qué atenciones toma el robot",
       scopeNew: "Solo las nuevas, sin sector",
+      scopeWaiting: "Todas las que esperan, hasta que alguien acepte",
       scopeAll: "Todas, incluso las en atención",
       scopeNewHelp:
         "El robot solo toma a quien escribe y todavía no tiene sector ni agente.",
+      scopeWaitingHelp:
+        "El robot responde a todo cliente que espera, con o sin sector. Cuando un agente acepta la conversación, el robot se detiene.",
       scopeAllHelp:
         "El robot responde todo mensaje del cliente, en espera o en atención, aunque tenga sector o agente. Úsalo para pruebas.",
       scopeSaved: "Atenciones del robot guardadas.",

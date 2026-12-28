@@ -6,7 +6,7 @@ import HandleExternalBotMessage from "../../services/ExternalBotServices/HandleE
 import { updateExternalBotScope } from "../../services/ExternalBotServices/ExternalBotSettingsService";
 import { notifyExternalBot } from "../../services/ExternalBotServices/ExternalBotEvents";
 
-// Zap Komunick: which tickets the external robot takes (KOM-539).
+// Zap Komunick: which tickets the external robot takes (KOM-539, KOM-622).
 
 jest.mock("../../models/ExternalBot", () => ({
   findOne: jest.fn(),
@@ -47,6 +47,12 @@ const inService = () => ({
   chatbot: false,
   generalTriageStartedAt: null,
   update: jest.fn()
+});
+
+const waitingInQueue = () => ({
+  ...inService(),
+  status: "pending",
+  userId: null
 });
 
 const message = (ticket: ReturnType<typeof inService>, isGroup = false) =>
@@ -95,6 +101,64 @@ describe("robot scope on a client message", () => {
 
     expect(notifyExternalBot).not.toHaveBeenCalled();
     expect(ticket.update).not.toHaveBeenCalled();
+  });
+
+  it("with the scope waiting, takes a ticket that waits in a sector (KOM-622)", async () => {
+    findBot.mockResolvedValue(activeBot("waiting"));
+    const ticket = waitingInQueue();
+
+    await expect(message(ticket as never)).resolves.toBe(true);
+
+    expect(ticket.update).toHaveBeenCalledWith(
+      expect.objectContaining({ externalBot: true })
+    );
+    expect(notifyExternalBot).toHaveBeenCalledWith(
+      ticket,
+      "mensagem",
+      expect.objectContaining({ id: "msg-1" })
+    );
+  });
+
+  it("with the scope new, leaves the ticket that waits in a sector alone", async () => {
+    findBot.mockResolvedValue(activeBot("new"));
+    const ticket = waitingInQueue();
+
+    await expect(message(ticket as never)).resolves.toBe(false);
+
+    expect(notifyExternalBot).not.toHaveBeenCalled();
+  });
+
+  it("with the scope waiting, leaves an accepted ticket to the attendant (KOM-622)", async () => {
+    findBot.mockResolvedValue(activeBot("waiting"));
+    const ticket = inService();
+
+    await expect(message(ticket)).resolves.toBe(false);
+
+    expect(notifyExternalBot).not.toHaveBeenCalled();
+    expect(ticket.update).not.toHaveBeenCalled();
+  });
+
+  it("with the scope waiting, lets go of a ticket the attendant accepted while it was with the robot", async () => {
+    findBot.mockResolvedValue(activeBot("waiting"));
+    const ticket = { ...inService(), externalBot: true };
+
+    await expect(message(ticket)).resolves.toBe(false);
+
+    expect(notifyExternalBot).not.toHaveBeenCalled();
+    expect(ticket.update).toHaveBeenCalledWith({ externalBot: false });
+  });
+
+  it("with the scope waiting, answers a ticket the attendant handed over (KOM-540)", async () => {
+    findBot.mockResolvedValue(activeBot("waiting"));
+    const ticket = {
+      ...inService(),
+      externalBot: true,
+      externalBotHandover: true
+    };
+
+    await expect(message(ticket)).resolves.toBe(true);
+
+    expect(notifyExternalBot).toHaveBeenCalledTimes(1);
   });
 
   it("with the scope new, answers a ticket the attendant handed over (KOM-540)", async () => {
@@ -174,6 +238,28 @@ describe("saving the robot scope", () => {
         })
       }
     );
+  });
+
+  it("with waiting, releases only the tickets an attendant already accepted (KOM-622)", async () => {
+    bot.scope = "all";
+
+    await expect(updateExternalBotScope(1, "13", "waiting")).resolves.toEqual(
+      expect.objectContaining({ scope: "waiting" })
+    );
+
+    expect(bot.save).toHaveBeenCalled();
+    expect(Ticket.update).toHaveBeenCalledTimes(1);
+    const { where } = (Ticket.update as jest.Mock).mock.calls[0][1];
+    expect(where).toEqual({
+      companyId: 1,
+      whatsappId: 13,
+      externalBot: true,
+      // the ones an attendant handed over stay with the robot (KOM-540)
+      externalBotHandover: false,
+      status: { [Op.ne]: "pending" }
+    });
+    // a ticket that waits in a sector stays with the robot
+    expect(Object.getOwnPropertySymbols(where)).toHaveLength(0);
   });
 
   it("refuses a scope it does not know", async () => {

@@ -1255,8 +1255,10 @@ mesma especificação, parte B.
   novo do cliente começa sem fila quando o robô está ligado, para o robô recebê-lo (correção de 18/12/2026, KOM-538).
 - Para testes, o canal pode pôr o robô em todos os atendimentos (KOM-539, pedido de 18/12/2026): com **Todos,
   inclusive em atendimento**, toda mensagem de cliente em atendimento aguardando ou em atendimento vai para o robô,
-  mesmo com setor ou atendente. **Só os novos, sem setor** continua o padrão. Depois dos testes, a ideia é o robô
-  atender tudo, menos os atendimentos que já estão com um atendente **(próxima etapa, a definir)**.
+  mesmo com setor ou atendente. **Só os novos, sem setor** continua o padrão.
+- O robô responde todos os clientes até a conversa ser aceita (KOM-622, pedido de 28/12/2026): com **Todos os que
+  aguardam, até alguém aceitar**, toda mensagem de cliente em atendimento aguardando vai para o robô, com ou sem
+  setor, e o robô para quando um atendente aceita. É a etapa que o item anterior deixava para depois dos testes.
 - O que o robô responde fica no histórico com a marca "Robô". O robô encaminha para um setor do canal com um resumo,
   que vira nota interna, ou encerra a conversa.
 - Um atendente pode assumir a conversa a qualquer hora, e o robô sai.

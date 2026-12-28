@@ -52,19 +52,24 @@ export interface ExternalBotSettings {
 }
 
 /**
- * Which tickets of the connection the robot takes (KOM-539). "new": only a
- * ticket without sector and without attendant, as before. "all": every
- * waiting or open ticket, with or without sector or attendant.
+ * Which tickets of the connection the robot takes. "new": only a ticket
+ * without sector and without attendant, as before. "waiting": every waiting
+ * ticket, with or without sector or attendant, until an attendant accepts it
+ * (KOM-622). "all": every waiting or open ticket, with or without sector or
+ * attendant (KOM-539).
  */
-export const EXTERNAL_BOT_SCOPES = ["new", "all"] as const;
+export const EXTERNAL_BOT_SCOPES = ["new", "waiting", "all"] as const;
 export type ExternalBotScope = (typeof EXTERNAL_BOT_SCOPES)[number];
+
+const isExternalBotScope = (value: unknown): value is ExternalBotScope =>
+  EXTERNAL_BOT_SCOPES.includes(value as ExternalBotScope);
 
 /** A stored value the code does not know counts as the default. */
 export const readExternalBotScope = (value: unknown): ExternalBotScope =>
-  value === "all" ? "all" : "new";
+  isExternalBotScope(value) ? value : "new";
 
 export function normalizeExternalBotScope(value: unknown): ExternalBotScope {
-  if (value === "new" || value === "all") return value;
+  if (isExternalBotScope(value)) return value;
   return fail("ERR_EXTERNAL_BOT_SCOPE", 400);
 }
 
@@ -170,7 +175,7 @@ export interface HandleInput {
   chatbot?: boolean | null;
   /** the ticket waits in the general triage */
   generalTriageStartedAt?: Date | string | null;
-  /** which tickets the robot of the connection takes (KOM-539) */
+  /** which tickets the robot of the connection takes (KOM-539, KOM-622) */
   scope?: string | null;
 }
 
@@ -178,9 +183,11 @@ export interface HandleInput {
  * The robot takes the conversation in the place of the sector menu: a message
  * of the client on a connection with an active robot, in a ticket that is not
  * a group. With the scope "new" (the default) the ticket has no sector and no
- * attendant. With the scope "all" any waiting or open ticket goes to the robot
- * (KOM-539), and a ticket an attendant handed to the robot stays with it under
- * any scope (KOM-540). Either way, a ticket that is already in the sector menu or in the
+ * attendant. With the scope "waiting" any waiting ticket goes to the robot,
+ * and the accept of an attendant takes it from the robot (KOM-622). With the
+ * scope "all" any waiting or open ticket goes to the robot (KOM-539), and a
+ * ticket an attendant handed to the robot stays with it under any scope
+ * (KOM-540). Either way, a ticket that is already in the sector menu or in the
  * general triage stays there: that is where it goes when the robot fails, and
  * the answer of the client to the menu must reach the menu, not the robot
  * again.
@@ -193,9 +200,11 @@ export const shouldExternalBotHandle = (input: HandleInput): boolean => {
     !input.externalBot && (!!input.chatbot || !!input.generalTriageStartedAt);
   if (inMenu) return false;
   const handedOver = !!input.externalBot && !!input.handover;
-  if (handedOver || readExternalBotScope(input.scope) === "all") {
+  const scope = readExternalBotScope(input.scope);
+  if (handedOver || scope === "all") {
     return input.status === "pending" || input.status === "open";
   }
+  if (scope === "waiting") return input.status === "pending";
   return input.status === "pending" && !input.queueId && !input.userId;
 };
 
