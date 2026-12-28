@@ -174,6 +174,11 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 - Mensagem apagada para todos no celular continuava aparecendo no SuperChat quando a conversa já estava finalizada.
   O aviso de exclusão só era aplicado a conversas em andamento. Agora a mensagem guardada no histórico também é
   marcada como apagada, sem reabrir a conversa nem notificar ninguém.
+- **Robô externo em canal com uma fila só** (RF-037): nesse canal, o atendimento novo já nascia dentro da fila, e o
+  robô, que só recebe atendimento sem fila, nunca recebia mensagem. Com o robô ligado, o atendimento novo do cliente
+  começa sem fila; o robô o recebe e encaminha ao setor no fim da triagem. Sem robô, e para grupos, mensagens enviadas
+  pela empresa e contatos com o robô desligado, nada muda. Atendimentos que já estavam na fila continuam lá até serem
+  fechados. Sem migração.
 - Aceitar um atendimento podia levar quase um minuto quando o WhatsApp da conexão estava aguardando o QR code ou
   reconectando, e nesse tempo os outros aceites, transferências e finalizações esperavam na fila. A confirmação de
   leitura agora é enviada à parte, sem segurar o atendimento.

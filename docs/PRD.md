@@ -1251,7 +1251,8 @@ mesma especificação, parte B.
 
 **Regras importantes (confirmadas em 03/12/2026, prioridade do responsável):**
 - O robô é configurado por canal (endereço `https` e chave gerada pelo SuperChat) e entra no lugar do menu de setores
-  quando o atendimento não tem setor, não tem atendente e não é de grupo.
+  quando o atendimento não tem setor, não tem atendente e não é de grupo. Num canal com uma fila só, o atendimento
+  novo do cliente começa sem fila quando o robô está ligado, para o robô recebê-lo (correção de 18/12/2026, KOM-538).
 - Para testes, o canal pode pôr o robô em todos os atendimentos (KOM-539, pedido de 18/12/2026): com **Todos,
   inclusive em atendimento**, toda mensagem de cliente em atendimento aguardando ou em atendimento vai para o robô,
   mesmo com setor ou atendente. **Só os novos, sem setor** continua o padrão. Depois dos testes, a ideia é o robô

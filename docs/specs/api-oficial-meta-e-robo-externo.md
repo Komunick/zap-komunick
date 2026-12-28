@@ -100,6 +100,10 @@ externo e o atendimento:
 - não tem atendente;
 - não é de grupo.
 
+Num canal com uma fila só, o SuperChat põe o atendimento novo direto nessa fila. Com o robô ligado, isso não
+acontece: o atendimento novo do cliente começa sem fila, para o robô recebê-lo, e vai para a fila quando o robô
+encaminha ou, se o robô não responder, pelo menu de hoje (correção de 18/12/2026, KOM-538).
+
 Nesse caso, o robô entra no lugar do menu de setores e da triagem geral. O atendimento fica aguardando, com a marca
 "Com o robô". Só o administrador o vê, como acontece hoje com quem está no menu, e o relógio da triagem geral não
 corre.
