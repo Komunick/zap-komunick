@@ -229,6 +229,73 @@ describe("shouldExternalBotHandle", () => {
       expect(shouldExternalBotHandle({ ...base, scope: null })).toBe(true);
     });
   });
+
+  describe("with the scope waiting (KOM-622)", () => {
+    const waiting = { ...base, scope: "waiting" };
+
+    it("takes every waiting ticket, with or without sector or attendant", () => {
+      expect(shouldExternalBotHandle(waiting)).toBe(true);
+      expect(shouldExternalBotHandle({ ...waiting, queueId: 2 })).toBe(true);
+      expect(shouldExternalBotHandle({ ...waiting, userId: 6 })).toBe(true);
+      expect(
+        shouldExternalBotHandle({ ...waiting, queueId: 2, userId: 6 })
+      ).toBe(true);
+      expect(
+        shouldExternalBotHandle({ ...waiting, externalBot: true, queueId: 2 })
+      ).toBe(true);
+    });
+
+    it("stops when an attendant accepts the ticket", () => {
+      expect(
+        shouldExternalBotHandle({
+          ...waiting,
+          status: "open",
+          queueId: 2,
+          userId: 6
+        })
+      ).toBe(false);
+      expect(
+        shouldExternalBotHandle({
+          ...waiting,
+          status: "open",
+          queueId: 2,
+          userId: 6,
+          externalBot: true
+        })
+      ).toBe(false);
+      expect(shouldExternalBotHandle({ ...waiting, status: "open" })).toBe(
+        false
+      );
+    });
+
+    it("still leaves closed tickets, groups and the sector menu alone", () => {
+      expect(shouldExternalBotHandle({ ...waiting, status: "closed" })).toBe(
+        false
+      );
+      expect(shouldExternalBotHandle({ ...waiting, status: "paused" })).toBe(
+        false
+      );
+      expect(shouldExternalBotHandle({ ...waiting, isGroup: true })).toBe(
+        false
+      );
+      expect(shouldExternalBotHandle({ ...waiting, fromMe: true })).toBe(false);
+      expect(shouldExternalBotHandle({ ...waiting, disableBot: true })).toBe(
+        false
+      );
+      expect(shouldExternalBotHandle({ ...waiting, botActive: false })).toBe(
+        false
+      );
+      expect(
+        shouldExternalBotHandle({ ...waiting, queueId: 2, chatbot: true })
+      ).toBe(false);
+      expect(
+        shouldExternalBotHandle({
+          ...waiting,
+          generalTriageStartedAt: new Date("2026-12-28T12:00:00Z")
+        })
+      ).toBe(false);
+    });
+  });
 });
 
 describe("ticket handed over by the attendant (KOM-540)", () => {
@@ -247,6 +314,7 @@ describe("ticket handed over by the attendant (KOM-540)", () => {
   it("stays with the robot under any scope, even after the accept", () => {
     expect(shouldExternalBotHandle(handed)).toBe(true);
     expect(shouldExternalBotHandle({ ...handed, scope: "new" })).toBe(true);
+    expect(shouldExternalBotHandle({ ...handed, scope: "waiting" })).toBe(true);
     expect(shouldExternalBotHandle({ ...handed, status: "pending" })).toBe(
       true
     );
@@ -298,16 +366,19 @@ describe("ticket handed over by the attendant (KOM-540)", () => {
   });
 });
 
-describe("robot scope (KOM-539)", () => {
-  it("reads new for anything that is not all", () => {
+describe("robot scope (KOM-539, KOM-622)", () => {
+  it("reads new for anything that is not a known scope", () => {
     expect(readExternalBotScope("all")).toBe("all");
+    expect(readExternalBotScope("waiting")).toBe("waiting");
     expect(readExternalBotScope("new")).toBe("new");
     expect(readExternalBotScope(null)).toBe("new");
     expect(readExternalBotScope("ALL")).toBe("new");
+    expect(readExternalBotScope("Waiting")).toBe("new");
   });
 
   it("accepts only the known scopes from the screen", () => {
     expect(normalizeExternalBotScope("all")).toBe("all");
+    expect(normalizeExternalBotScope("waiting")).toBe("waiting");
     expect(normalizeExternalBotScope("new")).toBe("new");
     expect(errorCode(() => normalizeExternalBotScope("everyone"))).toBe(
       "400 ERR_EXTERNAL_BOT_SCOPE"

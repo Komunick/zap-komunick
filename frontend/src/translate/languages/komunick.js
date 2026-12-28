@@ -5456,9 +5456,12 @@ const externalBotMessages = {
       robot: "Robô",
       scope: "Quais atendimentos o robô atende",
       scopeNew: "Só os novos, sem setor",
+      scopeWaiting: "Todos os que aguardam, até alguém aceitar",
       scopeAll: "Todos, inclusive em atendimento",
       scopeNewHelp:
         "O robô só pega quem escreve e ainda não tem setor nem atendente.",
+      scopeWaitingHelp:
+        "O robô responde todo cliente que aguarda, com ou sem setor. Quando um atendente aceita a conversa, o robô para.",
       scopeAllHelp:
         "O robô responde toda mensagem de cliente, aguardando ou em atendimento, mesmo com setor ou atendente. Use para testes.",
       scopeSaved: "Atendimentos do robô salvos."
