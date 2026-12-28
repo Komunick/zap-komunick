@@ -17,11 +17,8 @@ import Switch from "@material-ui/core/Switch";
 import NewTicketModal from "../NewTicketModal";
 import TicketsList from "../TicketsListCustom";
 import TabPanel from "../TabPanel";
-import {
-  EMPTY_FILTERS,
-  TicketsFilterButton,
-  withRobotView
-} from "../TicketsFilters";
+import { EMPTY_FILTERS, TicketsFilterButton } from "../TicketsFilters";
+import { withRobotView } from "../../helpers/ticketFilters";
 import { openView, openViewTab } from "../../helpers/ticketViews";
 import {
   BulkBar,
