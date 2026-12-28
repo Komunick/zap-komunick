@@ -249,7 +249,7 @@ export const notifyExternalBot = async (
     }));
   // the niche and the data of the company go in every event (RF-044)
   const company = await Company.findByPk(ticket.companyId, {
-    attributes: ["id", "name", "robotProfile"]
+    attributes: ["id", "name", "robotProfile", "robotFlow"]
   });
   const event = buildExternalBotEvent({
     evento,
@@ -259,7 +259,8 @@ export const notifyExternalBot = async (
     company: {
       id: ticket.companyId,
       name: company?.name || "",
-      robotProfile: company?.robotProfile
+      robotProfile: company?.robotProfile,
+      robotFlow: company?.robotFlow
     },
     queues: (whatsapp.queues || []).map(queue => ({
       id: queue.id,
