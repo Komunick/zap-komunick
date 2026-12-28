@@ -41,6 +41,7 @@ import AboutModal from "../components/AboutModal";
 import WelcomeBetaDialog from "../components/WelcomeBetaDialog";
 import FeatureTour from "../components/FeatureTour";
 import UpdateNotice from "../components/UpdateNotice";
+import WhatsappConnectionNotice from "../components/WhatsappConnectionNotice";
 import useAppUpdate from "../hooks/useAppUpdate";
 import { FEATURE_TOUR_EVENT } from "../helpers/featureTour";
 import BrandLogo from "../components/BrandLogo";
@@ -691,6 +692,8 @@ const LoggedInLayout = ({ children, themeToggle }) => {
   // Zap Komunick: a newer SuperChat than the one on screen was published
   // (RF-032).
   const updateAvailable = useAppUpdate();
+  // Zap Komunick: a WhatsApp connection of the company is out (RF-045).
+  const [whatsappNoticeShown, setWhatsappNoticeShown] = useState(false);
   const focoDesktop = layoutMode === "foco" && drawerVariant !== "temporary";
   const painelDesktop =
     layoutMode === "painel" && drawerVariant !== "temporary";
@@ -1230,6 +1233,18 @@ const LoggedInLayout = ({ children, themeToggle }) => {
             </Tooltip>
           )}
 
+          {/* Zap Komunick: a WhatsApp connection dropped (RF-045). Its message
+              waits for the announcements, one dialog at a time. */}
+          {user?.id && (
+            <WhatsappConnectionNotice
+              key={`${user.companyId}:${user.id}`}
+              user={user}
+              enabled={popupsSettled}
+              hidden={tourActive}
+              onShownChange={setWhatsappNoticeShown}
+            />
+          )}
+
           {/* Zap Komunick: a newer SuperChat was published (RF-032) */}
           <UpdateNotice available={updateAvailable} hidden={tourActive} />
 
@@ -1237,10 +1252,13 @@ const LoggedInLayout = ({ children, themeToggle }) => {
 
           <PhoneCall />
 
-          {/* On a phone the bar is already full: while "Atualizar" is there,
-              it takes the place of the volume control, so the account at the
-              end of the bar is not pushed off the screen. */}
-          {(greaterThenSm || !updateAvailable || tourActive) && (
+          {/* On a phone the bar is already full: while "Atualizar" or the
+              WhatsApp notice is there, it takes the place of the volume
+              control, so the account at the end of the bar is not pushed off
+              the screen. */}
+          {(greaterThenSm ||
+            (!updateAvailable && !whatsappNoticeShown) ||
+            tourActive) && (
             <NotificationsVolume setVolume={setVolume} volume={volume} />
           )}
 
