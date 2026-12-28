@@ -21,5 +21,24 @@ Publicar uma versão nova do SuperChat não atualiza o proxy. Nas VMs preparadas
 publicação copia o arquivo de `/opt/zap-komunick/bin/whatsapp-connect-proxy.cjs`. Troque essa cópia para que a próxima
 publicação da homologação use a lista nova. A produção recebe o mesmo arquivo na promoção seguinte.
 
+## Liberar o endereço do robô externo
+
+O envio de eventos ao robô externo (RF-037) também sai por este proxy. O proxy só aceita o robô que estiver na lista
+`SUPERCHAT_WA_PROXY_ROBOT_HOSTS`: nomes exatos, separados por vírgula, no máximo 8. Subdomínio, IP, porta diferente de
+443 e nome sem domínio são recusados, e uma lista com um item errado impede o proxy de subir. O nome precisa resolver
+para um IPv4 público. Com a lista vazia, nenhum robô é alcançado.
+
+Nas VMs preparadas por `deploy/vm/instalar.sh`, a lista é por ambiente:
+
+1. Atualize o operador com a versão que traz a lista: rode `deploy/vm/instalar.sh` de novo, ou copie
+   `deploy/arm04/whatsapp-connect-proxy.cjs` e `deploy/vm/override.egress.yaml` para `/opt/zap-komunick/bin/`.
+2. No `.env` do ambiente (`/opt/zap-komunick/superchatdev/current/.env` na homologação), acrescente
+   `ZK_ROBOT_HOSTS=robo.exemplo.com`. A linha passa para as próximas publicações junto com o resto do `.env`.
+3. Publique o ambiente ou recrie o `whatsapp-proxy` e o `backend` dele.
+4. Teste um robô liberado e um endereço fora da lista. O log do backend registra a falha em
+   "External robot did not acknowledge the event", com o código do erro.
+
+Na produção, o mesmo passo só vale com autorização de quem responde por ela.
+
 Para reverter, restaure o override anterior, recrie o backend de produção com o Compose original
 e remova o contêiner do proxy e sua rede exclusiva. Preserve os volumes e o banco do ambiente.

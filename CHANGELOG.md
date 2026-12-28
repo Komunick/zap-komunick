@@ -178,6 +178,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- **Robô externo onde o SuperChat só sai pelo proxy** (RF-037, KOM-624): nos ambientes publicados o backend não tem
+  rota para a internet, só o proxy de saída do WhatsApp. O envio de eventos ao robô ia direto, falhava nas três
+  tentativas e o cliente recebia o menu de setores cerca de 37 segundos depois. Com `SUPERCHAT_WHATSAPP_PROXY_URL`
+  definida, o evento agora sai pelo proxy. O proxy libera o robô por nome exato, na variável
+  `SUPERCHAT_WA_PROXY_ROBOT_HOSTS`, e continua recusando endereço interno. Sem proxy, nada muda. **Operação:** cada
+  ambiente precisa da linha `ZK_ROBOT_HOSTS` no `.env` e do proxy e do override novos no servidor. O passo está em
+  `deploy/arm04/README.md`.
 - Mensagem apagada para todos no celular continuava aparecendo no SuperChat quando a conversa já estava finalizada.
   O aviso de exclusão só era aplicado a conversas em andamento. Agora a mensagem guardada no histórico também é
   marcada como apagada, sem reabrir a conversa nem notificar ninguém.

@@ -25,6 +25,8 @@ services:
     environment:
       SUPERCHAT_WA_PROXY_BIND: ${ZK_PROXY_INTERNAL_IP:?}
       SUPERCHAT_WA_PROXY_CLIENT: ${ZK_BACKEND_INTERNAL_IP:?}
+      # Robo externo: nomes exatos, separados por virgula. Vazio nao libera nenhum.
+      SUPERCHAT_WA_PROXY_ROBOT_HOSTS: ${ZK_ROBOT_HOSTS:-}
     volumes:
       - type: bind
         source: ./whatsapp-connect-proxy.cjs
