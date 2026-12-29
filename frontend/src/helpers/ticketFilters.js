@@ -22,8 +22,10 @@ export const countFilters = filters =>
   (filters.wallet ? 1 : 0);
 
 // Zap Komunick (KOM-630): the view decides who holds the tickets it lists,
-// "only" for "Com o robô" and "exclude" for "Aguardando". It is not a filter
-// of the panel, so it does not count in the badge.
+// "only" for "Com o robô". "Aguardando" asks for no view since KOM-635 and
+// lists the tickets of the robot too; "exclude" stays for a list that must
+// leave them out. It is not a filter of the panel, so it does not count in
+// the badge.
 export const withRobotView = (filters, robot) => ({
   ...(filters || EMPTY_FILTERS),
   robot
