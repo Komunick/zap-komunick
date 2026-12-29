@@ -6089,7 +6089,7 @@ export const robotFlowMessages = {
       mainMenu: "Menu principal",
       mainMenuHelp:
         'Até {{max}} assuntos. O robô acrescenta sozinho "Endereço e horário" e "Falar com a equipe".',
-      optionsCount: "{{count}} opções",
+      optionsCount: "Opções: {{count}}",
       optionsHelp:
         'Opções do assunto, até {{max}}. O robô acrescenta "Outro assunto" e "Voltar ao menu".',
       subjectQuestion: "Texto do menu do assunto",
@@ -6221,7 +6221,7 @@ export const robotFlowMessages = {
       mainMenu: "Main menu",
       mainMenuHelp:
         'Up to {{max}} subjects. The robot adds "Address and hours" and "Talk to the team" by itself.',
-      optionsCount: "{{count}} options",
+      optionsCount: "Options: {{count}}",
       optionsHelp:
         'Options of the subject, up to {{max}}. The robot adds "Another subject" and "Back to the menu".',
       subjectQuestion: "Text of the subject menu",
@@ -6353,7 +6353,7 @@ export const robotFlowMessages = {
       mainMenu: "Menú principal",
       mainMenuHelp:
         'Hasta {{max}} asuntos. El robot agrega por su cuenta "Dirección y horario" y "Hablar con el equipo".',
-      optionsCount: "{{count}} opciones",
+      optionsCount: "Opciones: {{count}}",
       optionsHelp:
         'Opciones del asunto, hasta {{max}}. El robot agrega "Otro asunto" y "Volver al menú".',
       subjectQuestion: "Texto del menú del asunto",

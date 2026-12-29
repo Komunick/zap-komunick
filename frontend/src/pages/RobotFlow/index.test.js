@@ -152,6 +152,17 @@ describe("RobotFlow", () => {
     );
   });
 
+  it("gives the ink of the theme to the texts out of a card", async () => {
+    api.get.mockResolvedValue(answer());
+    open();
+    expect(await screen.findByText("robotFlow.mainMenu")).toHaveClass(
+      "MuiTypography-colorTextPrimary"
+    );
+    expect(screen.getByText("robotFlow.intro")).toHaveClass(
+      "MuiTypography-colorTextSecondary"
+    );
+  });
+
   it("offers the OpenAI key of the robot, apart from the audio one", async () => {
     api.get.mockResolvedValue(answer());
     open();
