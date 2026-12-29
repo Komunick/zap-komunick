@@ -1,4 +1,5 @@
-import { addDays, addMonths, addWeeks, addYears } from "date-fns";
+import { DateTime } from "luxon";
+import { possibleInstants, scheduleZone } from "./ScheduleCalendar";
 
 // Zap Komunick: recurring scheduled messages (docs/PRD.md, RF-006)
 
@@ -12,15 +13,12 @@ export const SCHEDULE_RECURRENCES = [
 
 export type ScheduleRecurrence = (typeof SCHEDULE_RECURRENCES)[number];
 
-const adders: Record<
-  Exclude<ScheduleRecurrence, "none">,
-  (date: Date, amount: number) => Date
-> = {
-  daily: addDays,
-  weekly: addWeeks,
-  monthly: addMonths,
-  yearly: addYears
-};
+const units = {
+  daily: "days",
+  weekly: "weeks",
+  monthly: "months",
+  yearly: "years"
+} as const;
 
 // enough for decades of daily messages; protects against bad data
 const MAX_STEPS = 50000;
@@ -40,23 +38,32 @@ export function nextOccurrence(
   anchor: Date,
   recurrence: string,
   after: Date,
-  endAt?: Date | null
+  endAt?: Date | null,
+  timezone?: string | null
 ): Date | null {
   if (!isValidRecurrence(recurrence) || recurrence === "none") {
     return null;
   }
 
-  const add = adders[recurrence];
-
-  for (let step = 1; step <= MAX_STEPS; step += 1) {
-    const candidate = add(anchor, step);
-    if (candidate.getTime() > after.getTime()) {
-      if (endAt && candidate.getTime() > endAt.getTime()) {
-        return null;
-      }
-      return candidate;
+  const unit = units[recurrence];
+  const zone = scheduleZone(timezone);
+  const first = DateTime.fromJSDate(anchor, { zone });
+  const elapsed = DateTime.fromJSDate(after, { zone })
+    .diff(first, unit)
+    .get(unit);
+  // Advance by local calendar units from the original day, never by 24h.
+  // Skip a spring gap, choose the first instant of an autumn fold once.
+  for (
+    let step = Math.max(1, Math.floor(elapsed));
+    step <= MAX_STEPS;
+    step += 1
+  ) {
+    const local = first.plus({ [unit]: step });
+    if (local.hour !== first.hour || local.minute !== first.minute) continue;
+    const candidate = possibleInstants(local)[0].toJSDate();
+    if (candidate > after) {
+      return endAt && candidate > endAt ? null : candidate;
     }
   }
-
   return null;
 }

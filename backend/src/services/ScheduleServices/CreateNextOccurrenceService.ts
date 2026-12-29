@@ -1,8 +1,9 @@
+import sequelize from "../../database";
 import { getIO } from "../../libs/socket";
 import Contact from "../../models/Contact";
 import Schedule from "../../models/Schedule";
 import { nextOccurrence } from "../../helpers/ScheduleRecurrence";
-import { nextBusinessDay } from "../../helpers/BusinessDays";
+import { businessDayInZone } from "../../helpers/ScheduleCalendar";
 
 // Zap Komunick: creates the next send of a recurring schedule after the current
 // one was processed (docs/PRD.md, RF-006)
@@ -14,45 +15,67 @@ const CreateNextOccurrenceService = async (
     return null;
   }
 
-  const anchor = new Date(schedule.recurrenceAnchorAt || schedule.sendAt);
-  const after = new Date(
-    Math.max(now.getTime(), new Date(schedule.sendAt).getTime())
-  );
+  // Consume the durable flag in the same transaction that inserts the next
+  // occurrence. A rollback leaves it set for the next monitor tick.
+  const next = await sequelize.transaction(async transaction => {
+    const [reserved] = await Schedule.update(
+      { recurrencePending: false },
+      {
+        where: {
+          id: schedule.id,
+          companyId: schedule.companyId,
+          recurrencePending: true
+        },
+        transaction
+      }
+    );
+    if (!reserved) return null;
+    const anchor = new Date(schedule.recurrenceAnchorAt || schedule.sendAt);
+    const after = new Date(
+      Math.max(now.getTime(), new Date(schedule.sendAt).getTime())
+    );
 
-  const sendAt = nextOccurrence(
-    anchor,
-    schedule.recurrence,
-    after,
-    schedule.recurrenceEndAt ? new Date(schedule.recurrenceEndAt) : null
-  );
+    const sendAt = nextOccurrence(
+      anchor,
+      schedule.recurrence,
+      after,
+      schedule.recurrenceEndAt ? new Date(schedule.recurrenceEndAt) : null,
+      schedule.timezone
+    );
 
-  if (!sendAt) {
-    return null;
-  }
+    if (!sendAt) {
+      return null;
+    }
 
-  // Zap Komunick: business days (docs/PRD.md, RF-008)
-  const finalSendAt = schedule.businessDaysOnly
-    ? nextBusinessDay(sendAt)
-    : sendAt;
+    // Zap Komunick: business days (docs/PRD.md, RF-008)
+    const finalSendAt = schedule.businessDaysOnly
+      ? businessDayInZone(sendAt, schedule.timezone)
+      : sendAt;
 
-  const next = await Schedule.create({
-    body: schedule.body,
-    sendAt: finalSendAt,
-    contactId: schedule.contactId,
-    ticketId: schedule.ticketId,
-    queueId: schedule.queueId,
-    routingMode: schedule.routingMode,
-    companyId: schedule.companyId,
-    userId: schedule.userId,
-    saveMessage: schedule.saveMessage,
-    status: "PENDENTE",
-    recurrence: schedule.recurrence,
-    recurrenceEndAt: schedule.recurrenceEndAt,
-    recurrenceAnchorAt: anchor,
-    mediaPath: schedule.mediaPath,
-    mediaName: schedule.mediaName,
-    businessDaysOnly: schedule.businessDaysOnly
+    return Schedule.create(
+      {
+        body: schedule.body,
+        sendAt: finalSendAt,
+        timezone: schedule.timezone,
+        contactId: schedule.contactId,
+        ticketId: schedule.ticketId,
+        queueId: schedule.queueId,
+        routingMode: schedule.routingMode,
+        companyId: schedule.companyId,
+        userId: schedule.userId,
+        saveMessage: schedule.saveMessage,
+        status: "PENDENTE",
+        recurrence: schedule.recurrence,
+        recurrenceEndAt: schedule.recurrenceEndAt,
+        recurrenceAnchorAt: anchor,
+        mediaPath: schedule.mediaPath,
+        mediaName: schedule.mediaName,
+        businessDaysOnly: schedule.businessDaysOnly
+      },
+      { transaction }
+    );
   });
+  if (!next) return null;
 
   await next.reload({ include: [{ model: Contact, as: "contact" }] });
 

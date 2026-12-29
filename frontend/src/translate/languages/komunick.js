@@ -683,6 +683,14 @@ const pt = {
     }
   },
   scheduleExtras: {
+    retry: "Reagendar uma vez",
+    retryHelp:
+      "Escolha uma data futura. Só esta ocorrência será reagendada. A série, se houver, seguirá separadamente.",
+    verifyDelivery:
+      "Confira o histórico da conversa antes de enviar outra mensagem. O envio pode ter sido parcial ou ainda estar em processamento.",
+    discardFailed: "Continuar sem anexo",
+    uploadFailed:
+      "O anexo não foi enviado. Selecione o arquivo novamente ou continue sem anexo.",
     contacts: "Contatos",
     queueHelper: "Selecione a fila que deve enviar a mensagem.",
     queueUnavailable: "Fila indisponível",
@@ -714,6 +722,12 @@ const pt = {
       "A fila selecionada não tem um canal de WhatsApp conectado.",
     ERR_QUEUE_NOT_LINKED_TO_WHATSAPP:
       "O canal de WhatsApp não está vinculado à fila selecionada.",
+    ERR_SCHEDULE_CHANGED:
+      "O estado do envio mudou ou não permite essa ação. Reabra o agendamento e confira o histórico.",
+    ERR_SCHEDULE_FUTURE: "Escolha uma data e hora futuras.",
+    ERR_SCHEDULE_TIMEZONE: "Selecione um fuso horário válido.",
+    ERR_SCHEDULE_TIME:
+      "Escolha uma data e hora válidas. Evite horários repetidos ou inexistentes na mudança de horário.",
     ERR_SCHEDULE_QUEUE_REQUIRED: "Selecione uma fila para agendar a mensagem.",
     ERR_SCHEDULE_TICKET_CONTEXT:
       "Não foi possível confirmar o contato ou a fila deste atendimento.",
@@ -1436,6 +1450,14 @@ const en = {
     }
   },
   scheduleExtras: {
+    retry: "Reschedule once",
+    retryHelp:
+      "Choose a future time for this occurrence. An existing series continues separately.",
+    verifyDelivery:
+      "Check the chat before sending again. Delivery may be partial or still in progress.",
+    discardFailed: "Continue without attachment",
+    uploadFailed:
+      "Upload failed. Select the file again or continue without it.",
     contacts: "Contacts",
     queueHelper: "Choose the queue that should send the message.",
     queueUnavailable: "Queue unavailable",
@@ -1467,6 +1489,12 @@ const en = {
       "The selected queue has no connected WhatsApp channel.",
     ERR_QUEUE_NOT_LINKED_TO_WHATSAPP:
       "The WhatsApp channel is not linked to the selected queue.",
+    ERR_SCHEDULE_CHANGED:
+      "Delivery changed or the action is unavailable. Open the schedule again and check the chat.",
+    ERR_SCHEDULE_FUTURE: "Select a future date and time.",
+    ERR_SCHEDULE_TIMEZONE: "Select a valid time zone.",
+    ERR_SCHEDULE_TIME:
+      "Choose a valid date and time outside skipped or repeated hours.",
     ERR_SCHEDULE_QUEUE_REQUIRED: "Choose a queue to schedule the message.",
     ERR_SCHEDULE_TICKET_CONTEXT:
       "The contact or queue for this ticket could not be verified.",
@@ -2197,6 +2225,14 @@ const es = {
     }
   },
   scheduleExtras: {
+    retry: "Reprogramar una vez",
+    retryHelp:
+      "Elija una fecha futura. Solo se reprogramará esta ocurrencia. La serie continuará por separado.",
+    verifyDelivery:
+      "Revise la conversación antes de reenviar. El envío puede ser parcial o seguir en proceso.",
+    discardFailed: "Continuar sin archivo",
+    uploadFailed:
+      "No se pudo subir el archivo. Selecciónelo de nuevo o continúe sin él.",
     contacts: "Contactos",
     queueHelper: "Selecciona la cola que debe enviar el mensaje.",
     queueUnavailable: "Cola no disponible",
@@ -2228,6 +2264,12 @@ const es = {
       "La cola seleccionada no tiene un canal de WhatsApp conectado.",
     ERR_QUEUE_NOT_LINKED_TO_WHATSAPP:
       "El canal de WhatsApp no está vinculado a la cola seleccionada.",
+    ERR_SCHEDULE_CHANGED:
+      "El envío cambió o no admite esta acción. Abra la programación y revise la conversación.",
+    ERR_SCHEDULE_FUTURE: "Elija una fecha y hora futuras.",
+    ERR_SCHEDULE_TIMEZONE: "Seleccione una zona horaria válida.",
+    ERR_SCHEDULE_TIME:
+      "Elija una fecha y hora válidas, fuera de las horas omitidas o repetidas.",
     ERR_SCHEDULE_QUEUE_REQUIRED:
       "Selecciona una cola para programar el mensaje.",
     ERR_SCHEDULE_TICKET_CONTEXT:

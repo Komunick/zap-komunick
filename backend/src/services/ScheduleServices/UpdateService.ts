@@ -1,5 +1,6 @@
 import * as Yup from "yup";
 
+import { scheduleInstant } from "../../helpers/ScheduleCalendar";
 import AppError from "../../errors/AppError";
 import Contact from "../../models/Contact";
 import Schedule from "../../models/Schedule";
@@ -10,6 +11,7 @@ import {
   resolveStandaloneScheduleQueue,
   resolveTicketScheduleRoute
 } from "./AuthorizeScheduleRouteService";
+import { pendingVersion } from "./ScheduleDelivery";
 import ShowService from "./ShowService";
 import {
   effectiveSendAt as businessSendAt,
@@ -20,8 +22,10 @@ import {
 interface ScheduleData {
   id?: number;
   body?: string;
-  sendAt?: Date;
-  sentAt?: Date;
+  sendAt?: Date | string;
+  timezone?: string;
+  saveMessage?: boolean;
+  reschedule?: boolean;
   contactId?: number | string | null;
   companyId?: number;
   ticketId?: number | string | null;
@@ -56,11 +60,21 @@ const UpdateUserService = async ({
     throw new AppError("Não é possível alterar registros de outra empresa");
   }
 
+  const retry = scheduleData.reschedule === true;
+  if (
+    schedule.sentAt ||
+    schedule.recurrencePending ||
+    (retry
+      ? schedule.status !== "ERRO" || schedule.deliveryStage !== "ready"
+      : !["AGENDADA", "PENDENTE"].includes(schedule.status))
+  ) {
+    throw new AppError("ERR_SCHEDULE_CHANGED", 409);
+  }
   const schema = Yup.object().shape({
     body: Yup.string().min(5)
   });
 
-  const { body, sendAt, sentAt, contactId, ticketId, queueId, userId } =
+  const { body, sendAt, saveMessage, contactId, ticketId, queueId, userId } =
     scheduleData;
 
   try {
@@ -146,13 +160,24 @@ const UpdateUserService = async ({
   }
 
   // Zap Komunick: recurrence (docs/PRD.md, RF-006)
-  const recurrence = scheduleData.recurrence ?? schedule.recurrence ?? "none";
+  // The original series already advanced after its failed attempt. Retrying
+  // this occurrence must not create a second recurring series.
+  const recurrence = retry
+    ? "none"
+    : (scheduleData.recurrence ?? schedule.recurrence ?? "none");
   const recurrenceEndAt =
     scheduleData.recurrenceEndAt !== undefined
       ? scheduleData.recurrenceEndAt
       : schedule.recurrenceEndAt;
-  const effectiveSendAt = sendAt || schedule.sendAt;
-  validateRecurrence(recurrence, effectiveSendAt, recurrenceEndAt);
+  const timezone = scheduleData.timezone ?? schedule.timezone ?? null;
+  const effectiveSendAt = scheduleInstant(sendAt ?? schedule.sendAt, timezone);
+  if (retry && (!sendAt || effectiveSendAt.getTime() <= Date.now()))
+    throw new AppError("ERR_SCHEDULE_FUTURE");
+  const endAt =
+    recurrence !== "none" && recurrenceEndAt
+      ? scheduleInstant(recurrenceEndAt, timezone, true)
+      : null;
+  validateRecurrence(recurrence, effectiveSendAt, endAt);
   // Zap Komunick: attachment and business days (docs/PRD.md, RF-008)
   const businessDaysOnly =
     scheduleData.businessDaysOnly ?? schedule.businessDaysOnly ?? false;
@@ -171,31 +196,50 @@ const UpdateUserService = async ({
   // other edits keep the original anchor (e.g. monthly on the 31st)
   const restartSeries =
     !schedule.recurrenceAnchorAt ||
+    timezone !== (schedule.timezone ?? null) ||
     recurrence !== (schedule.recurrence || "none") ||
     new Date(effectiveSendAt).getTime() !== new Date(schedule.sendAt).getTime();
 
-  await schedule.update({
-    body,
-    sendAt:
-      sendAt || businessDaysChanged
-        ? businessSendAt(effectiveSendAt, businessDaysOnly)
-        : undefined,
-    sentAt,
-    contactId: recipientId,
-    queueId: scheduleQueueId,
-    routingMode,
-    userId: ownerId,
-    recurrence,
-    recurrenceEndAt:
-      repeats && recurrenceEndAt ? new Date(recurrenceEndAt) : null,
-    recurrenceAnchorAt: repeats
-      ? restartSeries
-        ? effectiveSendAt
-        : schedule.recurrenceAnchorAt
-      : null,
-    businessDaysOnly,
-    ...mediaChanges
-  });
+  const nextSendAt =
+    sendAt || businessDaysChanged
+      ? businessSendAt(effectiveSendAt, businessDaysOnly, timezone)
+      : schedule.sendAt;
+  const changedDate = nextSendAt.getTime() !== schedule.sendAt.getTime();
+  if (changedDate && nextSendAt.getTime() <= Date.now())
+    throw new AppError("ERR_SCHEDULE_FUTURE");
+  const [changed] = await Schedule.update(
+    {
+      body,
+      timezone,
+      sendAt: nextSendAt,
+      ...(typeof saveMessage === "boolean" && { saveMessage }),
+      ...((retry || changedDate) && {
+        status: "PENDENTE",
+        deliveryStage: "ready" as const
+      }),
+      contactId: recipientId,
+      queueId: scheduleQueueId,
+      routingMode,
+      userId: ownerId,
+      recurrence,
+      recurrenceEndAt: endAt,
+      recurrenceAnchorAt: repeats
+        ? restartSeries
+          ? effectiveSendAt
+          : schedule.recurrenceAnchorAt
+        : null,
+      businessDaysOnly,
+      ...mediaChanges
+    },
+    {
+      where: {
+        ...pendingVersion(schedule),
+        recurrencePending: false,
+        ...(retry && { deliveryStage: "ready" })
+      }
+    }
+  );
+  if (!changed) throw new AppError("ERR_SCHEDULE_CHANGED", 409);
 
   await schedule.reload();
   return schedule;

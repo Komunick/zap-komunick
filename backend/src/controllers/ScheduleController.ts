@@ -41,6 +41,7 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
   const {
     body,
     sendAt,
+    timezone,
     contactId,
     ticketId,
     queueId,
@@ -61,6 +62,7 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
     const schedules = await CreateSchedulesService({
       body,
       sendAt,
+      timezone,
       contactId: ticketId ? contactId : undefined,
       contactIds: Array.isArray(contactIds) ? contactIds : [],
       tagId,
@@ -90,6 +92,7 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
   const schedule = await CreateService({
     body,
     sendAt,
+    timezone,
     contactId,
     ticketId,
     queueId,

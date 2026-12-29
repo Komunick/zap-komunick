@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -181,3 +182,161 @@ it("lets the server resolve the queue when editing a legacy ticket schedule", as
   );
   expect(api.put.mock.calls[0][1]).not.toHaveProperty("queueId");
 });
+
+async function composeWithFile() {
+  const modal = renderModal({
+    ticketId: 34,
+    ticketQueueId: fiscal.id,
+    ticketQueueName: fiscal.name,
+    contactId: contact.id,
+    contactName: contact.name
+  });
+  await screen.findByLabelText("Fila");
+  fireEvent.change(getBody(), { target: { value: "Segue o documento" } });
+  fireEvent.change(document.querySelector('input[type="file"]'), {
+    target: {
+      files: [new File(["pdf"], "boleto.pdf", { type: "application/pdf" })]
+    }
+  });
+  return {
+    ...modal,
+    submit: screen.getByRole("button", { name: "Adicionar" })
+  };
+}
+
+it("blocks both buttons and native submission until the upload is complete", async () => {
+  let finish;
+  api.post.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve;
+      })
+  );
+  const { submit, onClose } = await composeWithFile();
+  expect(submit).toBeDisabled();
+  await act(async () => {
+    fireEvent.submit(submit.form);
+  });
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
+  const file = {
+    mediaPath: "media-persistant/8/a/boleto.pdf",
+    mediaName: "boleto.pdf"
+  };
+  await act(async () => {
+    finish({ data: file });
+  });
+  await waitFor(() => expect(submit).toBeEnabled());
+  fireEvent.click(submit);
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(
+      "/schedules",
+      expect.objectContaining(file)
+    )
+  );
+});
+
+it("keeps a failed upload blocked until the user explicitly drops it or selects another file", async () => {
+  api.post.mockRejectedValueOnce(new Error("upload"));
+  const { submit } = await composeWithFile();
+  const discard = await screen.findByRole("button", {
+    name: "Continuar sem anexo"
+  });
+  expect(submit).toBeDisabled();
+  expect(getBody()).toHaveValue("Segue o documento");
+  fireEvent.click(discard);
+  expect(submit).toBeEnabled();
+});
+
+it("opens and saves the same civil time and calendar zone across browser zones", async () => {
+  api.get.mockResolvedValueOnce({
+    data: {
+      id: 23,
+      ticketId: 34,
+      queueId: fiscal.id,
+      contactId: contact.id,
+      contact,
+      timezone: "America/St_Johns",
+      body: "Documento teste",
+      sentAt: null,
+      status: "PENDENTE",
+      sendAt: "2027-01-11T13:30:00Z",
+      recurrence: "daily",
+      recurrenceEndAt: "2027-06-02T02:29:59.999Z"
+    }
+  });
+  renderModal({ scheduleId: 23 });
+  await screen.findByDisplayValue("Documento teste");
+  expect(document.querySelector('input[name="sendAt"]')).toHaveValue(
+    "2027-01-11T10:00"
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith(
+      "/schedules/23",
+      expect.objectContaining({
+        timezone: "America/St_Johns",
+        sendAt: "2027-01-11T10:00",
+        recurrenceEndAt: "2027-06-01"
+      })
+    )
+  );
+});
+
+function openFailed(deliveryStage) {
+  api.get.mockResolvedValueOnce({
+    data: {
+      id: 23,
+      ticketId: 34,
+      queueId: fiscal.id,
+      contactId: contact.id,
+      contact,
+      body: "Falha de teste",
+      sentAt: null,
+      status: "ERRO",
+      deliveryStage,
+      sendAt: "2027-01-11T13:30:00Z",
+      recurrence: "daily",
+      saveMessage: true
+    }
+  });
+  renderModal({ scheduleId: 23 });
+}
+it("offers an explicit one-off retry only before dispatch", async () => {
+  openFailed("ready");
+  const retry = await screen.findByRole("button", {
+    name: "Reagendar uma vez"
+  });
+  fireEvent.change(document.querySelector('input[name="sendAt"]'), {
+    target: { value: "2099-01-01T10:00" }
+  });
+  fireEvent.click(retry);
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith(
+      "/schedules/23",
+      expect.objectContaining({
+        reschedule: true,
+        saveMessage: true,
+        sendAt: "2099-01-01T10:00",
+        recurrence: "none"
+      })
+    )
+  );
+});
+it.each(["accepted", "partial", "sending", null])(
+  "does not repeat a %s delivery from the UI",
+  async stage => {
+    openFailed(stage);
+    await screen.findByDisplayValue("Falha de teste");
+    expect(
+      screen.queryByRole("button", { name: "Reagendar uma vez" })
+    ).toBeNull();
+    expect(
+      await screen.findByText(/Confira o histórico da conversa/)
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.submit(getBody().form);
+    });
+    expect(api.put).not.toHaveBeenCalled();
+  }
+);

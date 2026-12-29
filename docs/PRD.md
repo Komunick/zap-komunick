@@ -214,6 +214,12 @@ opcional. Inspiração: lembretes recorrentes do ZapContábil.
   29/02 vai para 28/02 fora dos anos bissextos.
 - Se um envio ficou para trás (sistema fora do ar), a série continua na próxima data futura, sem disparar os
   atrasados.
+- O primeiro horário, o fim da série e as repetições usam o fuso escolhido. O formulário pede outro horário
+  se o primeiro for inexistente ou ambíguo. A série pula uma hora inexistente e usa apenas a primeira ocorrência
+  de uma hora repetida.
+- A edição salva a opção de registrar a mensagem. Reagendar um erro é uma ação explícita, com nova data futura,
+  restrita a falhas comprovadamente anteriores ao envio. A tentativa é avulsa. Falhas parciais ou sem confirmação
+  do resultado exigem conferência do histórico para evitar duplicar uma mensagem.
 - A data final vale até o fim daquele dia e não pode ser antes do primeiro envio. Editar a data ou a repetição
   recomeça a série a partir do novo envio; editar só o texto mantém a série.
 - A próxima ocorrência conserva o vínculo com a fila ou atendimento escolhido no agendamento.
@@ -279,6 +285,8 @@ anexo e a opção de enviar só em dia útil. Inspiração: os agendamentos do Z
   cadastrado na empresa e ele estiver conectado.
 - Anexo: um arquivo por agendamento, enviado uma vez e guardado na pasta da empresa; vai junto com a mensagem para
   cada contato. O servidor só aceita anexo que esteja na pasta da própria empresa.
+- O formulário aguarda o fim do upload. Em falha, permite substituir ou remover o arquivo sem perder a edição.
+  Documento e foto mantêm o nome original separado da legenda. O áudio recebe o texto em mensagem complementar.
 - "Enviar só em dia útil": se a data cair em sábado, domingo ou feriado, o envio passa para o próximo dia útil, no mesmo
   horário. Feriados considerados: os nacionais (1/1, 21/4, 1/5, 7/9, 12/10, 2/11, 15/11, 20/11 a partir de 2024 e
   25/12) mais Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi. Feriados estaduais e municipais não

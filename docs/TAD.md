@@ -56,7 +56,15 @@ do upstream para facilitar a mesclagem de novas versões.
   `ERR_OUT_OF_ACCESS_HOURS` quando `canAccessNow` é falso; sessões de impersonação não são checadas.
 - Recorrência: `SendScheduledMessageService` chama `CreateNextOccurrenceService` após o envio ou a falha. A próxima
   data vem de `nextOccurrence(recurrenceAnchorAt, recurrence, max(agora, sendAt), recurrenceEndAt)` e, com
-  `businessDaysOnly`, passa por `nextBusinessDay`. A ocorrência copia os campos de roteamento.
+  `businessDaysOnly`, passa por `businessDayInZone`. A ocorrência copia os campos de roteamento e o fuso.
+- `Schedules.timezone` guarda a zona IANA. O cliente envia a hora civil e a zona. O servidor calcula o instante
+  com Luxon e mantém o calendário local para o dia útil e a série. Um instante legado com offset continua válido.
+  Um registro sem fuso usa o fuso do processo até ser atualizado.
+- `ReconcileSchedulesService` reconcilia o banco e o Bull pelo ID e horário da ocorrência. O worker reserva por
+  atualização condicional. `deliveryStage` separa falha antes do despacho, resultado incerto e aceitação.
+  `recurrencePending` mantém o avanço da série recuperável. A criação da próxima data e o consumo dessa indicação
+  ocorrem na mesma transação. As migrações `20261216120000` e `20261216120100` não presumem o resultado de
+  falhas anteriores à atualização. Ao reverter, interromper os workers antes de remover os marcadores.
 - Roteamento agendado: o job carrega a ocorrência atual pelo ID. `Schedules.queueId` identifica a fila escolhida
   e `routingMode` conserva a exigência de fila ou atendimento mesmo após a remoção de um vínculo. Antes do
   envio, o serviço confere a empresa, o contato e o canal conectado. `GetQueueWhatsApp` aplica a mesma seleção

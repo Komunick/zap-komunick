@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 
 import * as Yup from "yup";
 import { Formik, Form, Field } from "formik";
@@ -36,7 +36,32 @@ import {
   ScheduleRecipients
 } from "../ScheduleExtras";
 
-const ALL_TIMEZONES = timeZonesNames.map(tz => ({
+const browserZone = () =>
+  Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+const localFields = (instant, zone) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date(instant));
+  const get = type => parts.find(part => part.type === type).value;
+  return (
+    [get("year"), get("month"), get("day")].join("-") +
+    "T" +
+    get("hour") +
+    ":" +
+    get("minute")
+  );
+};
+
+const ALL_TIMEZONES = [
+  ...new Set([...timeZonesNames, browserZone(), "UTC"])
+].map(tz => ({
   value: tz,
   label: tz.replace(/_/g, " ")
 }));
@@ -118,10 +143,14 @@ const ScheduleModal = ({
   const [schedule, setSchedule] = useState(null);
   const [contacts, setContacts] = useState([]);
   const [queues, setQueues] = useState([]);
+  const [uploadBlocked, setUploadBlocked] = useState(false);
+  const uploadBlockedRef = useRef(false);
+  const blockUpload = value => {
+    uploadBlockedRef.current = value;
+    setUploadBlocked(value);
+  };
   const [loadFailed, setLoadFailed] = useState(false);
-  const [timezone, setTimezone] = useState(
-    Intl.DateTimeFormat().resolvedOptions().timeZone
-  );
+  const [timezone, setTimezone] = useState(browserZone);
 
   useEffect(() => {
     if (!open) return;
@@ -129,6 +158,7 @@ const ScheduleModal = ({
     let active = true;
     setSchedule(null);
     setLoadFailed(false);
+    blockUpload(false);
 
     const load = async () => {
       try {
@@ -159,6 +189,8 @@ const ScheduleModal = ({
         ) {
           contactOptions.push(data.contact);
         }
+        const zone = data?.timezone || browserZone();
+        setTimezone(zone);
         setContacts(contactOptions);
         setQueues(queueList);
         setSchedule({
@@ -172,10 +204,11 @@ const ScheduleModal = ({
             ? ((data ? data.queueId : ticketQueueId) ?? "")
             : (data?.queueId ?? defaultQueueId),
           ...(data && {
-            sendAt: moment(data.sendAt).format("YYYY-MM-DDTHH:mm"),
-            recurrence: data.recurrence || "none",
+            sendAt: localFields(data.sendAt, zone),
+            recurrence:
+              data.status === "ERRO" ? "none" : data.recurrence || "none",
             recurrenceEndAt: data.recurrenceEndAt
-              ? moment(data.recurrenceEndAt).format("YYYY-MM-DD")
+              ? localFields(data.recurrenceEndAt, zone).slice(0, 10)
               : ""
           })
         });
@@ -205,7 +238,7 @@ const ScheduleModal = ({
   const handleClose = () => {
     onClose();
     setSchedule(null);
-    setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    setTimezone(browserZone());
   };
 
   const ticketLinked =
@@ -214,72 +247,21 @@ const ScheduleModal = ({
   const queueRequired = schedule?.routingMode === "queue" || queues.length > 0;
   const findQueue = id => queues.find(queue => queue.id === id);
 
+  const failed = schedule?.status === "ERRO";
+  const canSubmit =
+    !scheduleId ||
+    (!schedule?.sentAt &&
+      !schedule?.recurrencePending &&
+      (failed
+        ? schedule.deliveryStage === "ready"
+        : ["PENDENTE", "AGENDADA"].includes(schedule?.status)));
   const handleSaveSchedule = async values => {
-    const [datePart, timePart] = values.sendAt.split("T");
-    const [year, month, day] = datePart.split("-");
-    const [hour, minute] = timePart.split(":");
-    const second = "00";
-
-    const formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false
-    });
-
-    const utcDate = new Date(
-      Date.UTC(
-        Number(year),
-        Number(month) - 1,
-        Number(day),
-        Number(hour),
-        Number(minute),
-        0
-      )
-    );
-
-    const tzParts = formatter.formatToParts(utcDate);
-    const get = type => tzParts.find(p => p.type === type)?.value || "00";
-    const tzYear = get("year");
-    const tzMonth = get("month");
-    const tzDay = get("day");
-    const tzHour = get("hour") === "24" ? "00" : get("hour");
-    const tzMinute = get("minute");
-
-    const tzDate = new Date(
-      Date.UTC(
-        Number(tzYear),
-        Number(tzMonth) - 1,
-        Number(tzDay),
-        Number(tzHour),
-        Number(tzMinute),
-        0
-      )
-    );
-
-    const offsetMs = tzDate.getTime() - utcDate.getTime();
-    const offsetMinutes = Math.round(offsetMs / 60000);
-    const offsetHours = Math.abs(Math.floor(offsetMinutes / 60))
-      .toString()
-      .padStart(2, "0");
-    const offsetMins = Math.abs(offsetMinutes % 60)
-      .toString()
-      .padStart(2, "0");
-    const offsetSign = offsetMinutes >= 0 ? "+" : "-";
-
-    const sendAtWithTimezone = `${year}-${month}-${day}T${hour}:${minute}:${second}${offsetSign}${offsetHours}:${offsetMins}`;
-
-    // Zap Komunick: recurrence (docs/PRD.md, RF-006); the end date counts
-    // until the end of that day
+    if (uploadBlockedRef.current || !canSubmit) return;
+    // The server resolves the civil time in the selected calendar zone.
     const recurrenceEndAt =
       values.recurrence !== "none" && values.recurrenceEndAt
-        ? `${values.recurrenceEndAt}T23:59:59${offsetSign}${offsetHours}:${offsetMins}`
+        ? values.recurrenceEndAt
         : null;
-
     const { contactId: recipientId, contactIds, tagId, queueId } = values;
     const recipients = ticketLinked
       ? { contactId: recipientId, ticketId: values.ticketId }
@@ -288,9 +270,11 @@ const ScheduleModal = ({
         : { contactIds, tagId: tagId || null };
     const scheduleData = {
       ...recipients,
+      ...(failed && { reschedule: true }),
       body: values.body,
       saveMessage: values.saveMessage,
-      sendAt: sendAtWithTimezone,
+      sendAt: values.sendAt,
+      timezone,
       recurrence: values.recurrence || "none",
       recurrenceEndAt,
       mediaPath: values.mediaPath,
@@ -341,6 +325,15 @@ const ScheduleModal = ({
           {({ touched, errors, isSubmitting, values, setFieldValue }) => (
             <Form>
               <DialogContent dividers>
+                {failed && (
+                  <p role="status">
+                    {i18n.t(
+                      canSubmit
+                        ? "scheduleExtras.retryHelp"
+                        : "scheduleExtras.verifyDelivery"
+                    )}
+                  </p>
+                )}
                 {/* Zap Komunick: a new schedule can go to several contacts or a tag */}
                 {ticketLinked ? (
                   <TextField
@@ -498,6 +491,7 @@ const ScheduleModal = ({
                     margin="dense"
                     label={i18n.t("recurrence.label")}
                     name="recurrence"
+                    disabled={failed}
                     fullWidth
                   >
                     {["none", "daily", "weekly", "monthly", "yearly"].map(
@@ -566,9 +560,10 @@ const ScheduleModal = ({
                   />
                 </div>
                 <ScheduleAttachment
+                  onBlockedChange={blockUpload}
                   mediaPath={values.mediaPath}
                   mediaName={values.mediaName}
-                  disabled={Boolean(schedule.sentAt)}
+                  disabled={!canSubmit || isSubmitting}
                   onChange={({ mediaPath, mediaName }) => {
                     setFieldValue("mediaPath", mediaPath);
                     setFieldValue("mediaName", mediaName);
@@ -584,11 +579,12 @@ const ScheduleModal = ({
                 >
                   {i18n.t("scheduleModal.buttons.cancel")}
                 </Button>
-                {(schedule.sentAt === null || schedule.sentAt === "") && (
+                {canSubmit && (
                   <Button
                     type="submit"
                     color="primary"
                     disabled={
+                      uploadBlocked ||
                       isSubmitting ||
                       (ticketLinked
                         ? !schedule.ticketId
@@ -598,9 +594,11 @@ const ScheduleModal = ({
                     variant="contained"
                     className={classes.btnWrapper}
                   >
-                    {scheduleId
-                      ? `${i18n.t("scheduleModal.buttons.okEdit")}`
-                      : `${i18n.t("scheduleModal.buttons.okAdd")}`}
+                    {failed
+                      ? i18n.t("scheduleExtras.retry")
+                      : scheduleId
+                        ? `${i18n.t("scheduleModal.buttons.okEdit")}`
+                        : `${i18n.t("scheduleModal.buttons.okAdd")}`}
                     {isSubmitting && (
                       <CircularProgress
                         size={24}

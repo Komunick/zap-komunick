@@ -4,15 +4,19 @@ import { getPublicPath } from "../../helpers/GetPublicPath";
 import GetQueueWhatsApp from "../../helpers/GetQueueWhatsApp";
 import { mustacheFormat } from "../../helpers/Mustache";
 import { isValidScheduleMediaPath } from "../../helpers/ScheduleTargets";
-import { SendMessage } from "../../helpers/SendMessage";
+import { DeliveryObserver, SendMessage } from "../../helpers/SendMessage";
 import Contact from "../../models/Contact";
 import Schedule from "../../models/Schedule";
 import Ticket from "../../models/Ticket";
 import User from "../../models/User";
 import Whatsapp from "../../models/Whatsapp";
-import { logger } from "../../utils/logger";
+import {
+  expireSchedule,
+  hasSeries,
+  pendingVersion,
+  resumeSeries
+} from "./ScheduleDelivery";
 import { getJidOf } from "../WbotServices/getJidOf";
-import CreateNextOccurrenceService from "./CreateNextOccurrenceService";
 
 async function getScheduledRoute(schedule: Schedule) {
   const { companyId, contactId, ticketId, queueId, routingMode } = schedule;
@@ -76,7 +80,11 @@ async function getScheduledRoute(schedule: Schedule) {
   return { whatsapp };
 }
 
-const SendScheduledMessageService = async (id: number): Promise<boolean> => {
+const SendScheduledMessageService = async (
+  id: number,
+  expectedAt?: number,
+  workerStartedAt?: number
+): Promise<boolean> => {
   const schedule = await Schedule.findByPk(id, {
     include: [
       { model: Contact, as: "contact" },
@@ -84,6 +92,12 @@ const SendScheduledMessageService = async (id: number): Promise<boolean> => {
     ]
   });
   if (!schedule || schedule.status !== "AGENDADA" || schedule.sentAt) {
+    return false;
+  }
+  if (expectedAt !== undefined && schedule.sendAt.getTime() !== expectedAt)
+    return false;
+  if (workerStartedAt && schedule.sendAt.getTime() < workerStartedAt) {
+    await expireSchedule(schedule, new Date());
     return false;
   }
   if (schedule.sendAt > new Date()) {
@@ -102,6 +116,29 @@ const SendScheduledMessageService = async (id: number): Promise<boolean> => {
     return false;
   }
 
+  const [claimed] = await Schedule.update(
+    { status: "ENVIANDO", deliveryStage: "ready" },
+    { where: pendingVersion(schedule) }
+  );
+  if (!claimed) return false;
+
+  const where = {
+    id,
+    companyId: schedule.companyId,
+    status: "ENVIANDO",
+    sendAt: schedule.sendAt,
+    sentAt: null
+  };
+  let stage: Schedule["deliveryStage"] = "ready";
+  const observe: DeliveryObserver = async next => {
+    // Preserve the partial marker if the audio was already accepted.
+    const deliveryStage =
+      stage === "partial" && next === "sending" ? "partial" : next;
+    const [changed] = await Schedule.update({ deliveryStage }, { where });
+    if (!changed) throw new AppError("ERR_SCHEDULE_CHANGED", 409);
+    stage = deliveryStage;
+  };
+
   try {
     const { companyId, contact, user, body, mediaPath, saveMessage } = schedule;
     if (
@@ -116,26 +153,37 @@ const SendScheduledMessageService = async (id: number): Promise<boolean> => {
       throw new AppError("ERR_INVALID_SCHEDULE_MEDIA");
     }
     const route = await getScheduledRoute(schedule);
-    await SendMessage(route.whatsapp, {
-      number: contact.isGroup ? getJidOf(contact) : contact.number,
-      body: mustacheFormat({ body, contact, currentUser: user }),
-      saveOnTicket: saveMessage && (route.queueId ?? true),
-      ...(mediaPath
-        ? { mediaPath: path.resolve(getPublicPath(), mediaPath) }
-        : {})
-    });
-    await schedule.update({ sentAt: new Date(), status: "ENVIADA" });
+    await SendMessage(
+      route.whatsapp,
+      {
+        number: contact.isGroup ? getJidOf(contact) : contact.number,
+        body: mustacheFormat({ body, contact, currentUser: user }),
+        saveOnTicket: saveMessage && (route.queueId ?? true),
+        ...(mediaPath
+          ? {
+              mediaPath: path.resolve(getPublicPath(), mediaPath),
+              mediaName: schedule.mediaName || path.basename(mediaPath)
+            }
+          : {})
+      },
+      observe
+    );
+    stage = "accepted";
     return true;
-  } catch (error) {
-    await schedule.update({ status: "ERRO" });
-    throw error;
   } finally {
-    await CreateNextOccurrenceService(schedule).catch(error => {
-      logger.error(
-        { message: error?.message, scheduleId: id },
-        "SendScheduledMessage -> CreateNextOccurrence: error"
-      );
-    });
+    // The provider may have accepted the message before writing its history
+    // failed. Keep the acceptance and never offer a second dispatch.
+    const accepted = (stage as Schedule["deliveryStage"]) === "accepted";
+    const [finished] = await Schedule.update(
+      {
+        status: accepted ? "ENVIADA" : "ERRO",
+        ...(accepted && { sentAt: new Date() }),
+        deliveryStage: stage,
+        recurrencePending: hasSeries(schedule)
+      },
+      { where }
+    );
+    if (finished) await resumeSeries(schedule);
   }
 };
 
