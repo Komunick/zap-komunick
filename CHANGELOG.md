@@ -6,6 +6,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Volta para a versão anterior com um comando** (KOM-645): `zapk.sh rollback production` ou `zapk.sh rollback development`
+  religa no servidor a versão que estava no ar antes da última publicação, sem construir nada. O banco não volta: o que
+  entrou depois da atualização continua. Se uma migração removeu ou mudou algo que a versão anterior pode usar, o comando
+  avisa e para. Depois da volta, a publicação automática não sobe de novo a versão recusada. `zapk.sh versoes` mostra para
+  onde dá para voltar, e a limpeza de imagens passa a guardar a versão anterior de cada ambiente. **Ação necessária:**
+  instalar a ferramenta nova no servidor, como descrito em `deploy/vm/README.md`.
+
 - **Chave da OpenAI do robô na página Robô** (RF-037, KOM-639): o administrador salva uma chave de API da OpenAI e o
   robô externo passa a usá-la para entender as mensagens e tirar dúvidas. A chave fica cifrada, não volta para a tela e
   é separada da que transcreve áudio. Com ela, as mensagens do cliente ao robô vão para a OpenAI, e o uso é cobrado na
