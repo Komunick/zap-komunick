@@ -11,6 +11,7 @@ import {
   requireCredentialKey,
   requireCredentialValue
 } from "../../helpers/CredentialRules";
+import { isRobotAiKey, requireRobotAiKey } from "../../helpers/AiKeyProvider";
 import {
   currentMasterKeyId,
   decryptCredential,
@@ -116,10 +117,12 @@ export const saveCredential = async (
 ): Promise<CredentialStatus> =>
   protectStorage(async () => {
     const validKey = requireCredentialKey(key);
+    const plain = requireCredentialValue(value);
     const encrypted = encryptCredential(
       companyId,
       validKey,
-      requireCredentialValue(value)
+      // KOM-653: a key of the robot must be of a provider it can use
+      isRobotAiKey(validKey) ? requireRobotAiKey(plain) : plain
     );
     await credentialTransaction(transaction, async transaction => {
       await lockCompany(companyId, transaction);

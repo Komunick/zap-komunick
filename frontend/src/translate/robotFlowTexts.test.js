@@ -32,6 +32,9 @@ describe("robot flow texts", () => {
       expect(translations.robotFlow.title).toBeTruthy();
       expect(translations.mainDrawer.listItems.robotFlow).toBeTruthy();
       expect(translations.backendErrors.ERR_ROBOT_FLOW_INVALID).toBeTruthy();
+      // KOM-653: the refusal of a key of no known provider
+      expect(translations.backendErrors.ERR_ROBOT_AI_KEY_UNKNOWN).toBeTruthy();
+      expect(translations.robotFlow.ai.recognized).toContain("{{provider}}");
     });
   });
 

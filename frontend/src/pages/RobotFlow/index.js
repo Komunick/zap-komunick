@@ -50,11 +50,29 @@ import {
   subjectOfIssue,
   textFromPhrases
 } from "../../helpers/robotFlow";
+import { AI_PROVIDER_NAMES, aiKeyProvider } from "../../helpers/aiKeyProvider";
 
 // Zap Komunick (KOM-631): the company builds the flow of the external robot.
 // Spec in docs/specs/fluxo-do-robo.md; the rules are on the server.
 
 const t = (key, values) => i18n.t(`robotFlow.${key}`, values);
+
+// KOM-653: the keys of the robot, in the order it tries them, and what the
+// page says about the key being typed.
+const AI_KEYS = [
+  ["robotOpenAiKey", "robot-openai-key-field", "robotFlow.ai.key"],
+  ["robotAiKey2", "robot-ai-key-2-field", "robotFlow.ai.key2"],
+  ["robotAiKey3", "robot-ai-key-3-field", "robotFlow.ai.key3"]
+];
+const recognizeAiKey = value => {
+  const provider = aiKeyProvider(value);
+  return provider
+    ? {
+        ok: true,
+        text: t("ai.recognized", { provider: AI_PROVIDER_NAMES[provider] })
+      }
+    : { ok: false, text: t("ai.unknown") };
+};
 
 const useStyles = makeStyles(theme => ({
   content: {
@@ -112,6 +130,9 @@ const useStyles = makeStyles(theme => ({
   help: {
     color: theme.palette.text.secondary,
     marginBottom: theme.spacing(1)
+  },
+  aiKey: {
+    marginTop: theme.spacing(2)
   }
 }));
 
@@ -683,12 +704,20 @@ const RobotFlow = () => {
           <Typography variant="body2" className={classes.help}>
             {t("ai.help")}
           </Typography>
-          <CompanyCredentialSettings
-            credentialKey="robotOpenAiKey"
-            fieldId="robot-openai-key-field"
-            label="robotFlow.ai.key"
-            removeWarning="robotFlow.ai.removeWarning"
-          />
+          {AI_KEYS.map(([credentialKey, fieldId, label]) => (
+            <div key={credentialKey} className={classes.aiKey}>
+              <CompanyCredentialSettings
+                credentialKey={credentialKey}
+                fieldId={fieldId}
+                label={label}
+                removeWarning="robotFlow.ai.removeWarning"
+                recognize={recognizeAiKey}
+              />
+            </div>
+          ))}
+          <Typography variant="body2" className={classes.privacy}>
+            {t("ai.order")}
+          </Typography>
           <Typography variant="body2" className={classes.privacy}>
             {t("ai.privacy")}
           </Typography>

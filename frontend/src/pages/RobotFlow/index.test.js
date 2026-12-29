@@ -163,14 +163,26 @@ describe("RobotFlow", () => {
     );
   });
 
-  it("offers the OpenAI key of the robot, apart from the audio one", async () => {
+  // KOM-653: three keys, in the order the robot tries them
+  it("offers the AI keys of the robot, apart from the audio one", async () => {
     api.get.mockResolvedValue(answer());
     open();
     await screen.findByText("robotFlow.notSaved");
-    expect(JSON.parse(screen.getByTestId("ai-key").textContent)).toMatchObject({
-      credentialKey: "robotOpenAiKey",
-      label: "robotFlow.ai.key"
-    });
+    const fields = screen
+      .getAllByTestId("ai-key")
+      .map(field => JSON.parse(field.textContent));
+    expect(fields.map(field => field.credentialKey)).toEqual([
+      "robotOpenAiKey",
+      "robotAiKey2",
+      "robotAiKey3"
+    ]);
+    expect(fields.map(field => field.label)).toEqual([
+      "robotFlow.ai.key",
+      "robotFlow.ai.key2",
+      "robotFlow.ai.key3"
+    ]);
+    expect(new Set(fields.map(field => field.fieldId)).size).toBe(3);
+    expect(screen.getByText("robotFlow.ai.order")).toBeInTheDocument();
     expect(screen.getByText("robotFlow.ai.privacy")).toBeInTheDocument();
   });
 

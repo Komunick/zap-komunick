@@ -72,7 +72,7 @@ describe("credential storage boundaries and recovery", () => {
     ]);
     delete process.env.CREDENTIALS_MASTER_KEY;
     const result = await listCredentialStatus(7);
-    expect(result).toHaveLength(5);
+    expect(result).toHaveLength(7);
     expect(result[0]).toEqual({
       key: "openAiKey",
       configured: true,
@@ -274,6 +274,45 @@ describe("credential storage boundaries and recovery", () => {
         transaction
       })
     );
+  });
+
+  // Zap Komunick (KOM-653): the key of the robot is of a provider it can use
+  it("stores the key of the robot without the spaces of a paste", async () => {
+    const update = jest.fn();
+    (CompanyCredential.findOrCreate as jest.Mock).mockResolvedValue([
+      { update },
+      false
+    ]);
+    const geminiKey = `AIza${"Sy-_1bC".repeat(5)}`;
+    await saveCredential(7, "robotOpenAiKey", ` ${geminiKey}\n`);
+    expect(
+      decryptCredential(
+        7,
+        "robotOpenAiKey",
+        update.mock.calls[0][0].encryptedValue
+      )
+    ).toBe(geminiKey);
+  });
+
+  it("refuses for the robot a key of no known provider and stores nothing", async () => {
+    await expect(
+      saveCredential(7, "robotOpenAiKey", value)
+    ).rejects.toMatchObject({
+      message: "ERR_ROBOT_AI_KEY_UNKNOWN",
+      statusCode: 400
+    });
+    // the reserve keys follow the same rule
+    await expect(saveCredential(7, "robotAiKey2", value)).rejects.toMatchObject(
+      { message: "ERR_ROBOT_AI_KEY_UNKNOWN" }
+    );
+    await expect(saveCredential(7, "robotAiKey3", value)).rejects.toMatchObject(
+      { message: "ERR_ROBOT_AI_KEY_UNKNOWN" }
+    );
+    expect(sequelize.transaction).not.toHaveBeenCalled();
+    expect(CompanyCredential.findOrCreate).not.toHaveBeenCalled();
+    // the other credentials keep taking any value
+    await saveCredential(7, "openAiKey", value);
+    expect(CompanyCredential.findOrCreate).toHaveBeenCalledTimes(1);
   });
 
   it("uses scoped private legacy fallback, but never falls back on damaged encrypted state", async () => {

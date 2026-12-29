@@ -180,3 +180,47 @@ test("another protected key uses its own address, field and texts", async () => 
     await screen.findByText("robotFlow.ai.removeWarning")
   ).toBeInTheDocument();
 });
+
+// Zap Komunick (KOM-653): the page says what it recognized in the typed key
+test("a recognized value shows its text and can be saved; an unknown one cannot", async () => {
+  api.put.mockResolvedValue({ data: status });
+  const recognize = jest.fn(typed =>
+    typed.startsWith("known-")
+      ? { ok: true, text: "recognized provider" }
+      : { ok: false, text: "unknown key" }
+  );
+  render(
+    <CompanyCredentialSettings
+      credentialKey="robotAiKey2"
+      fieldId="robot-ai-key-2-field"
+      label="robotFlow.ai.key2"
+      recognize={recognize}
+    />
+  );
+  await screen.findByText("settings.credentials.configured");
+  expect(recognize).not.toHaveBeenCalled();
+  const robotField = screen.getByLabelText("robotFlow.ai.key2");
+  const save = screen.getByRole("button", {
+    name: "settings.credentials.save"
+  });
+
+  fireEvent.change(robotField, { target: { value: " other-fictitious " } });
+  expect(recognize).toHaveBeenLastCalledWith("other-fictitious");
+  expect(screen.getByText("unknown key")).toBeInTheDocument();
+  expect(robotField).toHaveAttribute("aria-invalid", "true");
+  expect(save).toBeDisabled();
+
+  fireEvent.change(robotField, { target: { value: "known-fictitious" } });
+  expect(screen.getByText("recognized provider")).toBeInTheDocument();
+  expect(robotField).toHaveAttribute("aria-invalid", "false");
+  expect(save).toBeEnabled();
+  fireEvent.click(save);
+  await screen.findByText("settings.credentials.saved");
+  expect(api.put).toHaveBeenCalledWith("/credentials/robotAiKey2", {
+    value: "known-fictitious"
+  });
+  // the field is empty again, so the status text is back
+  expect(
+    screen.getByText("settings.credentials.configured")
+  ).toBeInTheDocument();
+});

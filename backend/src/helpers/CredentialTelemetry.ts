@@ -22,7 +22,7 @@ export const isCredentialRequest = (url?: string): boolean => {
   const decoded = decodedPath(url);
   return (
     /\/credentials(?:[/?#]|$)/i.test(decoded) ||
-    /\/settings\/(?:openAiKey|robotOpenAiKey|acessoriasApiToken|sciPartnerToken|sciClientToken)(?:[/?#]|$)/i.test(
+    /\/settings\/(?:openAiKey|robotOpenAiKey|robotAiKey2|robotAiKey3|acessoriasApiToken|sciPartnerToken|sciClientToken)(?:[/?#]|$)/i.test(
       decoded
     )
   );

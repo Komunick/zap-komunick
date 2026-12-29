@@ -58,23 +58,77 @@ beforeEach(() => {
 const read = (key?: string) =>
   fetch(url, key ? { headers: { Authorization: `Bearer ${key}` } } : {});
 
+// built in pieces: keys of no account
+const GROQ_KEY = `gsk_${"Ab1c".repeat(13)}`;
+const NVIDIA_KEY = `nvapi-${"Ab1_-c".repeat(11)}`;
+const CLAUDE_KEY = `sk-ant-api03-${"Ab1_".repeat(20)}`;
+
+// what the vault holds, by name
+const vault = (saved: Record<string, string>) =>
+  (resolveCredential as jest.Mock).mockImplementation(
+    async (_company: number, key: string) => saved[key] || null
+  );
+
 it("gives the robot the key of its own company and forbids caching", async () => {
-  (resolveCredential as jest.Mock).mockResolvedValue("chave-ficticia");
+  vault({ robotOpenAiKey: GROQ_KEY });
   const response = await read(ROBOT_KEY);
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({
     empresaId: 7,
-    chave: "chave-ficticia"
+    chave: GROQ_KEY,
+    provedor: "groq",
+    chaves: [{ chave: GROQ_KEY, provedor: "groq" }]
   });
   expect(resolveCredential).toHaveBeenCalledWith(7, "robotOpenAiKey");
 });
 
-it("answers null when the company saved no key", async () => {
-  (resolveCredential as jest.Mock).mockResolvedValue(null);
+// KOM-653: the robot learns the provider of each key and the order to try them
+it("lists the keys in the order of the page, each with its provider", async () => {
+  vault({
+    robotOpenAiKey: NVIDIA_KEY,
+    robotAiKey2: GROQ_KEY,
+    robotAiKey3: CLAUDE_KEY
+  });
   expect(await (await read(ROBOT_KEY)).json()).toEqual({
     empresaId: 7,
-    chave: null
+    chave: NVIDIA_KEY,
+    provedor: "nvidia",
+    chaves: [
+      { chave: NVIDIA_KEY, provedor: "nvidia" },
+      { chave: GROQ_KEY, provedor: "groq" },
+      { chave: CLAUDE_KEY, provedor: "claude" }
+    ]
+  });
+  ["robotOpenAiKey", "robotAiKey2", "robotAiKey3"].forEach(key =>
+    expect(resolveCredential).toHaveBeenCalledWith(7, key)
+  );
+});
+
+it("a reserve key alone becomes the first one the robot uses", async () => {
+  vault({ robotAiKey3: GROQ_KEY });
+  expect(await (await read(ROBOT_KEY)).json()).toMatchObject({
+    chave: GROQ_KEY,
+    provedor: "groq",
+    chaves: [{ chave: GROQ_KEY, provedor: "groq" }]
+  });
+});
+
+it("keeps as OpenAI a key saved before the provider was recognized", async () => {
+  vault({ robotOpenAiKey: "chave-ficticia" });
+  expect(await (await read(ROBOT_KEY)).json()).toMatchObject({
+    chave: "chave-ficticia",
+    provedor: "openai"
+  });
+});
+
+it("answers null when the company saved no key", async () => {
+  vault({});
+  expect(await (await read(ROBOT_KEY)).json()).toEqual({
+    empresaId: 7,
+    chave: null,
+    provedor: null,
+    chaves: []
   });
 });
 

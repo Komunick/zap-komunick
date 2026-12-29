@@ -38,12 +38,15 @@ const requestError = err => {
     : i18n.t("settings.credentials.requestError");
 };
 
-// The robot key (KOM-639) uses the same form with its own key and texts.
+// The robot keys (KOM-639, KOM-653) use the same form with their own key and
+// texts. "recognize" reads what is typed and answers { ok, text }: the text
+// goes under the field, and a value that is not ok cannot be saved.
 export default function CompanyCredentialSettings({
   credentialKey = "openAiKey",
   fieldId = "openai-key-field",
   label = "settings.credentials.aiKey",
-  removeWarning = "settings.credentials.removeWarning"
+  removeWarning = "settings.credentials.removeWarning",
+  recognize
 }) {
   const url = `/credentials/${credentialKey}`;
   const classes = useStyles();
@@ -122,6 +125,8 @@ export default function CompanyCredentialSettings({
       : status.configured
         ? "configured"
         : "notConfigured";
+  const typed = value.trim();
+  const recognized = recognize && typed ? recognize(typed) : null;
 
   return (
     <div>
@@ -135,7 +140,12 @@ export default function CompanyCredentialSettings({
         value={value}
         disabled={busy || !status || !status.masterKeyConfigured}
         onChange={event => setValue(event.target.value)}
-        helperText={i18n.t(`settings.credentials.${statusText}`)}
+        error={!!recognized && !recognized.ok}
+        helperText={
+          recognized
+            ? recognized.text
+            : i18n.t(`settings.credentials.${statusText}`)
+        }
       />
       {status && !status.masterKeyConfigured && (
         <Alert severity="warning" className={classes.notice}>
@@ -157,7 +167,10 @@ export default function CompanyCredentialSettings({
           variant="contained"
           color="primary"
           disabled={
-            busy || !status?.masterKeyConfigured || !value.trim().length
+            busy ||
+            !status?.masterKeyConfigured ||
+            !typed.length ||
+            (!!recognized && !recognized.ok)
           }
           onClick={save}
         >
