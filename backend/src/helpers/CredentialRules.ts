@@ -3,6 +3,9 @@ import AppError from "../errors/AppError";
 // Zap Komunick: these credentials are managed exclusively by the backend vault.
 export const CREDENTIAL_KEYS = [
   "openAiKey",
+  // KOM-639: the key the external robot answers with; apart from openAiKey,
+  // which transcribes audio
+  "robotOpenAiKey",
   "acessoriasApiToken",
   "sciPartnerToken",
   "sciClientToken"

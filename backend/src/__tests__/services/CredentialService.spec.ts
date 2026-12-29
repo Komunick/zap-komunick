@@ -72,7 +72,7 @@ describe("credential storage boundaries and recovery", () => {
     ]);
     delete process.env.CREDENTIALS_MASTER_KEY;
     const result = await listCredentialStatus(7);
-    expect(result).toHaveLength(4);
+    expect(result).toHaveLength(5);
     expect(result[0]).toEqual({
       key: "openAiKey",
       configured: true,

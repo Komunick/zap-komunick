@@ -149,3 +149,34 @@ test("failed status request keeps the field and writes disabled", async () => {
   ).toBeDisabled();
   expect(api.put).not.toHaveBeenCalled();
 });
+
+test("another protected key uses its own address, field and texts", async () => {
+  api.put.mockResolvedValue({ data: status });
+  api.delete.mockResolvedValue({ data: { ...status, configured: false } });
+  render(
+    <CompanyCredentialSettings
+      credentialKey="robotOpenAiKey"
+      fieldId="robot-openai-key-field"
+      label="robotFlow.ai.key"
+      removeWarning="robotFlow.ai.removeWarning"
+    />
+  );
+  await screen.findByText("settings.credentials.configured");
+  expect(api.get).toHaveBeenCalledWith("/credentials/robotOpenAiKey");
+  const robotField = screen.getByLabelText("robotFlow.ai.key");
+  expect(robotField).toHaveAttribute("id", "robot-openai-key-field");
+  fireEvent.change(robotField, { target: { value: "fictitious-key" } });
+  fireEvent.click(
+    screen.getByRole("button", { name: "settings.credentials.save" })
+  );
+  await screen.findByText("settings.credentials.saved");
+  expect(api.put).toHaveBeenCalledWith("/credentials/robotOpenAiKey", {
+    value: "fictitious-key"
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "settings.credentials.remove" })
+  );
+  expect(
+    await screen.findByText("robotFlow.ai.removeWarning")
+  ).toBeInTheDocument();
+});

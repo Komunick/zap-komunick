@@ -12,6 +12,7 @@ describe("credential request telemetry", () => {
     "https://example.invalid/backend/credentials/migrate",
     "/credentials?unexpected=value",
     "/settings/openAiKey",
+    "/settings/robotOpenAiKey",
     "/settings/acessoriasApiToken",
     "/settings/sciPartnerToken",
     "/settings/sciClientToken",

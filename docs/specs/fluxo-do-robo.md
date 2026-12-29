@@ -96,6 +96,24 @@ No robô (KOM-631, critérios 43 a 47 de `docs/specs/fluxo-modelo.md`), o fluxo 
 arquivo da empresa. Fluxo que o robô recusa não derruba o atendimento: ele segue com a ficha em arquivo ou com o
 roteiro do nicho. Um robô em revisão anterior ignora o campo.
 
+## Chave da OpenAI do robô (KOM-639)
+
+Em 29/12/2026 o responsável pediu: "me de a opção de colocar uma chave de API da OpenAI para melhorar a inteligencia do
+bot".
+
+A página Robô tem um campo para a chave, no bloco "Inteligência do robô". Ele usa o mesmo cofre das outras credenciais
+da empresa: só o administrador altera, a chave fica cifrada e o valor salvo não volta para a tela.
+
+- A chave é `robotOpenAiKey`, separada de `openAiKey`, que transcreve áudio. **Decisão do agente:** separar evita que a
+  chave da transcrição, que pode ser de outro fornecedor, passe a receber as conversas do robô.
+- O robô lê a chave em `GET /api/robo/ia`, com a chave do robô no `Authorization`. A resposta é
+  `{"empresaId": 7, "chave": "..."}` ou `"chave": null`, com `Cache-Control: no-store`. A empresa vem da chave do robô,
+  nunca do pedido. Sem chave do robô válida, a resposta é 401.
+- Quem tem a chave do robô de um canal consegue ler a chave da OpenAI da empresa. Se a chave do robô vazar, gere outra
+  no canal e troque a chave na OpenAI.
+- Com a chave salva, as mensagens que o cliente manda ao robô vão para a OpenAI. A tela avisa isso.
+- O SuperChat não testa a chave ao salvar. Se a OpenAI recusar, o robô atende sem ela.
+
 ## Critérios observáveis
 
 1. Só o administrador abre a página e chama a API.
@@ -108,6 +126,8 @@ roteiro do nicho. Um robô em revisão anterior ignora o campo.
    nicho.
 7. Empresa sem fluxo, ou com valor guardado fora das regras, manda o evento sem `fluxo`.
 8. A página tem os mesmos textos em português, inglês e espanhol.
+9. O administrador salva, troca e remove a chave da OpenAI do robô, e o valor salvo não aparece na tela.
+10. O robô recebe a chave da própria empresa, e só com a chave do robô.
 
 ## Limites desta entrega
 
@@ -125,6 +145,8 @@ roteiro do nicho. Um robô em revisão anterior ignora o campo.
 - Rascunho e lugar do erro na tela: `frontend/src/helpers/robotFlow.test.js`.
 - Página: `frontend/src/pages/RobotFlow/index.test.js`.
 - Textos: `frontend/src/translate/robotFlowTexts.test.js`.
+- Chave da OpenAI: `backend/src/__tests__/services/ExternalBotAiKey.spec.ts` e
+  `frontend/src/components/CompanyCredentialSettings/index.test.js`.
 
 O serviço e o controlador (`RobotFlowService`, `RobotFlowController`) não têm teste com banco nesta entrega. A
 página não foi aberta num navegador nem conversada com o robô em homologação.
