@@ -19,12 +19,14 @@ case "$ACTION" in
   rollback)
     case "${2:-}" in
       production|producao|prod) AMB=production; travar_producao ;;
-      development|homologacao|dev) AMB=development; travar 10 ;;   # o poll segura a trava por instantes
+      development|homologacao|dev) AMB=development; travar 10 ;;
       *) uso ;;
     esac || fail "ha uma publicacao em andamento; tente de novo quando ela terminar" ;;
+  poll) travar || exit 0 ;;
   *)
-    # O poll chama deploy-dev como filho: o filho herda o fd 9 ja travado.
-    travar || { [ "$ACTION" = poll ] && exit 0; fail "ja existe um deploy em andamento"; }
+    # A cada minuto o poll segura a trava por instantes, so para consultar a branch. Quem roda a mao espera
+    # a consulta passar. O deploy-dev que o poll chama herda o fd 9 ja travado e nao espera.
+    travar 10 || fail "ja existe um deploy em andamento"
     [ "$ACTION" != promote ] || travar_producao || fail "a producao esta sendo trocada por outro comando" ;;
 esac
 [ -f "$LOG" ] && [ "$(stat -c%s "$LOG")" -gt 2097152 ] && tail -c 524288 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"

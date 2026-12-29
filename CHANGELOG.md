@@ -205,6 +205,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- **Publicação à mão recusada sem motivo** (KOM-645): `zapk.sh deploy-dev` e `zapk.sh promote` desistiam com "ja existe
+  um deploy em andamento" quando coincidiam com a consulta que a publicação automática faz a cada minuto. Agora esperam
+  até 10 segundos. **Ação necessária:** instalar a ferramenta nova no servidor, como descrito em `deploy/vm/README.md`.
 - **Página Robô no modo escuro** (RF-037, KOM-631): o texto de abertura e o título **Menu principal** apareciam em preto
   sobre o fundo escuro. Agora seguem a cor do tema. A contagem de opções de cada assunto também não erra mais o
   singular.
