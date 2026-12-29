@@ -13,6 +13,13 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
   onde dá para voltar, e a limpeza de imagens passa a guardar a versão anterior de cada ambiente. **Ação necessária:**
   instalar a ferramenta nova no servidor, como descrito em `deploy/vm/README.md`.
 
+- **Chave de outras IAs e chaves de reserva na página Robô** (RF-037, KOM-653): o campo de chave do robô passa a
+  aceitar OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek e Claude, inclusive em plano gratuito. A página reconhece o
+  provedor pela chave enquanto o administrador digita e não salva chave que não reconhece. São três campos: principal,
+  reserva 1 e reserva 2. O robô usa a principal e passa para a reserva quando o provedor fica sem cota ou recusa a
+  chave. `GET /api/robo/ia` passa a mandar também `provedor` e a lista `chaves`. Sem migração. O robô precisa estar numa
+  revisão que lê a lista; uma revisão anterior continua usando só a primeira chave, como se fosse da OpenAI.
+
 - **Chave da OpenAI do robô na página Robô** (RF-037, KOM-639): o administrador salva uma chave de API da OpenAI e o
   robô externo passa a usá-la para entender as mensagens e tirar dúvidas. A chave fica cifrada, não volta para a tela e
   é separada da que transcreve áudio. Com ela, as mensagens do cliente ao robô vão para a OpenAI, e o uso é cobrado na

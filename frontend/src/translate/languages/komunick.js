@@ -6056,12 +6056,19 @@ export const robotFlowMessages = {
     robotFlow: {
       ai: {
         title: "Inteligência do robô",
-        help: "Com uma chave de API da OpenAI, o robô entende melhor o que o cliente escreve e responde dúvidas que não estão no fluxo. Sem chave, ou se a OpenAI falhar, ele atende só com o que está montado aqui.",
-        key: "Chave de API da OpenAI",
+        help: "Com uma chave de API de IA, o robô entende melhor o que o cliente escreve e responde dúvidas que não estão no fluxo. Vale chave da OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek ou Claude, também de plano gratuito: a página reconhece o provedor pela chave. Sem chave, ou se a IA falhar, ele atende só com o que está montado aqui.",
+        key: "Chave de API de IA (principal)",
+        key2: "Chave de API de IA (reserva 1)",
+        key3: "Chave de API de IA (reserva 2)",
+        recognized: "Chave reconhecida: {{provider}}",
+        unknown:
+          "Não reconheci esta chave. Vale chave da OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek ou Claude.",
+        order:
+          "O robô começa pela chave principal. Se o provedor dela ficar sem cota ou recusar a chave, o robô passa para a reserva 1 e depois para a reserva 2, e tenta de novo a anterior alguns minutos depois. As reservas são opcionais.",
         privacy:
-          "Com a chave salva, as mensagens que o cliente manda ao robô são enviadas à OpenAI. O uso é cobrado na conta da OpenAI dona da chave. A mudança vale em até 1 minuto.",
+          "Com uma chave salva, as mensagens que o cliente manda ao robô são enviadas ao provedor dessa chave, e o uso entra na conta dona dela. Em plano gratuito, o provedor pode usar as mensagens para melhorar os modelos dele: confira os termos antes de usar com clientes. A mudança vale em até 1 minuto.",
         removeWarning:
-          "O robô volta a atender sem a OpenAI até uma nova chave ser cadastrada. A remoção aqui não revoga a chave na OpenAI."
+          "O robô deixa de usar esta chave. Sem nenhuma chave salva, ele volta a atender sem IA. A remoção aqui não revoga a chave no provedor."
       },
       title: "Robô",
       intro:
@@ -6180,19 +6187,28 @@ export const robotFlowMessages = {
     },
     menu: "Robô",
     backendErrors: {
-      ERR_ROBOT_FLOW_INVALID: "O fluxo do robô tem um campo inválido."
+      ERR_ROBOT_FLOW_INVALID: "O fluxo do robô tem um campo inválido.",
+      ERR_ROBOT_AI_KEY_UNKNOWN:
+        "Não reconheci esta chave. Vale chave da OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek ou Claude."
     }
   },
   en: {
     robotFlow: {
       ai: {
         title: "Robot intelligence",
-        help: "With an OpenAI API key, the robot understands better what the client writes and answers questions that are not in the flow. Without a key, or if OpenAI fails, it answers only with what is built here.",
-        key: "OpenAI API key",
+        help: "With an AI API key, the robot understands better what the client writes and answers questions that are not in the flow. A key from OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek or Claude works, free plans included: the page recognizes the provider by the key. Without a key, or if the AI fails, it answers only with what is built here.",
+        key: "AI API key (main)",
+        key2: "AI API key (backup 1)",
+        key3: "AI API key (backup 2)",
+        recognized: "Key recognized: {{provider}}",
+        unknown:
+          "This key was not recognized. A key from OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek or Claude works.",
+        order:
+          "The robot starts with the main key. If its provider runs out of quota or refuses the key, the robot moves to backup 1 and then to backup 2, and tries the earlier one again a few minutes later. The backups are optional.",
         privacy:
-          "With the key saved, the messages the client sends to the robot go to OpenAI. The usage is charged to the OpenAI account that owns the key. The change takes effect within 1 minute.",
+          "With a key saved, the messages the client sends to the robot go to the provider of that key, and the usage goes to the account that owns it. On a free plan, the provider may use the messages to improve its models: check the terms before using it with clients. The change takes effect within 1 minute.",
         removeWarning:
-          "The robot goes back to answering without OpenAI until a new key is added. Removing it here does not revoke the key at OpenAI."
+          "The robot stops using this key. With no key saved, it goes back to answering without AI. Removing it here does not revoke the key at the provider."
       },
       title: "Robot",
       intro:
@@ -6313,19 +6329,28 @@ export const robotFlowMessages = {
     },
     menu: "Robot",
     backendErrors: {
-      ERR_ROBOT_FLOW_INVALID: "The robot flow has an invalid field."
+      ERR_ROBOT_FLOW_INVALID: "The robot flow has an invalid field.",
+      ERR_ROBOT_AI_KEY_UNKNOWN:
+        "This key was not recognized. A key from OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek or Claude works."
     }
   },
   es: {
     robotFlow: {
       ai: {
         title: "Inteligencia del robot",
-        help: "Con una clave de API de OpenAI, el robot entiende mejor lo que el cliente escribe y responde dudas que no están en el flujo. Sin clave, o si OpenAI falla, atiende solo con lo que está montado aquí.",
-        key: "Clave de API de OpenAI",
+        help: "Con una clave de API de IA, el robot entiende mejor lo que el cliente escribe y responde dudas que no están en el flujo. Sirve una clave de OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek o Claude, también de plan gratuito: la página reconoce el proveedor por la clave. Sin clave, o si la IA falla, atiende solo con lo que está montado aquí.",
+        key: "Clave de API de IA (principal)",
+        key2: "Clave de API de IA (reserva 1)",
+        key3: "Clave de API de IA (reserva 2)",
+        recognized: "Clave reconocida: {{provider}}",
+        unknown:
+          "No reconocí esta clave. Sirve una clave de OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek o Claude.",
+        order:
+          "El robot empieza por la clave principal. Si su proveedor se queda sin cuota o rechaza la clave, el robot pasa a la reserva 1 y después a la reserva 2, y vuelve a probar la anterior unos minutos después. Las reservas son opcionales.",
         privacy:
-          "Con la clave guardada, los mensajes que el cliente manda al robot se envían a OpenAI. El uso se cobra en la cuenta de OpenAI dueña de la clave. El cambio vale en hasta 1 minuto.",
+          "Con una clave guardada, los mensajes que el cliente manda al robot se envían al proveedor de esa clave, y el uso va a la cuenta dueña de ella. En un plan gratuito, el proveedor puede usar los mensajes para mejorar sus modelos: revise los términos antes de usarlo con clientes. El cambio vale en hasta 1 minuto.",
         removeWarning:
-          "El robot vuelve a atender sin OpenAI hasta que se registre una nueva clave. Quitarla aquí no revoca la clave en OpenAI."
+          "El robot deja de usar esta clave. Sin ninguna clave guardada, vuelve a atender sin IA. Quitarla aquí no revoca la clave en el proveedor."
       },
       title: "Robot",
       intro:
@@ -6444,7 +6469,9 @@ export const robotFlowMessages = {
     },
     menu: "Robot",
     backendErrors: {
-      ERR_ROBOT_FLOW_INVALID: "El flujo del robot tiene un campo inválido."
+      ERR_ROBOT_FLOW_INVALID: "El flujo del robot tiene un campo inválido.",
+      ERR_ROBOT_AI_KEY_UNKNOWN:
+        "No reconocí esta clave. Sirve una clave de OpenAI, Google Gemini, Groq, NVIDIA NIM, DeepSeek o Claude."
     }
   }
 };

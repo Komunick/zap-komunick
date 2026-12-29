@@ -6,6 +6,9 @@ export const CREDENTIAL_KEYS = [
   // KOM-639: the key the external robot answers with; apart from openAiKey,
   // which transcribes audio
   "robotOpenAiKey",
+  // KOM-653: the keys the robot goes to when the one before runs out of quota
+  "robotAiKey2",
+  "robotAiKey3",
   "acessoriasApiToken",
   "sciPartnerToken",
   "sciClientToken"

@@ -13,6 +13,8 @@ describe("credential request telemetry", () => {
     "/credentials?unexpected=value",
     "/settings/openAiKey",
     "/settings/robotOpenAiKey",
+    "/settings/robotAiKey2",
+    "/settings/robotAiKey3",
     "/settings/acessoriasApiToken",
     "/settings/sciPartnerToken",
     "/settings/sciClientToken",

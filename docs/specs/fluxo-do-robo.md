@@ -114,6 +114,51 @@ da empresa: só o administrador altera, a chave fica cifrada e o valor salvo nã
 - Com a chave salva, as mensagens que o cliente manda ao robô vão para a OpenAI. A tela avisa isso.
 - O SuperChat não testa a chave ao salvar. Se a OpenAI recusar, o robô atende sem ela.
 
+## Outras IAs e chaves de reserva (KOM-653)
+
+Em 29/12/2026 o responsável pediu: "adicione a opção de chave API de outras IA's, mesmo que sejam gratuitas, o site
+deverá reconhecer a chave de API". No mesmo dia, completou: "estarei usando a chave API da Nvidia NiM, adapte-se a ela e
+faça um fluxo que troca de agent de IA caso a quantidade de tokens de um agente acabe".
+
+O bloco "Inteligência do robô" passa a ter três campos: a chave principal e duas reservas. Cada um aceita a chave de
+qualquer provedor da tabela, e o SuperChat reconhece o provedor pelo formato da chave.
+
+| Provedor | Como a chave começa | Nome enviado ao robô |
+| --- | --- | --- |
+| Claude (Anthropic) | `sk-ant-` | `claude` |
+| DeepSeek | `sk-` e 32 caracteres hexadecimais | `deepseek` |
+| OpenAI | `sk-` (as demais, com 20 caracteres ou mais depois do prefixo) | `openai` |
+| Groq | `gsk_` | `groq` |
+| NVIDIA NIM | `nvapi-` | `nvidia` |
+| Google Gemini | `AIza` | `gemini` |
+
+- A regra é a mesma no servidor (`backend/src/helpers/AiKeyProvider.ts`) e na tela
+  (`frontend/src/helpers/aiKeyProvider.js`). Enquanto o administrador digita, a tela mostra "Chave reconhecida: ..." ou
+  avisa que não reconheceu, e nesse caso não deixa salvar. Quem decide é o servidor, que recusa com
+  `ERR_ROBOT_AI_KEY_UNKNOWN` e não guarda nada.
+- O reconhecimento olha só o formato. O SuperChat continua sem chamar o provedor ao salvar, então uma chave
+  reconhecida ainda pode ser recusada por ele. Nesse caso o robô passa para a chave seguinte.
+- No cofre, as chaves são `robotOpenAiKey` (a principal), `robotAiKey2` e `robotAiKey3`. O nome da primeira ficou da
+  KOM-639, para a chave já salva continuar no lugar. Sem migração.
+- `GET /api/robo/ia` passa a responder
+  `{"empresaId": 7, "chave": "...", "provedor": "nvidia", "chaves": [{"chave": "...", "provedor": "nvidia"}, ...]}`.
+  `chaves` vem na ordem da página, sem os campos vazios. `chave` e `provedor` repetem a primeira, para um robô em
+  revisão anterior, que só lê `chave`.
+- O robô usa a primeira chave. Quando o provedor dela fica sem cota ou recusa a chave, ele passa para a seguinte e
+  tenta a anterior de novo depois de uma pausa. Essa troca é do robô e está descrita na especificação dele
+  (`docs/specs/fluxo-modelo.md` do repositório do robô).
+- O servidor guarda a chave do robô sem os espaços das pontas, que costumam vir junto ao colar.
+- Quem tem a chave do robô de um canal consegue ler todas as chaves de IA da empresa.
+- A tela avisa que, em plano gratuito, o provedor pode usar as mensagens para melhorar os modelos dele.
+
+**Decisões do agente:**
+
+- Entram só os provedores para os quais o robô já tem motor, mais a NVIDIA NIM, pedida pelo responsável. Chave de
+  outro serviço (por exemplo, as que começam com `sk-or-`) é recusada, e não tratada como OpenAI.
+- Três campos fixos, em vez de uma lista livre: cabem no cofre que já existe, sem tabela nova.
+- O provedor não é guardado: é lido da chave a cada consulta do robô. Uma chave salva na KOM-639 que não case com
+  nenhum formato continua valendo como OpenAI.
+
 ## Critérios observáveis
 
 1. Só o administrador abre a página e chama a API.
@@ -128,6 +173,11 @@ da empresa: só o administrador altera, a chave fica cifrada e o valor salvo nã
 8. A página tem os mesmos textos em português, inglês e espanhol.
 9. O administrador salva, troca e remove a chave da OpenAI do robô, e o valor salvo não aparece na tela.
 10. O robô recebe a chave da própria empresa, e só com a chave do robô.
+11. A página tem três campos de chave de IA: principal, reserva 1 e reserva 2.
+12. Ao digitar, a tela diz de qual provedor é a chave; chave não reconhecida não pode ser salva.
+13. O servidor recusa chave de provedor desconhecido nos três campos e não guarda nada.
+14. O robô recebe as chaves salvas na ordem da página, cada uma com o provedor, sem os campos vazios.
+15. Chave da NVIDIA NIM (`nvapi-`) é reconhecida como `nvidia`.
 
 ## Limites desta entrega
 
@@ -138,6 +188,9 @@ da empresa: só o administrador altera, a chave fica cifrada e o valor salvo nã
   tela não tem o controle.
 - Não há histórico de versões do fluxo.
 - Mensagens fixas do robô (saudação, encaminhamento, despedida) não são editáveis aqui.
+- A página não mostra de qual provedor é a chave já salva, nem qual chave o robô está usando no momento. A troca
+  aparece só no log do robô.
+- A página não escolhe o modelo de cada provedor. O modelo é configuração do robô.
 
 ## Verificação
 
@@ -145,8 +198,11 @@ da empresa: só o administrador altera, a chave fica cifrada e o valor salvo nã
 - Rascunho e lugar do erro na tela: `frontend/src/helpers/robotFlow.test.js`.
 - Página: `frontend/src/pages/RobotFlow/index.test.js`.
 - Textos: `frontend/src/translate/robotFlowTexts.test.js`.
-- Chave da OpenAI: `backend/src/__tests__/services/ExternalBotAiKey.spec.ts` e
+- Chaves de IA: `backend/src/__tests__/services/ExternalBotAiKey.spec.ts`,
+  `backend/src/__tests__/services/CredentialService.spec.ts` e
   `frontend/src/components/CompanyCredentialSettings/index.test.js`.
+- Reconhecimento do provedor: `backend/src/__tests__/helpers/AiKeyProvider.spec.ts` e
+  `frontend/src/helpers/aiKeyProvider.test.js`.
 
 O serviço e o controlador (`RobotFlowService`, `RobotFlowController`) não têm teste com banco nesta entrega. A
 página não foi aberta num navegador nem conversada com o robô em homologação.
