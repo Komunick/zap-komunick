@@ -37,11 +37,17 @@ carregar_host() {
   esac
 }
 
-travar() {
+travar() { # [SEGUNDOS]: sem numero, desiste na hora se ja houver outro
   [ -n "${ZAPK_LOCKED:-}" ] && return 0
   exec 9>"${ZAPK_LOCK:-/var/lock/zapk-deploy.lock}"
-  flock -n 9 || return 1
+  if [ -n "${1:-}" ]; then flock -w "$1" 9; else flock -n 9; fi || return 1
   export ZAPK_LOCKED=1
+}
+
+# A producao tem trava propria: a volta dela nao espera uma homologacao que esteja sendo construida.
+travar_producao() {
+  exec 8>"${ZAPK_LOCK_PROD:-/var/lock/zapk-producao.lock}"
+  flock -n 8
 }
 
 GIT() { git -c "safe.directory=$CHECKOUT" -C "$CHECKOUT" "$@"; }

@@ -9,7 +9,7 @@ uma VM para outra fica em `host.env`; nada aqui cita uma VM específica.
 | `instalar.sh` | destino | Instala o operador em `/opt/zap-komunick/bin`. Não sobe ambiente nem liga o poller |
 | `exportar.sh` | origem | Gera o pacote: banco, arquivos, Redis e segredos cifrados |
 | `importar.sh` | destino | Restaura o pacote, como ensaio ou em definitivo, e confere as contagens |
-| `zapk.sh` | destino | Publicação do dia a dia (`poll`, `deploy-dev`, `promote`) |
+| `zapk.sh` | destino | Publicação do dia a dia (`poll`, `deploy-dev`, `promote`) e volta de versão (`rollback`, `versoes`) |
 
 As imagens são construídas no destino a partir do Git, na mesma revisão do pacote.
 
@@ -79,7 +79,9 @@ Comece pela homologação, com os mesmos passos e `development`. Depois a produ�
 As sessões de WhatsApp vão junto, então os canais devem reconectar sem QR. A troca de IP pode fazer o WhatsApp pedir
 novo pareamento; tenha o celular à mão. Quem estiver com o SuperChat aberto recarrega a página.
 
-## Voltar atrás
+## Desfazer a virada
+
+Esta seção trata da mudança de VM. Para desfazer uma atualização, veja a [seção 5](#5-voltar-para-a-versão-anterior).
 
 1. **Pare o destino primeiro**: `docker compose -p superchat stop`. Confirme que parou.
 2. Volte o DNS.
@@ -98,3 +100,41 @@ Só depois de alguns dias sem problema, e com a confirmação do dono, porque ap
    `/opt/zap-komunick` e as unidades `zapk-poller.*`. Não use `docker system prune`: a VM tem outros sistemas.
 4. Apague os pacotes de migração e o log do incidente guardado em `/root/superchat-incidentes`, se não for mais preciso.
 5. Atualize a seção 13 de `docs/DEPLOY.md` com a VM nova.
+
+## 5. Voltar para a versão anterior
+
+Se uma atualização quebrar o SuperChat:
+
+```sh
+sudo /opt/zap-komunick/bin/zapk.sh rollback production     # produção
+sudo /opt/zap-komunick/bin/zapk.sh rollback development    # homologação
+```
+
+O comando religa a versão que estava no ar antes da última publicação e confere em `/deployment.json` se ela está
+servindo. A imagem dela já está no servidor, então nada é construído, e a parada é só a de reiniciar os contêineres. Se
+a última publicação nem chegou a subir, ele volta para a última que funcionou. Se a versão anterior não subir, religa a
+que estava no ar. Em produção, quem roda é uma pessoa, depois de ver o que a versão nova já fez.
+
+A volta não mexe no banco: mensagens, cadastros e migrações feitos depois da atualização continuam. O `.env` em uso
+acompanha a versão anterior, e o que ela usava antes fica ao lado, em `.env.antes`.
+
+O comando para sem alterar nada em dois casos:
+
+- Uma migração da versão nova removeu ou mudou algo que a anterior pode usar. Ele lista as migrações. Para voltar assim
+  mesmo, acrescente `--mesmo-assim`.
+- Não há versão anterior registrada. Isso acontece logo depois de uma volta, para que repetir o comando sem querer não
+  leve a uma versão mais velha, e antes da primeira publicação feita com esta ferramenta. Ele lista as versões guardadas;
+  informe uma delas: `zapk.sh rollback production <revisão>`. Bastam os 8 primeiros caracteres.
+
+Depois de uma volta na homologação, o poller não publica de novo a versão recusada. A homologação fica parada na versão
+anterior até chegar commit novo na `dev`.
+
+Antes de publicar em produção, `sudo /opt/zap-komunick/bin/zapk.sh versoes` mostra o que está no ar e para onde dá para
+voltar, sem alterar nada. A limpeza de imagens preserva a versão atual e a anterior de cada ambiente.
+
+Publicar o SuperChat não atualiza esta ferramenta. Para instalar a versão que veio com a revisão publicada na
+homologação, sem mexer no que está no ar:
+
+```sh
+sudo bash /opt/zap-komunick/exports/$(sudo cat /opt/zap-komunick/state/dev.rev)/deploy/vm/instalar.sh
+```

@@ -293,6 +293,8 @@ a revisão e a saúde do backend.
 Após o aceite, execute `sudo /opt/zap-komunick/zapk.sh promote <SHA>` na ARM04. O comando exige a revisão
 exata que está em homologação e faz o backup de produção antes de atualizar. Confira a variante ARM64 do frontend
 para o domínio de produção e repita as verificações.
+Se a atualização quebrar o sistema, volte para a versão anterior com `zapk.sh rollback production`, descrito em
+[`deploy/vm/README.md`](../deploy/vm/README.md#5-voltar-para-a-versão-anterior). O banco não volta junto.
 Preserve o Traefik, o DNS e os bancos, arquivos e segredos de cada perfil. O backend permanece na rede interna,
 com as integrações desligadas. Para parear o WhatsApp em produção, use a [saída restrita da ARM04](../deploy/arm04/README.md).
 O bootstrap inicial fica reservado a uma instalação nova.
