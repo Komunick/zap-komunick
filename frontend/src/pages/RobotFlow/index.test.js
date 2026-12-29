@@ -18,6 +18,10 @@ jest.mock("../../translate/i18n", () => ({
   }
 }));
 
+jest.mock("../../components/CompanyCredentialSettings", () => props => (
+  <div data-testid="ai-key">{JSON.stringify(props)}</div>
+));
+
 const sectors = [
   { id: 51, name: "Financeiro" },
   { id: 52, name: "Fiscal" }
@@ -146,6 +150,17 @@ describe("RobotFlow", () => {
     await waitFor(() =>
       expect(api.put).toHaveBeenCalledWith("/robot-flow", { flow: null })
     );
+  });
+
+  it("offers the OpenAI key of the robot, apart from the audio one", async () => {
+    api.get.mockResolvedValue(answer());
+    open();
+    await screen.findByText("robotFlow.notSaved");
+    expect(JSON.parse(screen.getByTestId("ai-key").textContent)).toMatchObject({
+      credentialKey: "robotOpenAiKey",
+      label: "robotFlow.ai.key"
+    });
+    expect(screen.getByText("robotFlow.ai.privacy")).toBeInTheDocument();
   });
 
   it("cannot save while the company has no sector", async () => {

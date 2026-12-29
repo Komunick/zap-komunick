@@ -6054,6 +6054,15 @@ const robotProfileMessages = {
 export const robotFlowMessages = {
   pt: {
     robotFlow: {
+      ai: {
+        title: "Inteligência do robô",
+        help: "Com uma chave de API da OpenAI, o robô entende melhor o que o cliente escreve e responde dúvidas que não estão no fluxo. Sem chave, ou se a OpenAI falhar, ele atende só com o que está montado aqui.",
+        key: "Chave de API da OpenAI",
+        privacy:
+          "Com a chave salva, as mensagens que o cliente manda ao robô são enviadas à OpenAI. O uso é cobrado na conta da OpenAI dona da chave. A mudança vale em até 1 minuto.",
+        removeWarning:
+          "O robô volta a atender sem a OpenAI até uma nova chave ser cadastrada. A remoção aqui não revoga a chave na OpenAI."
+      },
       title: "Robô",
       intro:
         "Monte aqui o que o robô oferece ao cliente: os assuntos do menu principal e, em cada assunto, as respostas prontas e os pedidos que vão para a equipe. A saudação, a conferência dos dados, o encaminhamento e a despedida são fixos do robô.",
@@ -6176,6 +6185,15 @@ export const robotFlowMessages = {
   },
   en: {
     robotFlow: {
+      ai: {
+        title: "Robot intelligence",
+        help: "With an OpenAI API key, the robot understands better what the client writes and answers questions that are not in the flow. Without a key, or if OpenAI fails, it answers only with what is built here.",
+        key: "OpenAI API key",
+        privacy:
+          "With the key saved, the messages the client sends to the robot go to OpenAI. The usage is charged to the OpenAI account that owns the key. The change takes effect within 1 minute.",
+        removeWarning:
+          "The robot goes back to answering without OpenAI until a new key is added. Removing it here does not revoke the key at OpenAI."
+      },
       title: "Robot",
       intro:
         "Build here what the robot offers the client: the subjects of the main menu and, in each subject, the ready answers and the requests that go to the team. The greeting, the checking of the data, the handover and the goodbye are fixed parts of the robot.",
@@ -6300,6 +6318,15 @@ export const robotFlowMessages = {
   },
   es: {
     robotFlow: {
+      ai: {
+        title: "Inteligencia del robot",
+        help: "Con una clave de API de OpenAI, el robot entiende mejor lo que el cliente escribe y responde dudas que no están en el flujo. Sin clave, o si OpenAI falla, atiende solo con lo que está montado aquí.",
+        key: "Clave de API de OpenAI",
+        privacy:
+          "Con la clave guardada, los mensajes que el cliente manda al robot se envían a OpenAI. El uso se cobra en la cuenta de OpenAI dueña de la clave. El cambio vale en hasta 1 minuto.",
+        removeWarning:
+          "El robot vuelve a atender sin OpenAI hasta que se registre una nueva clave. Quitarla aquí no revoca la clave en OpenAI."
+      },
       title: "Robot",
       intro:
         "Monte aquí lo que el robot ofrece al cliente: los asuntos del menú principal y, en cada asunto, las respuestas listas y los pedidos que van al equipo. El saludo, la revisión de los datos, la derivación y la despedida son partes fijas del robot.",

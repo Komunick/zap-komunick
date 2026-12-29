@@ -26,6 +26,7 @@ import MainContainer from "../../components/MainContainer";
 import MainHeader from "../../components/MainHeader";
 import MainHeaderButtonsWrapper from "../../components/MainHeaderButtonsWrapper";
 import Title from "../../components/Title";
+import CompanyCredentialSettings from "../../components/CompanyCredentialSettings";
 import ConfirmationModal from "../../components/ConfirmationModal";
 import api from "../../services/api";
 import toastError from "../../errors/toastError";
@@ -102,6 +103,10 @@ const useStyles = makeStyles(theme => ({
     fontWeight: 600
   },
   add: {
+    marginTop: theme.spacing(2)
+  },
+  privacy: {
+    color: theme.palette.text.secondary,
     marginTop: theme.spacing(2)
   },
   help: {
@@ -666,6 +671,23 @@ const RobotFlow = () => {
         <Typography variant="body2" className={classes.note}>
           {t("intro")}
         </Typography>
+        <Paper variant="outlined" className={classes.block}>
+          <Typography variant="subtitle1" gutterBottom>
+            {t("ai.title")}
+          </Typography>
+          <Typography variant="body2" className={classes.help}>
+            {t("ai.help")}
+          </Typography>
+          <CompanyCredentialSettings
+            credentialKey="robotOpenAiKey"
+            fieldId="robot-openai-key-field"
+            label="robotFlow.ai.key"
+            removeWarning="robotFlow.ai.removeWarning"
+          />
+          <Typography variant="body2" className={classes.privacy}>
+            {t("ai.privacy")}
+          </Typography>
+        </Paper>
         {loading && <CircularProgress size={24} />}
         {!loading && !sectors.length && (
           <Alert severity="warning" className={classes.note}>

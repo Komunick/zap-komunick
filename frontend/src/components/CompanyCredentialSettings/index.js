@@ -38,7 +38,14 @@ const requestError = err => {
     : i18n.t("settings.credentials.requestError");
 };
 
-export default function CompanyCredentialSettings() {
+// The robot key (KOM-639) uses the same form with its own key and texts.
+export default function CompanyCredentialSettings({
+  credentialKey = "openAiKey",
+  fieldId = "openai-key-field",
+  label = "settings.credentials.aiKey",
+  removeWarning = "settings.credentials.removeWarning"
+}) {
+  const url = `/credentials/${credentialKey}`;
   const classes = useStyles();
   const [status, setStatus] = useState(null);
   const [value, setValue] = useState("");
@@ -52,7 +59,7 @@ export default function CompanyCredentialSettings() {
   useEffect(() => {
     mounted.current = true;
     api
-      .get("/credentials/openAiKey")
+      .get(url)
       .then(({ data }) => {
         if (mounted.current) setStatus(publicStatus(data));
       })
@@ -62,7 +69,7 @@ export default function CompanyCredentialSettings() {
     return () => {
       mounted.current = false;
     };
-  }, []);
+  }, [url]);
 
   const run = async operation => {
     if (busyRef.current) return;
@@ -87,7 +94,7 @@ export default function CompanyCredentialSettings() {
 
   const save = () =>
     run(async () => {
-      const { data } = await api.put("/credentials/openAiKey", {
+      const { data } = await api.put(url, {
         value: value.trim()
       });
       return data;
@@ -95,14 +102,14 @@ export default function CompanyCredentialSettings() {
 
   const remove = () =>
     run(async () => {
-      const { data } = await api.delete("/credentials/openAiKey");
+      const { data } = await api.delete(url);
       return data;
     });
 
   const migrate = () =>
     run(async () => {
       await api.post("/credentials/migrate");
-      const { data } = await api.get("/credentials/openAiKey");
+      const { data } = await api.get(url);
       return data;
     });
 
@@ -119,8 +126,8 @@ export default function CompanyCredentialSettings() {
   return (
     <div>
       <TextField
-        id="openai-key-field"
-        label={i18n.t("settings.credentials.aiKey")}
+        id={fieldId}
+        label={i18n.t(label)}
         type="password"
         variant="standard"
         fullWidth
@@ -180,9 +187,7 @@ export default function CompanyCredentialSettings() {
           {i18n.t("settings.credentials.remove")}
         </DialogTitle>
         <DialogContent>
-          <Typography>
-            {i18n.t("settings.credentials.removeWarning")}
-          </Typography>
+          <Typography>{i18n.t(removeWarning)}</Typography>
         </DialogContent>
         <DialogActions>
           <Button disabled={busy} onClick={() => setConfirmDelete(false)}>

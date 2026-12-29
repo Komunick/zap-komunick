@@ -6,6 +6,12 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Adicionado
 
+- **Chave da OpenAI do robô na página Robô** (RF-037, KOM-639): o administrador salva uma chave de API da OpenAI e o
+  robô externo passa a usá-la para entender as mensagens e tirar dúvidas. A chave fica cifrada, não volta para a tela e
+  é separada da que transcreve áudio. Com ela, as mensagens do cliente ao robô vão para a OpenAI, e o uso é cobrado na
+  conta dona da chave. O robô precisa estar numa revisão que lê a chave. Rota nova: `GET /api/robo/ia`, chamada pelo
+  robô com a chave dele. Sem migração.
+
 - **Página Robô, para montar o fluxo do robô externo** (RF-037, KOM-631): o administrador monta os assuntos do menu
   principal do robô e, em cada assunto, as respostas prontas, os casos e os pedidos que vão para a equipe, com o setor
   que recebe cada assunto. Dá para pedir um documento ao cliente e escolher o setor padrão. A saudação, a conferência

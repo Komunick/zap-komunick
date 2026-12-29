@@ -5,6 +5,7 @@ import {
   forwardFromExternalBot,
   replyAsExternalBot
 } from "../services/ExternalBotServices/ExternalBotActions";
+import { resolveCredential } from "../services/CredentialServices/CredentialService";
 import {
   handOverToExternalBot,
   showExternalBotHandover,
@@ -39,6 +40,19 @@ export const forward = async (
 export const close = async (req: Request, res: Response): Promise<Response> => {
   await closeFromExternalBot(robot(res), req.params.ticketId, req.body);
   return res.json({ ok: true });
+};
+
+// the robot reads the OpenAI key its company saved (KOM-639). The company comes
+// from the key of the robot, never from the request.
+export const aiKey = async (
+  _req: Request,
+  res: Response
+): Promise<Response> => {
+  const { companyId } = robot(res);
+  const key = await resolveCredential(companyId, "robotOpenAiKey");
+  return res
+    .set("Cache-Control", "no-store")
+    .json({ empresaId: companyId, chave: key || null });
 };
 
 // the attendant hands an accepted ticket to the robot (KOM-540)

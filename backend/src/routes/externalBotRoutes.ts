@@ -27,6 +27,12 @@ externalBotRoutes.post(
   ExternalBotController.close
 );
 
+externalBotRoutes.get(
+  "/api/robo/ia",
+  externalBotAuth,
+  ExternalBotController.aiKey
+);
+
 // the contract answers errors as {"erro": "<code>"}
 externalBotRoutes.use(
   "/api/robo",
