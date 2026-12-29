@@ -668,7 +668,12 @@ const RobotFlow = () => {
       </MainHeader>
 
       <div className={classes.content}>
-        <Typography variant="body2" className={classes.note}>
+        {/* CssBaseline is outside the theme: text out of a Paper sets its ink */}
+        <Typography
+          variant="body2"
+          color="textSecondary"
+          className={classes.note}
+        >
           {t("intro")}
         </Typography>
         <Paper variant="outlined" className={classes.block}>
@@ -781,7 +786,9 @@ const RobotFlow = () => {
               </div>
             </Paper>
 
-            <Typography variant="subtitle1">{t("mainMenu")}</Typography>
+            <Typography variant="subtitle1" color="textPrimary">
+              {t("mainMenu")}
+            </Typography>
             <Typography variant="body2" className={classes.help}>
               {t("mainMenuHelp", { max: limits.subjects })}
             </Typography>

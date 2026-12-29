@@ -198,6 +198,9 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- **Página Robô no modo escuro** (RF-037, KOM-631): o texto de abertura e o título **Menu principal** apareciam em preto
+  sobre o fundo escuro. Agora seguem a cor do tema. A contagem de opções de cada assunto também não erra mais o
+  singular.
 - **Robô externo onde o SuperChat só sai pelo proxy** (RF-037, KOM-624): nos ambientes publicados o backend não tem
   rota para a internet, só o proxy de saída do WhatsApp. O envio de eventos ao robô ia direto, falhava nas três
   tentativas e o cliente recebia o menu de setores cerca de 37 segundos depois. Com `SUPERCHAT_WHATSAPP_PROXY_URL`
