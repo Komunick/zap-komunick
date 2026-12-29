@@ -26,6 +26,9 @@ novo a versão recusada.
 8. Na homologação, o poller fica parado até chegar commit novo na `dev`.
 9. A volta da produção tem trava própria e não espera uma construção da homologação. Duas mudanças na produção ao mesmo
    tempo não acontecem.
+10. O poller consulta a `dev` a cada minuto e segura a trava por instantes. `deploy-dev`, `promote` e a volta da
+    homologação esperam até 10 segundos. Se a trava continuar ocupada, há uma publicação em andamento, e o comando para
+    sem alterar nada.
 
 `zapk.sh versoes` lista o que está no ar e para onde dá para voltar. `deploy-dev` e `promote` registram a versão que
 estava no ar, e a limpeza de imagens preserva a atual e a anterior de cada ambiente.
@@ -41,5 +44,6 @@ estava no ar, e a limpeza de imagens preserva a atual e a anterior de cada ambie
 ## Critérios de aceite
 
 Cada comportamento acima tem teste em `deploy/vm/zapk.test.cjs`, que roda o script real com Docker, rede e domínio
-simulados. No servidor, falta o ensaio na homologação: publicar, voltar, conferir `/deployment.json`, uma mensagem
-recebida e uma enviada, e ver que o poller não republica a versão recusada.
+simulados. No servidor, a volta da homologação foi ensaiada em 29/12/2026: levou 20 segundos, foi conferida em
+`/deployment.json`, e o poller não republicou a versão recusada. Falta conferir, depois de uma volta, uma mensagem
+recebida e uma enviada.

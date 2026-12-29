@@ -223,6 +223,17 @@ async function server(name) {
   };
 }
 
+// Takes a lock from another process, as the poller or a publication would.
+const hold = (t, file) =>
+  new Promise((resolve) => {
+    const holder = spawn("bash", ["-c", 'exec 7>"$1"; flock 7; echo held; read -r _', "hold", file]);
+    t.after(() => holder.kill());
+    holder.stdout.once("data", () => resolve(() => new Promise((done) => {
+      holder.once("close", done);
+      holder.stdin.end("\n");
+    })));
+  });
+
 describe("zapk.sh rollback", { concurrency: true }, () => {
   it("takes production to the previous version without building or migrating", async () => {
     const vm = await server("previous");
@@ -393,23 +404,42 @@ describe("zapk.sh rollback", { concurrency: true }, () => {
   }, async (t) => {
     const vm = await server("locks");
     await vm.publish("A", "B");
-    const hold = (file) =>
-      new Promise((resolve) => {
-        const holder = spawn("bash", ["-c", 'exec 7>"$1"; flock 7; echo held; read -r _', "hold", file]);
-        t.after(() => holder.kill());
-        holder.stdout.once("data", () => resolve(() => new Promise((done) => {
-          holder.once("close", done);
-          holder.stdin.end("\n");
-        })));
-      });
-
-    await hold(vm.env.ZAPK_LOCK);
-    assert.match(await vm.refused("rollback", "development"), /publicacao em andamento/);
-    const release = await hold(vm.env.ZAPK_LOCK_PROD);
+    await hold(t, vm.env.ZAPK_LOCK);
+    const release = await hold(t, vm.env.ZAPK_LOCK_PROD);
     assert.match(await vm.refused("rollback", "production"), /publicacao em andamento/);
     assert.equal(vm.live("superchat"), "B");
     await release();
     await vm.ok("rollback", "production");
     assert.equal(vm.live("superchat"), "A");
+  });
+
+  it("waits for the poller's short check, but not for a publication that is running", {
+    skip: hasFlock ? false : "flock is not available here",
+  }, async (t) => {
+    const vm = await server("waits");
+    await vm.publish("D");
+    const duringTheCheck = async (...args) => {
+      const release = await hold(t, vm.env.ZAPK_LOCK);
+      setTimeout(release, 1500);
+      await vm.ok(...args);
+    };
+    await duringTheCheck("deploy-dev", "E");
+    assert.equal(vm.live("superchatdev"), "E");
+    await duringTheCheck("promote");
+    assert.equal(vm.live("superchat"), "E");
+    await duringTheCheck("rollback", "development");
+    assert.equal(vm.live("superchatdev"), "D");
+
+    await hold(t, vm.env.ZAPK_LOCK);
+    const outputs = await Promise.all([
+      vm.refused("deploy-dev", "F"),
+      vm.refused("promote"),
+      vm.refused("rollback", "development", "E"),
+      vm.ok("poll"),
+    ]);
+    for (const output of outputs.slice(0, 3)) assert.match(output, /em andamento/);
+    assert.equal(outputs[3], "");
+    assert.equal(vm.live("superchatdev"), "D");
+    assert.equal(vm.live("superchat"), "E");
   });
 });
