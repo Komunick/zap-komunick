@@ -212,6 +212,10 @@ Mudanças relevantes para quem usa, integra ou opera o projeto.
 
 ### Corrigido
 
+- **Número digitado virava opção antiga do robô** (RF-037, KOM-676): quando o robô externo perguntava "quantos sócios?" e o
+  cliente respondia "2", o robô recebia a segunda opção da última lista dele, mesmo de mensagens atrás. O evento passa a
+  trazer também o que o cliente escreveu, em `mensagem.digitado`, e o robô decide. Toque em botão ou em lista não muda. O
+  robô precisa estar numa revisão que lê o campo; uma revisão anterior continua como estava. Sem migração.
 - **Publicação à mão recusada sem motivo** (KOM-645): `zapk.sh deploy-dev` e `zapk.sh promote` desistiam com "ja existe
   um deploy em andamento" quando coincidiam com a consulta que a publicação automática faz a cada minuto. Agora esperam
   até 10 segundos. **Ação necessária:** instalar a ferramenta nova no servidor, como descrito em `deploy/vm/README.md`.
