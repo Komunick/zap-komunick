@@ -270,7 +270,8 @@ export const notifyExternalBot = async (
       id: message.id,
       type: message.type,
       text: message.text,
-      optionId: message.optionId
+      optionId: message.optionId,
+      typed: message.typed
     }
   });
   await getExternalBotQueue().add(

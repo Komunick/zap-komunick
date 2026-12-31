@@ -327,12 +327,16 @@ export interface ExternalBotIncoming {
   type: ExternalBotMessageType;
   text: string;
   optionId: string | null;
+  /** what the client wrote, when the option came from a text and not a tap */
+  typed?: string;
 }
 
 /**
  * What the robot receives for a message of the client. A text that picks one
  * of the robot's last options goes as "opcao", with the title of the option
  * as text; media goes only as its type, with the caption when there is one.
+ * The options stay valid after the robot asks something else, and only the
+ * robot knows if "2" answers that question: what was typed goes too (KOM-676).
  */
 export function externalBotIncoming(
   msgType: string | null | undefined,
@@ -349,7 +353,12 @@ export function externalBotIncoming(
   const picked =
     byId || (type === "texto" ? matchExternalBotOption(body, options) : null);
   if (picked)
-    return { type: "opcao", text: picked.titulo, optionId: picked.id };
+    return {
+      type: "opcao",
+      text: picked.titulo,
+      optionId: picked.id,
+      ...(byId ? {} : { typed: body })
+    };
   return { type, text: body, optionId: null };
 }
 
@@ -539,6 +548,7 @@ export interface ExternalBotEventInput {
     type: ExternalBotMessageType;
     text: string;
     optionId?: string | null;
+    typed?: string;
   };
   now?: Date;
   eventId?: string;
@@ -570,7 +580,8 @@ export function buildExternalBotEvent(
       id: input.message.id,
       tipo: input.message.type,
       texto: input.message.text,
-      opcaoId: input.message.optionId ?? null
+      opcaoId: input.message.optionId ?? null,
+      ...(input.message.typed ? { digitado: input.message.typed } : {})
     };
   }
   return event;

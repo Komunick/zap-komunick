@@ -478,11 +478,20 @@ describe("externalBotIncoming", () => {
     { id: "area:contabilidade", titulo: "Contabilidade" }
   ];
 
-  it("sends a picked option with its title as text", () => {
+  it("sends a picked option with its title as text, and what was typed", () => {
     expect(externalBotIncoming("conversation", " 2 ", options)).toEqual({
       type: "opcao",
       text: "Contabilidade",
-      optionId: "area:contabilidade"
+      optionId: "area:contabilidade",
+      typed: "2"
+    });
+    expect(
+      externalBotIncoming("conversation", "contabilidade!", options)
+    ).toEqual({
+      type: "opcao",
+      text: "Contabilidade",
+      optionId: "area:contabilidade",
+      typed: "contabilidade!"
     });
   });
 
@@ -731,6 +740,33 @@ describe("buildExternalBotEvent", () => {
         opcaoId: "area:contabilidade"
       }
     });
+  });
+
+  it("says what the client typed only when there is something typed", () => {
+    const message = {
+      id: "3EB0",
+      type: "opcao" as const,
+      text: "Contabilidade",
+      optionId: "area:contabilidade"
+    };
+    const typed = buildExternalBotEvent({
+      ...common,
+      evento: "mensagem",
+      message: { ...message, typed: "2" }
+    });
+    const tapped = buildExternalBotEvent({
+      ...common,
+      evento: "mensagem",
+      message
+    });
+    expect(typed.mensagem).toEqual({
+      id: "3EB0",
+      tipo: "opcao",
+      texto: "Contabilidade",
+      opcaoId: "area:contabilidade",
+      digitado: "2"
+    });
+    expect(tapped.mensagem).not.toHaveProperty("digitado");
   });
 
   it("has no message in the other events and a fresh id by default", () => {

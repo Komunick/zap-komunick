@@ -130,7 +130,7 @@ corre.
   conversa inteira depois.
 - O robô pode mandar opções. No canal oficial, até 3 opções de título curto saem como botões e até 10 como lista. No
   Baileys, ou acima disso, saem como texto numerado. Quando o cliente responde com o número ou o título de uma das
-  últimas opções, o robô recebe o `opcaoId` correspondente.
+  últimas opções, o robô recebe o `opcaoId` correspondente e, em `digitado`, o que o cliente escreveu (KOM-676).
 - **Encaminhar:** o robô escolhe um setor ligado ao canal e manda um resumo e, se quiser, uma última mensagem ao
   cliente. O atendimento vai para o setor, aguardando,
   com o resumo como nota interna, e o SLA começa a contar nessa hora. Daí em diante o robô não recebe
@@ -192,7 +192,7 @@ Outro valor é recusado com `ERR_FILTER_INVALID_ROBOT`.
   "evento": "mensagem",
   "id": "evt_3f1c0c2e-7a51-4d0e-9a54-6a1f0f2b9c11",
   "enviadoEm": "2026-12-03T15:04:05.000Z",
-  "conexao": { "id": 9, "canal": "whatsapp_oficial" },
+  "conexao": { "id": 9, "canal": "whatsapp" },
   "atendimento": { "id": 81234 },
   "contato": { "numero": "5571900000000", "nome": "Maria" },
   "empresa": { "id": 4, "nome": "Contábil Exemplo", "robo": { "nicho": "contabilidade", "horario": "8h às 17h" } },
@@ -202,8 +202,11 @@ Outro valor é recusado com `ERR_FILTER_INVALID_ROBOT`.
 ```
 
 - `evento` é `mensagem`, `atendimento_assumido` ou `atendimento_encerrado`. Os dois últimos não trazem `mensagem`.
+- `conexao.canal` é `whatsapp` também no canal oficial.
 - `mensagem.tipo` é `texto`, `opcao` (com `opcaoId` e o título em `texto`), `audio`, `imagem`, `video`, `documento`,
   `localizacao` ou `outro`. Mídia não é repassada ao robô nesta mudança: ele recebe só o tipo.
+- `mensagem.digitado` (KOM-676, acrescentado em 31/12/2026) só aparece em `opcao`, quando o cliente escreveu o número ou o
+  título em vez de tocar. Traz o que ele escreveu: `"digitado": "2"`.
 - `setores` são os setores ligados ao canal, os únicos para onde o robô pode encaminhar.
 - `empresa` (RF-044, acrescentado em 18/12/2026) vai em todos os eventos: `id`, `nome` e `robo`, o perfil escolhido em
   Configurações → Empresas. `robo` é `null` sem nicho; com nicho, traz `nicho` e só os campos preenchidos entre
@@ -278,7 +281,9 @@ pedido; o responsável aceitou todos no mesmo dia.
     desse setor (ou o texto padrão), e o atendimento fica no setor com o status que a empresa escolheu para fora do
     horário, como quando o cliente escolhe o setor no menu.
 - **Opções:** as últimas opções que o robô mandou continuam valendo por 24 horas, até ele mandar outras. A resposta
-  pelo número aceita "2", "[ 2 ]", "2." e "2️⃣"; pelo título, ignora maiúsculas, acentos e pontuação.
+  pelo número aceita "2", "[ 2 ]", "2." e "2️⃣"; pelo título, ignora maiúsculas, acentos e pontuação. Como elas continuam
+  valendo depois que o robô pergunta outra coisa, "2" pode ser a resposta de "quantos sócios?". O SuperChat não sabe qual
+  dos dois é: manda a opção e o `digitado`, e o robô decide (KOM-676).
 - **Encaminhar (decidido pelo agente):** o setor não manda a saudação nem o submenu dele, porque o robô já se
   despediu. A nota interna aparece como "Nota de transferência", com "Robô" como autor.
 - **Última mensagem que falha:** se a última mensagem de `encaminhar` ou `encerrar` não sair, o atendimento muda do
@@ -386,6 +391,8 @@ cadastrada, a Meta para de entregar quando a cota grátis acaba.
     `atendimento_assumido`.
 11. Com o robô fora do ar, o cliente recebe o menu de setores de hoje.
 12. Os canais Baileys continuam funcionando como antes, inclusive o menu e a triagem geral (suítes atuais verdes).
+13. O número ou o título digitado de uma das últimas opções chega ao robô com o `opcaoId` e o `digitado`. Um toque chega
+    sem o `digitado` (KOM-676).
 
 ## Divisão e verificação
 
